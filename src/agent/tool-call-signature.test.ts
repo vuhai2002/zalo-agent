@@ -99,3 +99,23 @@ describe("bamNgan", () => {
     assert.notEqual(h, bamNgan("abd"));
   });
 });
+
+describe("chuKyLenhGoi - tham số kiểu tập hợp (urls, queries)", () => {
+  it("đổi thứ tự hay lặp phần tử của urls/queries ra CÙNG chữ ký", () => {
+    const goc = chuKyLenhGoi("web_fetch", { urls: ["https://chet.vn", "https://ok.vn"] });
+    assert.equal(chuKyLenhGoi("web_fetch", { urls: ["https://ok.vn", "https://chet.vn"] }), goc);
+    assert.equal(chuKyLenhGoi("web_fetch", { urls: ["https://ok.vn", "https://chet.vn", "https://ok.vn"] }), goc);
+    assert.equal(
+      chuKyLenhGoi("web_search", { queries: ["b", "a"] }),
+      chuKyLenhGoi("web_search", { queries: ["a", "b"] }),
+    );
+  });
+
+  it("tập khác nhau vẫn khác chữ ký; mảng ở khóa khác (thứ tự có nghĩa) không bị sắp xếp", () => {
+    assert.notEqual(
+      chuKyLenhGoi("web_fetch", { urls: ["https://a.vn"] }),
+      chuKyLenhGoi("web_fetch", { urls: ["https://a.vn", "https://b.vn"] }),
+    );
+    assert.notEqual(chuKyLenhGoi("x", { buoc: ["a", "b"] }), chuKyLenhGoi("x", { buoc: ["b", "a"] }));
+  });
+});

@@ -89,11 +89,14 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 
 ### Sửa
 
-- **Tra web ít bước hơn: `web_search` nhận 1-3 từ khóa, `web_fetch` nhận 1-5 link trong một lần
+- **Tra web ít bước hơn: `web_search` nhận 1-3 từ khóa, `web_fetch` nhận 1-3 link trong một lần
   gọi.** Router đang khóa gọi tool song song cho cả dòng GPT-6, nên "đọc 2-3 bài cùng lúc" trước
   đây thành mỗi bài một bước (mỗi bước gửi lại cả hội thoại). Đo bằng eval: model gom đủ 3 link vào
   một lời gọi. Mỗi trang / mỗi từ khóa vẫn bọc riêng một khối chống prompt injection; tổng chữ của
-  nhiều trang có trần (2 lần trần một trang).
+  nhiều trang có trần (2 lần trần một trang), trang bị cắt vì đọc chung thì câu cắt dặn gọi lại
+  riêng link đó. Brave trả 429 vì vượt tốc độ (từ khóa thứ hai bắn ngay sau từ khóa đầu) thì chờ
+  đúng cửa sổ rồi thử lại một lần trước khi rơi xuống DuckDuckGo. Bộ chặn vòng lặp tool coi
+  `[a, b]` và `[b, a]` là cùng một lời gọi.
 - **Lịch hẹn kiểu "chạy agent" (bản tin, tổng hợp tin) gửi KẾT QUẢ thay vì gửi lại câu mô tả
   việc.** Từ 03/12 (đổi sang GPT-6.2) 6 job bản tin gửi "Nhắc lịch 21:30: Tổng hợp bản tin..."
   vào nhóm thay vì tra web: khung prompt gọi việc cần làm là "chủ đề cần nhắc" và bọc nó như

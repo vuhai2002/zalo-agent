@@ -25,6 +25,8 @@ export type SearchOptions = {
   maxResults: number;
   braveApiKey?: string;
   fetchFn?: typeof fetch;
+  /** Chờ trước lần thử lại khi Brave trả 429 - tiêm được để test không ngủ thật */
+  cho?: (ms: number) => Promise<void>;
 };
 
 /**
@@ -66,11 +68,34 @@ async function fetchWithTimeout(fetchFn: typeof fetch, url: string, init: Reques
   return fetchFn(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
 }
 
+/** Trần chờ khi Brave trả 429: cửa sổ giới hạn của gói thấp nhất là 1 giây */
+const BRAVE_CHO_TOI_DA_MS = 2000;
+
+/**
+ * Mấy giây nữa cửa sổ giới hạn tốc độ mở lại, đọc từ `X-RateLimit-Reset` (dạng
+ * "1, 1419704" - số đầu là cửa sổ theo giây). Không đọc được thì chờ 1 giây.
+ */
+function msChoBrave(res: Response): number {
+  const giay = Number((res.headers.get("x-ratelimit-reset") ?? "").split(",")[0]?.trim());
+  const ms = Number.isFinite(giay) && giay > 0 ? giay * 1000 : 1000;
+  return Math.min(ms + 100, BRAVE_CHO_TOI_DA_MS);
+}
+
 async function searchBrave(query: string, opts: SearchOptions): Promise<SearchResult[]> {
   const params = new URLSearchParams({ q: query, count: String(opts.maxResults) });
-  const res = await fetchWithTimeout(opts.fetchFn ?? fetch, `${BRAVE_ENDPOINT}?${params}`, {
-    headers: { Accept: "application/json", "X-Subscription-Token": opts.braveApiKey! },
-  });
+  const goi = () =>
+    fetchWithTimeout(opts.fetchFn ?? fetch, `${BRAVE_ENDPOINT}?${params}`, {
+      headers: { Accept: "application/json", "X-Subscription-Token": opts.braveApiKey! },
+    });
+  let res = await goi();
+  // 429 = vượt giới hạn tốc độ (gói miễn phí 1 truy vấn/giây), KHÔNG phải Brave hỏng:
+  // chờ đúng cửa sổ rồi thử lại MỘT lần trước khi rơi xuống DuckDuckGo kém hơn. Cần từ
+  // khi web_search nhận nhiều từ khóa một lần gọi - từ khóa thứ hai bắn ngay sau từ
+  // khóa đầu, trong cùng cửa sổ 1 giây. Thích ứng theo gói: gói cao không bao giờ chờ.
+  if (res.status === 429) {
+    await (opts.cho ?? ((ms: number) => new Promise((r) => setTimeout(r, ms))))(msChoBrave(res));
+    res = await goi();
+  }
   if (!res.ok) throw new Error(`Brave API trả HTTP ${res.status}`);
 
   const body = (await res.json()) as {

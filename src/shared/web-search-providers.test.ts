@@ -84,13 +84,38 @@ describe("searchWeb - chuỗi provider", () => {
   });
 
   it("Brave lỗi (hết quota 429) thì rơi về DuckDuckGo, không throw", async () => {
+    let soLanBrave = 0;
     const fetchFn = (async (url: Parameters<typeof fetch>[0]) => {
-      if (String(url).includes("brave")) return new Response("quota", { status: 429 });
+      if (String(url).includes("brave")) {
+        soLanBrave++;
+        return new Response("quota", { status: 429 });
+      }
       return new Response(DDG_HTML);
     }) as typeof fetch;
 
-    const results = await providers.searchWeb("q", { maxResults: 5, braveApiKey: "key", fetchFn });
+    const results = await providers.searchWeb("q", { maxResults: 5, braveApiKey: "key", fetchFn, cho: async () => {} });
     assert.equal(results.length, 2, "phải có kết quả từ DDG dù Brave chết");
+    assert.equal(soLanBrave, 2, "429 thì thử lại Brave đúng MỘT lần rồi mới rơi xuống DDG");
+  });
+
+  it("Brave 429 vì vượt tốc độ (từ khóa thứ hai bắn ngay sau từ khóa đầu): chờ đúng cửa sổ rồi dùng kết quả Brave", async () => {
+    let lan = 0;
+    const daCho: number[] = [];
+    const fetchFn = (async (url: Parameters<typeof fetch>[0]) => {
+      if (!String(url).includes("brave")) throw new Error("không được rơi xuống DDG");
+      lan++;
+      if (lan === 1) return new Response("rate", { status: 429, headers: { "X-RateLimit-Reset": "1, 2592000" } });
+      return jsonResponse({ web: { results: [{ title: "Brave", url: "https://b.vn", description: "" }] } });
+    }) as typeof fetch;
+
+    const results = await providers.searchWeb("q", {
+      maxResults: 5,
+      braveApiKey: "key",
+      fetchFn,
+      cho: async (ms) => void daCho.push(ms),
+    });
+    assert.deepEqual(results.map((r) => r.url), ["https://b.vn"]);
+    assert.deepEqual(daCho, [1100], "chờ theo X-RateLimit-Reset (1 giây) + lề nhỏ");
   });
 
   it("mọi provider chết: trả mảng rỗng để tool tự diễn giải, không ném ra agent", async () => {

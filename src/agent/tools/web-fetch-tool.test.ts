@@ -81,25 +81,31 @@ describe("web_fetch - nhiều link một lần gọi", () => {
     assert.equal(goi.length, 1);
   });
 
-  it("năm trang dài: mỗi trang tối đa 2/5 trần, cắt kèm ghi chú", async () => {
-    const urls = [1, 2, 3, 4, 5].map((i) => `https://a.vn/${i}`);
+  it("ba trang dài: mỗi trang 2/3 trần (mặc định 10.000, trên mốc 8.000 từng gây lỗi), câu cắt chỉ đường gọi lại riêng link", async () => {
+    const urls = [1, 2, 3].map((i) => `https://a.vn/${i}`);
     const { goi, doc } = giaLap(Object.fromEntries(urls.map((u) => [u, 50_000])));
     const kq = ketQuaThanhCong(await chay(doc, urls));
-    assert.ok(goi.every((g) => g.maxChars === 4000), "Jina cũng chỉ được xin đúng ngân sách mỗi trang");
-    assert.equal(kq.match(/\[\.\.\.đã cắt bớt, trang còn dài\]/g)?.length, 5);
+    assert.ok(goi.every((g) => g.maxChars === 6666), "Jina cũng chỉ được xin đúng ngân sách mỗi trang");
+    assert.equal(kq.match(/\[\.\.\.đã cắt vì đọc 3 trang cùng lúc - cần phần sau thì gọi lại web_fetch với riêng link này\]/g)?.length, 3);
     for (const u of urls) {
       // Nội dung trang = từ "[url]" tới ngay trước ghi chú cắt: đúng bằng ngân sách
       const dau = kq.indexOf(`[${u}]`);
-      const cuoi = kq.indexOf("\n[...đã cắt bớt", dau);
-      assert.equal(cuoi - dau, 4000, `trang ${u}`);
+      const cuoi = kq.indexOf("\n[...đã cắt", dau);
+      assert.equal(cuoi - dau, 6666, `trang ${u}`);
     }
   });
 
-  it("schema từ chối 0 link và quá 5 link", () => {
+  it("một trang dài: câu cắt cũ, ngân sách đủ trần", async () => {
+    const { doc } = giaLap({ "https://a.vn/1": 50_000 });
+    const kq = ketQuaThanhCong(await chay(doc, ["https://a.vn/1"]));
+    assert.match(kq, /\[\.\.\.đã cắt bớt, trang còn dài\]/);
+  });
+
+  it("schema từ chối 0 link và quá 3 link", () => {
     const schema = (mod.createWebFetchTool(giaLap({}).doc) as unknown as { inputSchema: { safeParse?: unknown } }).inputSchema;
     const z = schema as unknown as { safeParse: (v: unknown) => { success: boolean } };
     assert.equal(z.safeParse({ urls: [] }).success, false);
-    assert.equal(z.safeParse({ urls: Array.from({ length: 6 }, (_, i) => `https://a.vn/${i}`) }).success, false);
+    assert.equal(z.safeParse({ urls: Array.from({ length: 4 }, (_, i) => `https://a.vn/${i}`) }).success, false);
     assert.equal(z.safeParse({ urls: ["không phải url"] }).success, false);
     assert.equal(z.safeParse({ urls: ["https://a.vn/1"] }).success, true);
   });

@@ -39,7 +39,7 @@ export const READ_TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     key: "web_fetch",
     label: "Đọc trang web",
-    description: "Đọc nội dung 1 URL công khai (đã chặn IP nội bộ chống SSRF)",
+    description: "Đọc nội dung 1-3 URL công khai mỗi lần (đã chặn IP nội bộ chống SSRF)",
     group: "read",
     hasSettings: true,
     build: () => createWebFetchTool(),

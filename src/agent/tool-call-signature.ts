@@ -76,5 +76,25 @@ export function bamNgan(s: string): string {
  * khi ai đó in bộ đếm ra để chẩn đoán.
  */
 export function chuKyLenhGoi(tenTool: string, args: unknown): string {
-  return `${tenTool}#${bamNgan(chuanHoaJson(args ?? {}))}`;
+  return `${tenTool}#${bamNgan(chuanHoaJson(mangThanhTapHop(args ?? {})))}`;
+}
+
+/**
+ * Tham số kiểu TẬP HỢP (`web_fetch.urls`, `web_search.queries`): thứ tự và phần tử
+ * trùng không đổi việc tool làm, nên chữ ký phải coi `[a, b]`, `[b, a]` và `[a, a, b]` là
+ * một. Không chuẩn hóa thì model đổi chỗ link là lách được luật "lỗi giống hệt N lần"
+ * (đo: `[chết, ok]` / `[ok, chết]` xen kẽ 8 lần chỉ ra cảnh báo, không chặn).
+ */
+const KHOA_TAP_HOP = new Set(["urls", "queries"]);
+
+function mangThanhTapHop(args: unknown): unknown {
+  if (!args || typeof args !== "object" || Array.isArray(args)) return args;
+  const ra: Record<string, unknown> = { ...(args as Record<string, unknown>) };
+  for (const k of Object.keys(ra)) {
+    const v = ra[k];
+    if (KHOA_TAP_HOP.has(k) && Array.isArray(v) && v.every((x) => typeof x === "string")) {
+      ra[k] = [...new Set(v as string[])].sort();
+    }
+  }
+  return ra;
 }

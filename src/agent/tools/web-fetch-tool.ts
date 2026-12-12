@@ -61,11 +61,16 @@ const docMotTrangThat: DocMotTrang = async (url, maxChars, signal) => {
   return jina ? { ...jina, via: "jina-reader" } : null;
 };
 
-/** Tối đa bao nhiêu link một lần gọi - theo `web_extract` của hermes-agent */
-export const WEB_FETCH_TRAN_URL = 5;
+/**
+ * Tối đa bao nhiêu link một lần gọi. KHÔNG lấy 5 như `web_extract` của hermes-agent: với
+ * ngân sách 2 x trần chia đều, 4-5 link thì mỗi trang còn 7.500 / 6.000 ký tự - dưới mốc
+ * 8.000 đã gây lỗi thật (bảng kết quả xổ số nằm sau ký tự 8.300, xem `WEB_FETCH_MAX_CHARS`
+ * trong env.ts). 3 link: mỗi trang 10.000, tổng vẫn 2 lần trần.
+ */
+export const WEB_FETCH_TRAN_URL = 3;
 
 /**
- * Đọc 1-5 URL trong MỘT lần gọi.
+ * Đọc 1-3 URL trong MỘT lần gọi.
  *
  * Vì sao nhận nhiều link: router khóa gọi tool song song cho cả dòng GPT-6 (9Router
  * `codex.js` ép `parallel_tool_calls=false`, còn nguyên ở 0.6.1), nên luật "đọc 2-3
@@ -74,7 +79,7 @@ export const WEB_FETCH_TRAN_URL = 5;
  * bước đọc hết, tải song song ở đây.
  *
  * Ngân sách chữ: mỗi trang `min(WEB_FETCH_MAX_CHARS, 2 x WEB_FETCH_MAX_CHARS / n)` -
- * một trang y như trước, năm trang mỗi trang 2/5 trần (tổng không quá 2 lần trần).
+ * một trang y như trước, ba trang mỗi trang 2/3 trần (tổng không quá 2 lần trần).
  * Mỗi trang bọc RIÊNG một khối nonce: gộp chung một khối là trang này viết được chữ
  * giả làm "hết trang kia". Trang hỏng thành một dòng NGOÀI khối; hỏng hết mới là
  * `ketQuaLoi` (để `tool-loop-guard` thấy).
@@ -84,13 +89,13 @@ export const WEB_FETCH_TRAN_URL = 5;
 export function createWebFetchTool(docTrang: DocMotTrang = docMotTrangThat) {
   return tool({
     description:
-      "Đọc nội dung văn bản của trang web theo URL (http/https công khai) - nhận 1 đến 5 link trong MỘT lần gọi, đọc song song. Cần đọc nhiều trang thì gom hết link vào một lần gọi thay vì gọi lần lượt. Dùng sau web_search để đọc chi tiết, hoặc khi người dùng gửi link. Trang cần đăng nhập thì không đọc được.",
+      "Đọc nội dung văn bản của trang web theo URL (http/https công khai) - nhận 1 đến 3 link trong MỘT lần gọi, đọc song song. Đọc nhiều link thì mỗi trang bị cắt ngắn hơn - trang cần đọc kỹ tới cuối (bảng số liệu dài) thì đọc riêng. Cần đọc nhiều trang thì gom hết link vào một lần gọi thay vì gọi lần lượt. Dùng sau web_search để đọc chi tiết, hoặc khi người dùng gửi link. Trang cần đăng nhập thì không đọc được.",
     inputSchema: z.object({
       urls: z
         .array(z.string().url())
         .min(1)
         .max(WEB_FETCH_TRAN_URL)
-        .describe("1-5 URL đầy đủ, vd [\"https://example.com/bai-viet\"]"),
+        .describe("1-3 URL đầy đủ, vd [\"https://example.com/bai-viet\"]"),
     }),
     execute: async ({ urls }, { abortSignal }) => {
       const maxChars = getTuning("WEB_FETCH_MAX_CHARS");
@@ -115,8 +120,13 @@ export function createWebFetchTool(docTrang: DocMotTrang = docMotTrangThat) {
           const page = trang[i];
           if (!page) return `Không đọc được trang ${url} - trang có thể chặn bot hoặc yêu cầu đăng nhập.`;
           log.info({ url, via: page.via, length: page.text.length }, "Đã đọc trang web");
-          const body =
-            page.text.length > nganSach ? `${page.text.slice(0, nganSach)}\n[...đã cắt bớt, trang còn dài]` : page.text;
+          // Đọc nhiều trang thì câu cắt phải chỉ đường: trang bị cắt vì CHIA ngân sách, gọi lại
+          // riêng link đó là đọc được tới trần đầy đủ - thiếu câu này model tưởng trang hết chữ
+          const ghiChuCat =
+            dsUrl.length > 1
+              ? `[...đã cắt vì đọc ${dsUrl.length} trang cùng lúc - cần phần sau thì gọi lại web_fetch với riêng link này]`
+              : "[...đã cắt bớt, trang còn dài]";
+          const body = page.text.length > nganSach ? `${page.text.slice(0, nganSach)}\n${ghiChuCat}` : page.text;
           // Lọc dải Tags (ASCII smuggling, xem `tag-ky-tu-an.ts`) TRƯỚC khi bọc -
           // trang web là nguồn KHÔNG kiểm soát y hệt tài liệu KB, nghiên cứu yêu
           // cầu lọc ở CẢ HAI tầng nạp.

@@ -118,7 +118,7 @@ const RULES_TRA_CUU: PersonaRule[] = [
   },
   {
     tools: [],
-    text: "- Cần nhiều thứ KHÔNG phụ thuộc nhau thì gọi tool cùng lúc trong một lượt, đừng gọi lần lượt từng cái. Tool nhận được nhiều đầu vào (web_fetch nhận tối đa 5 link) thì gom vào MỘT lần gọi. Mỗi lượt gọi tool phải gửi lại toàn bộ hội thoại nên gọi rời rạc tốn gấp nhiều lần. Chỉ làm tuần tự khi bước sau cần kết quả của bước trước.",
+    text: "- Cần nhiều thứ KHÔNG phụ thuộc nhau thì gọi tool cùng lúc trong một lượt, đừng gọi lần lượt từng cái. Tool nhận được nhiều đầu vào (web_fetch nhận tối đa 3 link) thì gom vào MỘT lần gọi. Mỗi lượt gọi tool phải gửi lại toàn bộ hội thoại nên gọi rời rạc tốn gấp nhiều lần. Chỉ làm tuần tự khi bước sau cần kết quả của bước trước.",
   },
   {
     tools: [],
