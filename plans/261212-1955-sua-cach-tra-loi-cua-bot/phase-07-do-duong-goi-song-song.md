@@ -19,3 +19,14 @@
 
 - Đạt cả: song song thật, không đổi giọng, không rò kết quả web chưa bọc, Claude không lỗi -> công tắc trên trang Cấu hình (mặc định TẮT), chỉ chèn khi request có tool function; ghi số đo vào docs.
 - Trượt bất kỳ điểm nào -> KHÔNG làm; ghi số đo + lý do vào `docs/system-architecture.md` để lần nâng router sau đo lại. Phase 05 (tool nhận nhiều đầu vào) là lời giải chính, không phụ thuộc router.
+
+## Kết quả đo (2026-12-12, router thật, combo `zagent-gpt-combo` -> gpt-6.2-sol)
+
+| Ca | Không có tool hosted | Có `{type:"web_search"}` |
+|---|---|---|
+| Chat thường: token prompt | 2.199 | 6.553 (+4.354) |
+| Chat thường: giọng | bình thường | không đổi rõ (1 mẫu) |
+| Hai việc độc lập (đọc link + tìm kho tri thức) | 1 tool call | 2 tool call cùng bước |
+| Hỏi giá vàng | (gọi tool của bot) | model TỰ dùng web search của nhà cung cấp, 23.227 token prompt, trả lời kèm link - không qua tool nào của bot |
+
+**Quyết định: KHÔNG làm.** Trượt tiêu chí "không rò kết quả web chưa bọc": kết quả web của nhà cung cấp đi thẳng vào model, bỏ qua lớp bọc nonce chống prompt injection, bỏ qua cấu hình Brave trên dashboard, không hiện trong trace. Cộng +4.354 token mỗi request. Lời giải chính là tool nhận mảng (phase 05 + MCP riêng). Đo lại khi nâng 9Router (issue 5883).

@@ -6599,3 +6599,8 @@ Nguồn: đợt chấm 1218 câu trả lời trên prod (58% tốt, 32% tạm, 8
    `web_search` 1-3 từ khóa (tuần tự). Eval trên combo thật: model gom 3 link vào một lời
    gọi và 3 từ khóa vào một lời gọi. Eval `goiToolItNhat` đếm theo số link chứ không theo
    số lời gọi; thêm cờ `EVAL_IN_TOOL=1` in tham số từng lời gọi.
+6. Đo đường lách khóa song song bằng tool hosted `web_search`: có song song, nhưng +4.354 token
+   mỗi request và model tự dùng web search của nhà cung cấp (kết quả không qua lớp bọc nonce,
+   không qua Brave, không vào trace). KHÔNG làm; số đo ở phase 07 của plan.
+7. MCP riêng của chủ bot (repo riêng tư): đã sửa + commit cục bộ, chờ deploy và duyệt lại
+   fingerprint trên tab MCP.

@@ -23,8 +23,8 @@
 | 03 | [Lưu và đọc định dạng chữ (màu, đậm, tiêu đề)](phase-03-luu-va-doc-dinh-dang-chu.md) | Xong |
 | 04 | [Luật hỏi lại, lời nhắc lặp, bộ tóm tắt](phase-04-luat-hoi-lai-va-tom-tat.md) | Xong (persona DB chờ duyệt) |
 | 05 | [web_fetch đọc nhiều link một lần](phase-05-web-fetch-nhieu-link.md) | Xong (thêm web_search nhận nhiều từ khóa) |
-| 06 | MCP server riêng của chủ bot (repo riêng tư, plan nằm bên đó) | Chưa |
-| 07 | [Đo đường mở khóa gọi song song, chỉ làm nếu đạt](phase-07-do-duong-goi-song-song.md) | Chưa |
+| 06 | MCP server riêng của chủ bot (repo riêng tư, plan nằm bên đó) | Xong ở repo riêng, chờ deploy |
+| 07 | [Đo đường mở khóa gọi song song, chỉ làm nếu đạt](phase-07-do-duong-goi-song-song.md) | Đo xong - KHÔNG làm (rò kết quả web chưa bọc) |
 | 08 | Rà soát toàn cục, full suite một lần, tài liệu | Chưa |
 
 Mỗi phase: test file liên quan + phép phá -> typecheck -> CHANGELOG `[Chưa phát hành]` -> commit. Phase đụng nhiều module (02, 03, 05) có subagent `code-reviewer` rà.
