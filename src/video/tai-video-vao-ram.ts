@@ -21,7 +21,7 @@
 
 import { downloadFromPublicUrl } from "../shared/safe-remote-download.js";
 import { chayYtDlp } from "./chay-yt-dlp.js";
-import { argsChonFormat } from "./chon-format-video.js";
+import { argsChonFormat, CHON_FORMAT_AM_THANH } from "./chon-format-video.js";
 
 /**
  * Trần thời gian cho lượt yt-dlp tự tải. Rộng hơn lượt đọc metadata vì đây là
@@ -97,8 +97,30 @@ export async function taiBangYtDlpVaoRam(
   tranByte: number,
   phuThuoc: PhuThuocTai = PHU_THUOC_THAT,
 ): Promise<KetQuaTai> {
+  return taiQuaYtDlp(doiSoTaiYtDlp(urlGoc, tranByte), tranByte, phuThuoc);
+}
+
+/**
+ * Đối số cho lượt yt-dlp tải LUỒNG TIẾNG (đường nghe/chép lời). Giống hệt
+ * `doiSoTaiYtDlp` trừ bộ chọn format - và KHÔNG có `-S vcodec:h264` (vô nghĩa
+ * với luồng chỉ âm thanh).
+ */
+export function doiSoTaiAmThanhYtDlp(urlGoc: string, tranByte: number): string[] {
+  return ["--no-warnings", "--no-playlist", "--max-filesize", String(tranByte), "-f", CHON_FORMAT_AM_THANH, "-o", "-", urlGoc];
+}
+
+/** Để yt-dlp tự tải luồng tiếng (thiếu thì video mp4 có tiếng) - cho đường chép lời */
+export async function taiAmThanhBangYtDlpVaoRam(
+  urlGoc: string,
+  tranByte: number,
+  phuThuoc: PhuThuocTai = PHU_THUOC_THAT,
+): Promise<KetQuaTai> {
+  return taiQuaYtDlp(doiSoTaiAmThanhYtDlp(urlGoc, tranByte), tranByte, phuThuoc);
+}
+
+async function taiQuaYtDlp(doiSo: string[], tranByte: number, phuThuoc: PhuThuocTai): Promise<KetQuaTai> {
   const ket = await phuThuoc.chay(
-    doiSoTaiYtDlp(urlGoc, tranByte),
+    doiSo,
     TRAN_TAI_MS,
     // Trần buffer phải đủ chứa cả video, cộng chút biên cho phần yt-dlp in thêm.
     { nhiPhan: true, tranStdout: tranByte + 1024 * 1024 },

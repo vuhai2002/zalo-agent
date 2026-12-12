@@ -328,6 +328,89 @@ cache chữ là bắt buộc: không có nó thì mỗi câu hỏi tiếp lại 
 - Nội dung tệp mà model CHÉP vào câu trả lời hay tham số tool khác vẫn vào trace.
 - Trang quét có kèm dòng chữ thật >= 30 ký tự (dấu Bates) bị coi là trang chữ.
 
+## Nghe lời thoại (tin thoại, ghi âm, video)
+
+Plan: `plans/261212-1433-nghe-loi-thoai-ghi-am-video/`. Code: `src/nghe/`, tool
+`nghe_noi_dung` (`agent/tools/nghe-noi-dung-tool.ts`).
+
+### Đường đi
+
+```
+Zalo chat.voice / chat.video.msg / share.file (.m4a .mp3 .mp4...)
+  -> parser: IncomingFile có `loai` (thoai | video | tep-nghe) ; bảng tep_dinh_kem cột `loai`
+  -> lịch sử: [tin nhắn thoại] / [video gửi kèm, dài m:ss] / [tệp đính kèm "tên"]
+  -> KHÔNG nạp sẵn (napSan chỉ cho tài liệu)
+Lượt agent (message-turn-processor, cả tin chen):
+  tin thoại -> layLoiThoaiTep -> tải CDN Zalo (<= 10 MB) -> cắt -> router
+            -> dòng tin + dòng lịch sử: [tin nhắn thoại 0:12, máy chép lời] <lời>
+tool nghe_noi_dung(url? | mucSo, tuKyTu)
+  mục trong chat: layLoiThoaiTep (video/tệp tải trong HÀNG ĐỢI TẢI VIDEO)
+  link: whitelist -> suất -> metadata (chặn quá trần phút) -> byte -> cắt -> router
+  -> phần đầu do máy chủ dựng + bản chép trong khối nonce
+Cắt (thuần JS, không giải mã): ADTS | MP3 | MP4/M4A/3GP (stbl + moof) -> đoạn <= 110 s
+Router: POST <base>/audio/transcriptions, model cx/transcribe, 2 suất cả máy, mỗi việc 1 suất
+```
+
+### Quyết định và lý do
+
+- **Cắt bằng JS ở ranh giới khung nén, không ffmpeg trong image bot.** Router chỉ
+  nhận <= 120 giây và <= 25 MiB mỗi lần (đo trên 9Router 0.5.131: 400 "Audio duration
+  exceeds 120 seconds"); image bot cố ý không có ffmpeg. AAC/MP3 khung độc lập nên cắt
+  ở ranh giới khung là tệp hợp lệ; MP4 thì rút mẫu AAC rồi gắn header ADTS 7 byte.
+  Chỗ cắt chọn ở quãng khung nhỏ nhất trong 30 giây cuối đoạn (khung nhỏ = gần im
+  lặng) để đỡ xẻ đôi một từ. Đo trên kho thật: 706/706 tin thoại, 206/206 m4a,
+  389/389 video có tiếng đọc được; mọi loại đoạn ra được ffmpeg CỦA ROUTER giải mã sạch.
+- **Router chỉ nhận tên `provider/model`** (combo trả 400 "Invalid model format") nên
+  model là env `TRANSCRIBE_MODEL` (mặc định `cx/transcribe`), không phải tham số dashboard.
+  Khóa LLM phải được phép dùng CHÍNH model đó (thiếu thì 403).
+- **Tin thoại = lời người gửi nói**: vào dòng tin như chữ gõ, không bọc nonce, ghi vào
+  `messages.content` (khác tài liệu - chữ trích tài liệu không vào `messages`). Bản chép
+  video/ghi âm/link qua tool là nội dung NGOÀI: bọc nonce, không vào log/trace
+  (`tool-ket-qua-nhay-cam.ts`).
+- **Nghe mục trong chat bật cờ tạm tắt tool ghi bền** như `doc_file`, trừ tin thoại
+  của CHÍNH người hỏi. Link thì không (cùng nếp `web_fetch`).
+- **Tách danh sách**: `doc_file` chỉ thấy dòng `loai IS NULL`, `nghe_noi_dung` chỉ thấy
+  dòng có `loai` - chung danh sách "10 tệp gần nhất" thì một tràng tin thoại đẩy mất PDF.
+- **Giữ suất router theo ĐOẠN, không theo tệp**: router có 2 suất trên cả máy (503
+  "Transcription capacity reached"); tệp 45 phút giữ trọn một suất là tin thoại của
+  người khác chờ cả phút. 503/429 chờ rồi thử lại tối đa 6 lần; 5xx thử thêm 1 lần.
+- **Video nặng tải trong hàng đợi tải video, chỉ tới khi CẮT xong**: chung trần dung
+  lượng + song song với `tai_video` nên phép tính RAM `kiemRamVideo` vẫn đúng; đoạn ra là
+  bản chép riêng phần tiếng nên buffer gốc thả được trước khi chép (vài phút).
+- **Link Facebook/Instagram lấy LUỒNG TIẾNG** (`CHON_FORMAT_AM_THANH`, m4a) - nhẹ hơn
+  video 10-20 lần. **TikTok thì KHÔNG**: format `audio` của TikTok trong yt-dlp là
+  `music.playUrl` - nhạc nền (tra `extractor/tiktok.py`). Bộ chọn loại `format_id=audio`
+  VÀ đường link chỉ dùng luồng tiếng cho FB/IG.
+- **Trần**: `TRANSCRIBE_MAX_MINUTES_PER_FILE` (45, user chốt) chặn trước khi gọi router
+  (thời lượng biết ngay sau bước cắt; với link biết từ metadata, trước khi tải);
+  `TRANSCRIBE_MAX_MINUTES_PER_HOUR` theo người gửi, đếm PHÚT (bộ đếm theo giờ có trọng
+  số), hoàn phần đoạn hỏng. Luật chéo: trần giờ >= trần tệp.
+- **Công tắc**: tắt tool `nghe_noi_dung` (agent hoặc account) là tắt luôn việc tự nghe
+  tin thoại - thẻ trong tin nói rõ "tính năng đang tắt" để bot trả lời thật.
+
+- **RAM có biên dù tệp ác ý** (vòng rà soát đo được bản đầu: MP4 dựng 1,91 MB -> RSS
+  946 MB, qua một tin thoại tự chép): khung trong typed array (`DayKhung`), bảng MP4 đọc
+  thẳng từ buffer, trần thời lượng + trần số khung (130/giây) chặn ngay lúc tách, quãng
+  rác > 64 KB thì dừng dò. Sau sửa: cùng tệp 88 -> 88 MB, 6 ms. Không dùng tiến trình con
+  (IPC nhân đôi buffer video, mà đã có biên).
+- **Tin thoại**: trần riêng 330 giây (Zalo cho thu 5 phút), hàng tải riêng (3 cả máy, 1
+  mỗi người), ngân sách thời gian chung cho cả batch (`TRANSCRIBE_VOICE_TURN_TIMEOUT_SECONDS`)
+  - bước chép chạy TRƯỚC lượt agent, ngoài trần thời gian lượt, mà vẫn giữ khóa thread.
+  Tool chuyển `abortSignal` của lượt xuống tới bộ tải + router; hủy thì hoàn suất.
+- **Kiểm rẻ trước khi tải**: có router chưa (tool còn `available()` - gọi thẳng hãng
+  thì tool ẩn), còn suất phút chưa. Định dạng lạ KHÔNG ghi lỗi vĩnh viễn (trang lỗi CDN
+  > 2 KB cũng ra "lạ"). Bản thiếu đoạn giữ 10 phút trong RAM cho đọc tiếp `tuKyTu`.
+
+### Rủi ro còn lại (chấp nhận)
+
+- Endpoint chép lời là API nội bộ của ChatGPT qua tài khoản Codex của router - có thể
+  đổi/khóa; trần phút mỗi giờ là lớp giữ tài khoản.
+- Edit list (`elst`) bị bỏ qua: thời lượng có thể dư vài giây so với trình phát (3/400).
+- WAV/OGG/WebM/FLAC không cắt được: gửi nguyên, dài quá 2 phút thì báo không hỗ trợ.
+- Tin thoại trong nhóm không gọi bot thì không chép (không có lượt); hỏi sau thì tool chép.
+- Nội dung video do link xúi (prompt injection) nằm trong nonce, tool ghi bền vẫn bật
+  ở chế độ link - cùng mức rủi ro `web_fetch`.
+
 ## MCP client
 
 Bot là MCP **client** - nối RA các server MCP ngoài (chỉ HTTP/Streamable HTTP,

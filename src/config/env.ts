@@ -193,6 +193,24 @@ const envSchema = z.object({
   // lần thử lại tự đâm vào giới hạn rồi ta tưởng nguồn hỏng.
   VIDEO_RETRY_DELAY_MS: z.coerce.number().int().min(1000).max(30_000).default(1500),
 
+  // --- Nghe lời thoại (tin nhắn thoại, ghi âm, lời trong video) ---
+  //
+  // Gọi `<base URL LLM>/audio/transcriptions` bằng chính khóa LLM. Router CHỈ
+  // nhận tên dạng `provider/model` - đo thật: tên combo trả 400 "Invalid model
+  // format". Chỉ đặt ở env (đổi model chép lời là việc lúc dựng máy, không phải
+  // tham số chỉnh hằng ngày) - tra ở docs/deployment-guide.md.
+  TRANSCRIBE_MODEL: z.preprocess(emptyToUndefined, z.string().min(1).default("cx/transcribe")),
+  // Tệp dài hơn thì từ chối TRƯỚC khi gửi đoạn nào đi - tổng thời lượng biết
+  // ngay sau bước cắt, không tốn lượt gọi router nào. Mỗi phút ~4 giây chép.
+  TRANSCRIBE_MAX_MINUTES_PER_FILE: z.coerce.number().int().min(1).max(120).default(45),
+  // Phút âm thanh mỗi NGƯỜI GỬI mỗi giờ. Chép lời đi qua tài khoản ChatGPT
+  // của router - trần này giữ tài khoản đó khỏi bị một người lạ vắt kiệt.
+  TRANSCRIBE_MAX_MINUTES_PER_HOUR: z.coerce.number().int().min(5).max(1000).default(120),
+  // Chép tin thoại chạy TRƯỚC lượt agent (ngoài trần thời gian của lượt) mà vẫn
+  // giữ khóa thread - ngân sách này chặn router chậm treo cả hội thoại. Tin thoại
+  // 5 phút = 3 đoạn x ~6 giây khi router khỏe.
+  TRANSCRIBE_VOICE_TURN_TIMEOUT_SECONDS: z.coerce.number().int().min(30).max(600).default(150),
+
   // Tool vẽ ảnh. Endpoint OpenAI-compatible /v1/images/generations (9Router,
   // OpenAI, hoặc gateway bất kỳ nói cùng giao thức). Cấu hình được từ dashboard
   // (Settings của dòng tool trên trang Tools) - env chỉ là giá trị khởi điểm.

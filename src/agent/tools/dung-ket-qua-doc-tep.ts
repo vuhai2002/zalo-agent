@@ -110,7 +110,7 @@ function soTrangCuaNhan(nhan: string): number | null {
 }
 
 /** Cắt `[tu, tu + tran)` nhưng không xẻ đôi một cặp surrogate (emoji) ở cuối */
-function catAnToan(s: string, tu: number, tran: number): string {
+export function catAnToan(s: string, tu: number, tran: number): string {
   let ket = Math.min(s.length, tu + tran);
   const cuoi = s.charCodeAt(ket - 1);
   if (ket < s.length && cuoi >= 0xd800 && cuoi <= 0xdbff) ket--;

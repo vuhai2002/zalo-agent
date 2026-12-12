@@ -186,6 +186,19 @@ Dữ liệu không bị đụng - nó nằm ngoài image.
   lùi về số tiến trình con tự báo (yếu hơn) - kiểm `/proc` của container.
 - OCR PDF quét cần model đọc ảnh (sidecar `VISION_SIDECAR_*`, chỉnh ở trang Tools, mục cài đặt đọc ảnh); chưa cấu hình thì trang quét báo "chưa bật model đọc ảnh".
 
+### Nghe lời thoại (tin thoại, ghi âm, video)
+
+- Đi qua chính router LLM (base URL + khóa ở trang Providers): `POST <base>/audio/transcriptions`.
+  Chỉ chạy với provider `openai-compatible` (gọi thẳng Anthropic/Google thì không có endpoint này).
+- Router CHỈ nhận tên dạng `provider/model`. Khóa của bot phải được phép dùng **chính model
+  `cx/transcribe`** - thêm một combo tên `transcribe` vào khóa KHÔNG đủ (router trả 400
+  "Invalid model format" với tên combo, 403 khi khóa chưa có model).
+- Đổi model chép lời: env `TRANSCRIBE_MODEL` (mặc định `cx/transcribe`), không có trên dashboard.
+- Trần (trang Cấu hình > Nghe lời thoại): thời lượng mỗi tệp (mặc định 45 phút), phút mỗi
+  người mỗi giờ (120), thời gian chờ chép tin thoại trước khi trả lời (150 giây). Video/ghi âm gửi trong chat dùng chung trần dung lượng và số lượt
+  tải cùng lúc với nhóm Tải video.
+- Không cần cài thêm gì vào image: âm thanh được cắt bằng JS, ffmpeg chạy phía router.
+
 ## Gỡ rối
 
 | Triệu chứng | Nguyên nhân hay gặp |
@@ -196,6 +209,7 @@ Dữ liệu không bị đụng - nó nằm ngoài image.
 | Đăng nhập dashboard xong bị đá ra | Chạy sau HTTPS mà quên `DASHBOARD_BEHIND_PROXY=true` |
 | Container ghi được nhưng khởi động lại là mất dữ liệu | Volume chưa mount, hoặc thư mục host sai chủ sở hữu (phải là `1001:1001`) |
 | Bot im, log báo bị đá listener | Có phiên Zalo Web khác đang mở cùng tài khoản |
+| Bot báo "máy chủ chưa cấu hình chép lời" khi nhận tin thoại | Khóa router chưa được phép dùng model `cx/transcribe` (403), hoặc provider không phải `openai-compatible`. Thêm đúng model đó vào khóa trên dashboard router |
 | Tải video Facebook luôn hỏng, TikTok mất tầng dự phòng | Thiếu yt-dlp trong image. Bot sẽ nói rõ "máy chủ chưa cài yt-dlp" chứ không đổ cho video. Kiểm bằng `docker compose exec bot python3 -m yt_dlp --version` |
 
 ### Hai biến môi trường của tool tải video

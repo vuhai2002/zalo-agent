@@ -50,6 +50,9 @@ describe("năng lực kênh bot", () => {
       // Nối vào bộ hẹn lịch ở V3.19 - scheduler dựng đường gửi theo KÊNH thay
       // vì khóa cứng zca-js. Bot API gửi chủ động được (đo: 10 tin/416ms).
       "schedule_task",
+      // Chế độ link chỉ gọi router + nguồn video, không đụng API Zalo. Chế độ
+      // tệp thì tự báo "không có mục nào" vì update Bot API không mang tệp
+      "nghe_noi_dung",
     ]);
     const chuaXet = TOOL_KEYS.filter((k) => !daXet.has(k));
     assert.deepEqual(chuaXet, [], `tool chưa xét cho kênh bot: ${chuaXet.join(", ")}`);

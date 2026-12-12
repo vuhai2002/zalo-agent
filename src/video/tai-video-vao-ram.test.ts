@@ -178,3 +178,15 @@ describe("tải thẳng từ URL", () => {
     assert.match(r.ok === false ? r.loi : "", /vượt trần/);
   });
 });
+
+describe("đối số yt-dlp tải LUỒNG TIẾNG (đường nghe)", () => {
+  it("stdout, trần dung lượng, URL cuối; dùng bộ chọn luồng tiếng, KHÔNG có -S h264", async () => {
+    const chon = await import("./chon-format-video.js");
+    const d = mod.doiSoTaiAmThanhYtDlp("https://www.facebook.com/reel/1", 7777);
+    assert.equal(d[d.indexOf("-o") + 1], "-");
+    assert.equal(d[d.indexOf("--max-filesize") + 1], "7777");
+    assert.equal(d[d.indexOf("-f") + 1], chon.CHON_FORMAT_AM_THANH);
+    assert.ok(!d.includes("-S"));
+    assert.equal(d[d.length - 1], "https://www.facebook.com/reel/1");
+  });
+});

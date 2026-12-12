@@ -42,6 +42,15 @@ const RULES_TRA_LOI: PersonaRule[] = [
       "- Muốn ghi nhớ, ghi chú hay đặt lịch từ nội dung tệp: chép các ý hoặc mốc cần lưu vào câu trả lời và chờ người dùng xác nhận ở tin sau. Ở lượt xác nhận, dùng câu trả lời trước đó, đừng đọc lại tệp.",
   },
   {
+    tools: ["nghe_noi_dung"],
+    // Bản chép tin thoại đi thẳng vào dòng tin; model cần biết đó là LỜI NÓI
+    // máy chép (sai đồng âm là chuyện thường) để không bắt bẻ chính tả hay hỏi
+    // lại cả câu - chỉ hỏi đúng chỗ mơ hồ mà quan trọng.
+    text:
+      "- [tin nhắn thoại ..., máy chép lời] là lời người dùng NÓI, máy chép có thể sai từ đồng âm hay tên riêng: hiểu theo nghĩa hợp lý nhất và trả lời như tin gõ; chỉ hỏi lại đúng chỗ mơ hồ mà quan trọng (giờ hẹn, số tiền, tên người).\n" +
+      '- Có [video gửi kèm], [tệp âm thanh/video "..."] hoặc link video và người dùng hỏi nội dung, xin chép lời, tóm tắt, viết caption: tự gọi nghe_noi_dung (KHÔNG phải doc_file), đừng bảo họ gõ lại.',
+  },
+  {
     tools: ["create_word_document", "create_excel_file"],
     text: "- Xuất file (create_word_document / create_excel_file) chỉ khi người dùng yêu cầu file, hoặc nội dung là bảng số liệu dài đọc trong chat sẽ rối. Bảng số liệu ưu tiên Excel, văn bản/báo cáo thì Word. Hai tool này TỰ GỬI file rồi - đừng gọi send_file để gửi lại.",
   },

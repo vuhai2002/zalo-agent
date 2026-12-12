@@ -9,6 +9,7 @@ import {
   IconGlobe,
   IconImage,
   IconMessage,
+  IconMic,
   IconSearch,
   IconSliders,
 } from "../shared/dashboard-icons";
@@ -38,6 +39,7 @@ const ICON_BY_GROUP: Record<string, IconFn> = {
   schedule: IconClock,
   // Đọc tệp người dùng gửi - khác "documents" (tạo file) và "kb" (tra cứu đã nạp)
   attachments: IconEye,
+  transcribe: IconMic,
 };
 
 export function iconForGroup(groupId: string): IconFn {

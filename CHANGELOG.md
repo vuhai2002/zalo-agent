@@ -10,6 +10,20 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 
 ### Thêm
 
+- **Bot nghe được tin nhắn thoại**: tin thoại được chép lời ngay trong lượt (cả tin nhắn
+  thêm giữa lúc bot đang làm) và bot trả lời theo lời nói như tin gõ; lời chép nằm lại
+  trong lịch sử cho các lượt sau. Trước đây tin thoại, video gửi trong chat bị bỏ lặng -
+  người gửi không nhận được gì (đếm trên prod: 241 tin).
+- **Tool `nghe_noi_dung`**: chép lời video, ghi âm (m4a, mp3, aac, mp4, mov, 3gp...) gửi
+  trong chat và link video TikTok/Facebook/Instagram - để tóm tắt, viết caption theo lời
+  video, bắt lỗi bài nói. Tệp dài được tự cắt thành đoạn dưới 2 phút ngay trong bộ nhớ
+  (không cần ffmpeg trong image), trần 45 phút mỗi tệp. Link Facebook/Instagram chỉ tải
+  luồng tiếng (nhẹ hơn video 10-20 lần).
+- **Nhóm cấu hình "Nghe lời thoại"**: thời lượng tối đa mỗi tệp (45 phút), số phút chép
+  lời mỗi người mỗi giờ (120), thời gian chờ chép tin thoại trước khi trả lời (150 giây - quá
+  thì bot trả lời luôn và nói là chưa nghe kịp). Tắt tool `nghe_noi_dung` là tắt luôn việc
+  tự nghe tin thoại.
+
 - **Bot đọc được tệp người dùng gửi qua Zalo** (tool `doc_file`): pdf, Word (docx và
   .doc đời cũ), Excel, txt/csv/md. Trước đây bot chỉ thấy TÊN tệp và bảo người dùng
   "gửi lại" dù họ đã gửi đúng (đo trên prod: 19 câu trả lời kiểu đó). Excel có thêm
@@ -75,6 +89,8 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 
 ### Sửa
 
+- **Tệp gửi từ các máy chủ Zalo `dlfl.me`, `cscvdl.com`, `cscfdl.com` không còn bị báo "link
+  không phải máy chủ Zalo"** - kho lưu trữ tin thật tải được hàng nghìn tệp từ các host đó.
 - **Tin chỉ có tệp đính kèm (không kèm chữ) không còn bị bỏ qua** như tin rỗng.
 - **Câu trả lời không còn mở đầu bằng câu nhận xét nội bộ** kiểu "Đã đọc ba nguồn; mình chọn
   ba tin...". Luật persona dạy model nhận xét dữ liệu sau mỗi lần dùng tool, kể cả ở bước

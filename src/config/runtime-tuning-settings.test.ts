@@ -111,6 +111,16 @@ describe("validateTuning - ràng buộc chéo", () => {
     assert.ok(loi.some((l) => /im lặng/.test(l)));
   });
 
+  it("phút chép lời mỗi giờ phải chứa nổi tệp dài nhất được phép", () => {
+    const loi = tuning.validateTuning({ TRANSCRIBE_MAX_MINUTES_PER_FILE: 60, TRANSCRIBE_MAX_MINUTES_PER_HOUR: 30 });
+    assert.ok(loi.some((l) => /chép lời mỗi giờ/.test(l)), `phải chặn, nhận: ${JSON.stringify(loi)}`);
+    assert.deepEqual(
+      tuning.validateTuning({ TRANSCRIBE_MAX_MINUTES_PER_FILE: 45, TRANSCRIBE_MAX_MINUTES_PER_HOUR: 45 }),
+      [],
+      "bằng nhau là hợp lệ",
+    );
+  });
+
   it("giãn nhịp gửi tối thiểu không được lớn hơn tối đa", () => {
     const loi = tuning.validateTuning({ SEND_DELAY_MIN_MS: 5000, SEND_DELAY_MAX_MS: 1000 });
     assert.ok(loi.some((l) => /tối thiểu/.test(l)));

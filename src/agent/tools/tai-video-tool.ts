@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { getTuning } from "../../config/runtime-tuning-settings.js";
 import { createLogger } from "../../shared/logger.js";
+import { cauLoiLayVideo, LOI_THIEU_CONG_CU } from "../../video/cau-loi-lay-video.js";
 import { layVideoQuaChuoi } from "../../video/chuoi-nguon-video.js";
 import { guiVideoQuaZalo, LoiGuiVideo } from "../../video/gui-video-qua-zalo.js";
 import { xepHangTaiVideo } from "../../video/hang-doi-tai-video.js";
@@ -16,40 +17,6 @@ import { apiCaNhan } from "./tool-catalog-types.js";
 import type { ToolContext } from "./index.js";
 
 const log = createLogger("tai-video");
-
-/**
- * Câu cho ca THIẾU CÔNG CỤ. Một hằng số dùng chung cho cả hai chỗ phát hiện ra
- * nó (tầng chuỗi nguồn và tầng gửi) - hai bản chép tay là sớm muộn lệch nhau.
- */
-const LOI_CAN_DANG_NHAP_CHO_MODEL =
-  "Link này bắt đăng nhập mới xem được (story Facebook, bài trong nhóm/tài khoản kín, hoặc nội dung " +
-  "Instagram hạn chế) nên bot không tải được - bot không có tài khoản mạng xã hội để xem. Nói rõ là " +
-  "loại link này không tải được và gợi ý người dùng gửi link bài đăng hoặc reel công khai thay thế. " +
-  "ĐỪNG bảo họ thử lại.";
-
-const LOI_THIEU_CONG_CU =
-  "Máy chủ chưa cài đủ công cụ để tải video (thiếu yt-dlp). Đây là lỗi cấu hình phía máy chủ, " +
-  "KHÔNG phải do video. Báo người dùng là bot đang thiếu công cụ và cần người quản trị cài đặt, " +
-  "đừng đổ cho video.";
-
-/**
- * Ca TẠM THỜI: có nguồn hỏng kiểu thử-lại-được (TikTok trả trang chống bot, nguồn
- * 5xx). Đợi vài phút rồi thử lại thường ĐƯỢC. Câu này CỐ Ý dặn model đừng bảo
- * người dùng đổi dạng link: ca thật là short link app và full link desktop cùng
- * trỏ một video, đổi qua lại vô ích - chuỗi nguồn đã tự resolve short link.
- */
-const LOI_TAM_THOI =
-  "Nguồn tải video đang chặn tạm thời (hay gặp: trang chặn máy tự động, hoặc lỗi mạng nhất thời). " +
-  "Bảo người dùng CỨ THỬ LẠI sau vài phút, thường là được. Nói rõ đây là do NGUỒN chặn tạm thời chứ " +
-  "KHÔNG phải link sai; ĐỪNG bảo họ gửi lại link hay đổi dạng link (link ngắn hay link đầy đủ đều như nhau).";
-
-/**
- * Ca VĨNH VIỄN: không nguồn nào còn cửa thử lại - nhiều khả năng riêng tư/đã xóa.
- * Đừng hứa thử lại (vô ích), và vẫn đừng bảo đổi dạng link (không phải nguyên nhân).
- */
-const LOI_VINH_VIEN =
-  "Không tải được video này - nhiều khả năng video ở chế độ riêng tư hoặc đã bị xóa. Nói thật với " +
-  "người dùng, ĐỪNG hứa thử lại sau và ĐỪNG bảo họ đổi dạng link (link ngắn hay đầy đủ đều như nhau).";
 
 /**
  * Tool tải video TikTok / Facebook / Instagram rồi gửi thẳng vào hội thoại.
@@ -131,15 +98,10 @@ export function createTaiVideoTool(ctx: ToolContext, phuThuoc: PhuThuocTaiVideo 
             // TikWM, tức chữ do bên thứ ba sinh, không được chảy vào câu model
             // đọc. Gộp hai ca vào một câu là dắt người vận hành đi kiểm quyền
             // riêng tư của video trong khi máy chủ thiếu binary.
-            if (ket.loiCauHinh) return ketQuaLoi(LOI_THIEU_CONG_CU);
-            // Story Facebook và bài trong nhóm kín: KHÔNG BAO GIỜ tải được, khác
-            // hẳn "nguồn đang chặn tạm thời". Nói chung chung là người dùng đi
-            // thử lại vô ích.
-            if (ket.canDangNhap) return ketQuaLoi(LOI_CAN_DANG_NHAP_CHO_MODEL);
-            // Tạm thời (chống bot) và vĩnh viễn (riêng tư/đã xóa) cần lời khuyên
-            // NGƯỢC nhau: ca tạm thời thì thử lại sau là được, ca vĩnh viễn thì
-            // đừng hứa. Gộp một câu là dắt người dùng đi vòng.
-            return ketQuaLoi(ket.tamThoi ? LOI_TAM_THOI : LOI_VINH_VIEN);
+            // Story Facebook / nhóm kín (không bao giờ tải được), tạm thời (thử
+            // lại sau là được) và vĩnh viễn (đừng hứa) cần lời khuyên NGƯỢC nhau -
+            // thứ tự chọn câu ở `cau-loi-lay-video.ts`
+            return ketQuaLoi(cauLoiLayVideo(ket));
           }
 
           const video = ket.video;

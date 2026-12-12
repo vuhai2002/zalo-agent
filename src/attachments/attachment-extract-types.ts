@@ -3,7 +3,8 @@
  * Module thuần - chạy được cả trong tiến trình con đọc tài liệu.
  */
 
-export type DinhDangTep = "pdf" | "docx" | "xlsx" | "doc" | "anh" | "van-ban" | "khong-ro";
+/** `am-thanh`: bản chép lời của tin thoại / ghi âm / video (`src/nghe/`), không phải chữ trích từ tài liệu */
+export type DinhDangTep = "pdf" | "docx" | "xlsx" | "doc" | "anh" | "van-ban" | "khong-ro" | "am-thanh";
 
 export type MaLoiTep = "mat-khau" | "chua-ho-tro" | "hong" | "qua-lon";
 

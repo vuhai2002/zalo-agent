@@ -192,3 +192,40 @@ describe("createHourlyRateLimit - conSuat", () => {
     assert.equal(gh.conSuat("k", 1000 + 60 * 60 * 1000 + 1), true, "qua cửa sổ 1 giờ thì có lại suất");
   });
 });
+
+describe("createHourlyRateLimit - soLuong (trần đo bằng đơn vị, vd phút âm thanh)", () => {
+  it("ăn đúng soLuong suất; thiếu chỗ cho CẢ cụm thì từ chối và không ghi gì", () => {
+    const rl = make(10);
+    assert.equal(rl.check("k", 0, 7).ok, true);
+    assert.equal(rl.check("k", 1, 4).ok, false, "còn 3 suất, xin 4 phải bị từ chối");
+    assert.equal(rl.check("k", 2, 3).ok, true, "lần từ chối trước KHÔNG được ăn mất suất nào");
+    assert.equal(rl.check("k", 3).ok, false);
+  });
+
+  it("số phút chờ tính theo mốc phải rơi để VỪA cả cụm, không theo mốc cũ nhất", () => {
+    const rl = make(10);
+    rl.check("k", 0, 5);
+    rl.check("k", 30 * 60_000, 5);
+    // Xin 6: phải chờ cả 5 suất lúc 0 VÀ ít nhất 1 suất lúc 30 phút rơi -> chờ tới 90 phút
+    const kq = rl.check("k", 40 * 60_000, 6);
+    assert.equal(kq.ok, false);
+    assert.match(kq.ok ? "" : kq.reason, /chờ 50 phút/);
+  });
+
+  it("xin nhiều hơn cả trần: từ chối, báo chờ trọn cửa sổ, không ghi nhận", () => {
+    const rl = make(10);
+    const kq = rl.check("k", 0, 11);
+    assert.equal(kq.ok, false);
+    assert.match(kq.ok ? "" : kq.reason, /chờ 60 phút/);
+    assert.equal(rl.soKeyDangGiu(), 0, "từ chối trên key chưa có mốc nào thì không được để lại key rỗng");
+    assert.equal(rl.check("k", 1, 10).ok, true);
+  });
+
+  it("hoanSuat với soLuong trả đúng chừng đó suất", () => {
+    const rl = make(10);
+    rl.check("k", 0, 8);
+    rl.hoanSuat("k", 1, 5);
+    assert.equal(rl.check("k", 2, 7).ok, true);
+    assert.equal(rl.check("k", 3).ok, false);
+  });
+});

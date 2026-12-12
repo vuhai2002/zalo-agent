@@ -135,6 +135,15 @@ export function kiemRamVideo(coMb: number, songSong: number, ramMayMb: number): 
 
 const LUAT_CHEO: { keys: TuningKey[]; check: (so: (k: TuningKey) => number) => string | null }[] = [
   {
+    // Một tệp dài đúng trần mỗi tệp phải vừa trần mỗi giờ, không thì tệp đó
+    // KHÔNG BAO GIỜ chép được mà người dùng cứ được bảo "thử lại sau"
+    keys: ["TRANSCRIBE_MAX_MINUTES_PER_FILE", "TRANSCRIBE_MAX_MINUTES_PER_HOUR"],
+    check: (so) =>
+      so("TRANSCRIBE_MAX_MINUTES_PER_HOUR") < so("TRANSCRIBE_MAX_MINUTES_PER_FILE")
+        ? `Số phút chép lời mỗi giờ (${so("TRANSCRIBE_MAX_MINUTES_PER_HOUR")}) phải lớn hơn hoặc bằng thời lượng tối đa mỗi tệp (${so("TRANSCRIBE_MAX_MINUTES_PER_FILE")}), nếu không tệp dài nhất được phép sẽ không bao giờ chép được.`
+        : null,
+  },
+  {
     keys: ["LLM_TURN_TIMEOUT_MS", "IMAGE_GEN_TIMEOUT_MS"],
     check: (so) =>
       so("LLM_TURN_TIMEOUT_MS") <= so("IMAGE_GEN_TIMEOUT_MS")

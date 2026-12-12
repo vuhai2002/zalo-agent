@@ -15,6 +15,12 @@ import type { DatabaseSync } from "node:sqlite";
  * dung người lạ không được nằm bền trong thứ model đọc lại ở mọi lượt.
  *
  * Không FOREIGN KEY (repo không bật): `deleteAccount` và `xoaNguCanhThread` tự dọn.
+ *
+ * Cột `loai` tách tệp TÀI LIỆU (NULL, đọc bằng `doc_file`) khỏi thứ để NGHE
+ * (`thoai` = tin nhắn thoại, `video` = video gửi trong chat, `tep-nghe` = tệp
+ * âm thanh/video gửi dạng tệp - đọc bằng `nghe_noi_dung`). Hai tool liệt kê
+ * riêng: chung một danh sách "10 tệp gần nhất" thì một tràng tin thoại đẩy
+ * mất PDF khỏi tầm `doc_file`.
  */
 export function taoBangTepDinhKem(db: DatabaseSync): void {
   db.exec(`
@@ -37,7 +43,8 @@ export function taoBangTepDinhKem(db: DatabaseSync): void {
       trang_can_ocr_json TEXT,
       canh_bao_json TEXT,
       ma_loi TEXT,
-      cache_het_han TEXT
+      cache_het_han TEXT,
+      loai TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_tep_dinh_kem_thread ON tep_dinh_kem (account_id, thread_id, id);
     CREATE INDEX IF NOT EXISTS idx_tep_dinh_kem_xoa_luc ON tep_dinh_kem (xoa_luc);

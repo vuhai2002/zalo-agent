@@ -44,6 +44,21 @@ export const CHON_FORMAT = "b[ext=mp4][format_id!=download]/b[ext=mp4]/b";
 /** Sắp xếp `-S`: ưu tiên h264 để tương thích máy cũ (dùng chuẩn hóa codec của yt-dlp) */
 export const CHON_SORT = "vcodec:h264";
 
+/**
+ * Bộ chọn cho đường NGHE (chép lời), KHÔNG phải đường gửi video: chỉ cần tiếng.
+ * Luồng chỉ-âm-thanh m4a (AAC) của Facebook/Instagram nhẹ hơn video 10-20 lần -
+ * video FB 45 phút ở 720p vượt trần RAM, luồng tiếng của nó ~40 MB. Không cần
+ * ffmpeg (một format duy nhất, không ghép). Chỉ nhận m4a (AAC - bộ cắt thuần JS
+ * tách được); webm/opus (YouTube) thì rơi về mp4 có tiếng.
+ *
+ * BẪY TikTok, đã tra mã nguồn yt-dlp (`extractor/tiktok.py`): format id
+ * `audio` là `music.playUrl` - NHẠC NỀN của video, KHÔNG phải tiếng nói. Chọn
+ * nó là chép lời bài nhạc thay vì lời người nói. Nên: loại `format_id=audio`
+ * và không nhận mp3 (nhạc TikTok là mp3); thêm nữa, đường nghe link CHỈ dùng
+ * bộ chọn này cho Facebook/Instagram (`lay-loi-thoai-link.ts`).
+ */
+export const CHON_FORMAT_AM_THANH = `ba[ext=m4a][format_id!=audio]/${CHON_FORMAT}`;
+
 /** Đối số yt-dlp chọn format - dùng CHUNG cho cả đường metadata lẫn đường tải */
 export function argsChonFormat(): string[] {
   return ["-f", CHON_FORMAT, "-S", CHON_SORT];

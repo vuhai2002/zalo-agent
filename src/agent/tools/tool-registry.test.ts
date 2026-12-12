@@ -10,12 +10,14 @@ let registry: typeof import("./tool-registry.js");
 let visionStore: typeof import("../../config/runtime-vision-settings.js");
 let imageStore: typeof import("../../config/runtime-image-settings.js");
 let tuning: typeof import("../../config/runtime-tuning-settings.js");
+let llmStore: typeof import("../../config/runtime-llm-settings.js");
 
 before(async () => {
   dataDir = setupTestEnv();
   registry = await import("./tool-registry.js");
   visionStore = await import("../../config/runtime-vision-settings.js");
   imageStore = await import("../../config/runtime-image-settings.js");
+  llmStore = await import("../../config/runtime-llm-settings.js");
   tuning = await import("../../config/runtime-tuning-settings.js");
 });
 
@@ -79,7 +81,12 @@ function configureSidecar(): void {
  * nào cho agent test ở file này, nên `available()` của nó luôn false ở đây -
  * đúng hành vi mặc định (agent mới tạo không tự đọc được tài liệu nào).
  */
-const GATED_TOOLS = ["read_image", "create_image", "kb_search"];
+const GATED_TOOLS = ["read_image", "create_image", "kb_search", "nghe_noi_dung"];
+
+/** Router OpenAI-compatible - endpoint chép lời của `nghe_noi_dung` đi qua nó */
+function configureRouter(): void {
+  llmStore.updateLlmSettings({ provider: "openai-compatible", baseUrl: "https://router.test/v1", apiKey: "sk-x" });
+}
 
 function configureImageGen(): void {
   imageStore.updateImageSettings({
@@ -220,15 +227,18 @@ describe("tool-registry", () => {
     "tag_member",
     "verbatim_note",
     "doc_file",
+    // Không có tin thoại/video vừa gửi để nghe; chép link theo lịch là tiêu suất phút không ai xin
+    "nghe_noi_dung",
   ];
 
-  it("isolated:true (lượt theo lịch) loại đủ 12 tool kể cả khi hạ tầng/cấu hình đã sẵn sàng", () => {
+  it("isolated:true (lượt theo lịch) loại đủ 13 tool kể cả khi hạ tầng/cấu hình đã sẵn sàng", () => {
     // Cấu hình sidecar + endpoint vẽ ảnh TRƯỚC để chứng minh read_image/create_image
     // bị loại vì runsInScheduledTurn, không phải vì thiếu cấu hình - nếu không
     // cấu hình thì test này không phân biệt được 2 nguyên nhân (vắng mặt do
     // isolated hay do chưa sẵn sàng).
     configureSidecar();
     configureImageGen();
+    configureRouter();
     const tools = registry.buildAgentTools({ ...makeContext([]), isolated: true });
     for (const key of TOOL_LOAI_KHOI_LICH) {
       assert.equal(tools[key], undefined, `lượt theo lịch không được có tool ${key}`);
@@ -238,11 +248,13 @@ describe("tool-registry", () => {
     assert.ok(tools.web_search, "web_search không nằm trong danh sách loại");
     unconfigureSidecar();
     imageStore.clearImageSettings();
+    llmStore.clearLlmSettings();
   });
 
   it("isolated không truyền (mặc định) hoặc false thì đủ cả 9 tool - hành vi lượt tin nhắn không đổi", () => {
     configureSidecar();
     configureImageGen();
+    configureRouter();
     const macDinh = registry.buildAgentTools(makeContext([]));
     const roFalse = registry.buildAgentTools({ ...makeContext([]), isolated: false });
     for (const tools of [macDinh, roFalse]) {
@@ -252,9 +264,23 @@ describe("tool-registry", () => {
     }
     unconfigureSidecar();
     imageStore.clearImageSettings();
+    llmStore.clearLlmSettings();
   });
 
-  it("runsInScheduledTurn khai đúng false cho đúng 12 tool, còn lại mặc định undefined (coi như true)", () => {
+  it("nghe_noi_dung chỉ vào schema khi có router OpenAI-compatible - gọi thẳng hãng thì không có endpoint chép lời", () => {
+    llmStore.clearLlmSettings();
+    assert.equal(registry.buildAgentTools(makeContext([])).nghe_noi_dung, undefined);
+    configureRouter();
+    try {
+      assert.ok(registry.buildAgentTools(makeContext([])).nghe_noi_dung, "có router phải có tool");
+      llmStore.updateLlmSettings({ provider: "anthropic", baseUrl: null });
+      assert.equal(registry.buildAgentTools(makeContext([])).nghe_noi_dung, undefined, "Anthropic gọi thẳng: không có endpoint");
+    } finally {
+      llmStore.clearLlmSettings();
+    }
+  });
+
+  it("runsInScheduledTurn khai đúng false cho đúng 13 tool, còn lại mặc định undefined (coi như true)", () => {
     const bịLoại = registry.TOOL_DEFINITIONS.filter((t) => t.runsInScheduledTurn === false).map((t) => t.key);
     assert.deepEqual(bịLoại.sort(), [...TOOL_LOAI_KHOI_LICH].sort());
   });

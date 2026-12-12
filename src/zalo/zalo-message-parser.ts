@@ -2,6 +2,14 @@ import { ThreadType } from "zca-js";
 import { pickImageVariant, type ImageQuality } from "./zalo-image-variant.js";
 import { lamSachTenTep } from "../attachments/ten-tep-an-toan.js";
 import { mocGuiCuaTinZalo } from "./zalo-message-timestamp.js";
+import { coKhaiCua, docParams } from "./zalo-content-params.js";
+import {
+  DUOI_NGHE,
+  docTepThoaiVideo,
+  ghiChuMotTep,
+  type LoaiTepNghe,
+  type LoiChepTinThoai,
+} from "./zalo-media-attachment.js";
 
 export type IncomingImage = {
   url: string;
@@ -14,7 +22,18 @@ export type IncomingImage = {
  * GỬI tự khai (zca-js `sendMessage.ts`) - coi như dữ liệu không tin được: trần
  * byte đếm trên byte thật, loại tệp nhận bằng byte thật.
  */
-export type IncomingFile = { href: string; ten: string; duoiKhai: string; coKhai: number | null };
+export type IncomingFile = {
+  href: string;
+  ten: string;
+  duoiKhai: string;
+  coKhai: number | null;
+  /** Có = thứ để NGHE (tin thoại, video, tệp âm thanh) - xem `zalo-media-attachment.ts` */
+  loai?: LoaiTepNghe;
+  /** Video: thời lượng client người gửi tự khai, chỉ để hiển thị */
+  thoiLuongKhaiMs?: number;
+  /** Tin thoại: kết quả chép lời trong lượt (gắn ở `chep-loi-tin-thoai-trong-luot.ts`) */
+  loiChep?: LoiChepTinThoai;
+};
 
 export type ParsedMessage = {
   accountId: string;
@@ -93,26 +112,10 @@ export function describeForHistory(msg: ParsedMessage): string {
  * gửi - không thành một nhãn đứng riêng kiểu bot viết.
  */
 export function ghiChuTep(msg: Pick<ParsedMessage, "files">): string {
-  return (msg.files ?? []).map((f) => ` [tệp đính kèm ${JSON.stringify(f.ten)}]`).join("");
+  return (msg.files ?? []).map(ghiChuMotTep).join("");
 }
 
 const DUOI_ANH = new Set(["jpg", "jpeg", "png", "webp", "gif"]);
-
-function docParams(raw: unknown): Record<string, unknown> {
-  if (typeof raw !== "string") return raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  try {
-    const p = JSON.parse(raw);
-    return p && typeof p === "object" ? p : {};
-  } catch {
-    return {};
-  }
-}
-
-/** Cỡ khai trong `params.fileSize` - chuỗi ở đa số tin, SỐ ở một số tin (đo trên dữ liệu thật) */
-function coKhaiCua(v: unknown): number | null {
-  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
-  return Number.isFinite(n) && n >= 0 ? n : null;
-}
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
@@ -134,6 +137,7 @@ export function parseIncomingMessage(
   let text = "";
   const images: IncomingImage[] = [];
   const files: IncomingFile[] = [];
+  const tepNghe = docTepThoaiVideo(msgType, content);
 
   if (typeof content === "string") {
     text = content;
@@ -149,8 +153,14 @@ export function parseIncomingMessage(
       // Ảnh gửi dạng tệp (cho khỏi bể nét) đi đường ảnh có sẵn
       images.push({ url: href });
     } else if (href) {
-      files.push({ href, ten: lamSachTenTep(tenGoc), duoiKhai, coKhai: coKhaiCua(params.fileSize) });
+      const tep: IncomingFile = { href, ten: lamSachTenTep(tenGoc), duoiKhai, coKhai: coKhaiCua(params.fileSize) };
+      files.push(DUOI_NGHE.has(duoiKhai) ? { ...tep, loai: "tep-nghe" } : tep);
     }
+  } else if (tepNghe) {
+    // Tin thoại / video gửi trong chat: thành "tệp để nghe"; chú thích video (nếu có) là chữ
+    files.push(tepNghe);
+    const c = content as Record<string, unknown>;
+    text = tepNghe.loai === "thoai" ? "" : String(c.title ?? c.description ?? "");
   } else if (content && typeof content === "object") {
     // Tin nhắn media: content là object có href/thumb + title (caption)
     text = String(content.title ?? content.description ?? "");

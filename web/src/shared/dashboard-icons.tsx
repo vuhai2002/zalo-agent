@@ -172,6 +172,14 @@ export const IconEye = (p: IconProps) => (
   </svg>
 );
 
+export const IconMic = (p: IconProps) => (
+  <svg {...base(p)}>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
+    <path d="M12 17.5V21" />
+  </svg>
+);
+
 export const IconEyeOff = (p: IconProps) => (
   // Cùng geometry với IconEye + nét gạch chéo - vẽ lại mắt bằng arc tay dễ
   // lệch cong thành cục rối ở cỡ 16px (đã dính 1 lần)

@@ -221,6 +221,37 @@ describe("routeIncomingMessage - tệp đính kèm", () => {
     }
   });
 
+  it("tin thoại / video / tệp âm thanh: ghi dòng tệp nhưng KHÔNG nạp sẵn cho doc_file", async () => {
+    // Nạp sẵn là đường của doc_file: chạy với video 100 MB là tải trọn byte để rồi
+    // ghi lỗi "chưa hỗ trợ" - tin thoại được chép trong lượt, video chỉ khi model gọi tool
+    const { napSan } = await import("../attachments/phu-thuoc-lay-tep.js");
+    const goc = napSan.chay;
+    let soLan = 0;
+    napSan.chay = () => void soLan++;
+    const tin = (threadId: string, msgId: string, msgType: string, content: unknown) => ({
+      threadId,
+      type: ThreadType.User,
+      isSelf: false,
+      data: { msgType, content, uidFrom: "user-1", dName: "Hải", msgId, cliMsgId: `c-${msgId}` },
+    });
+    try {
+      router.routeIncomingMessage(ACC, apiGia, SELF, tin("thread-nghe-1", "m-thoai", "chat.voice", { href: "https://voice.zdn.vn/a.amr" }));
+      router.routeIncomingMessage(ACC, apiGia, SELF, tin("thread-nghe-2", "m-video", "chat.video.msg", { href: "https://v.dlmd.me/a.mp4", params: "{}" }));
+      router.routeIncomingMessage(
+        ACC,
+        apiGia,
+        SELF,
+        tin("thread-nghe-3", "m-m4a", "share.file", { title: "ghi am.m4a", href: "https://f.dlfl.vn/a", params: '{"fileExt":"m4a"}' }),
+      );
+      assert.equal(soLan, 0);
+      assert.deepEqual(noiDungHistory("thread-nghe-1"), ["[tin nhắn thoại]"]);
+      assert.deepEqual(noiDungHistory("thread-nghe-2"), ["[video gửi kèm]"]);
+    } finally {
+      napSan.chay = goc;
+      batcher.clearPendingBatches();
+    }
+  });
+
   it("tin nhóm KHÔNG gọi bot có tệp: không tải sớm (chỉ tải khi có người hỏi tới)", async () => {
     const { napSan } = await import("../attachments/phu-thuoc-lay-tep.js");
     const goc = napSan.chay;

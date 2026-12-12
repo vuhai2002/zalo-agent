@@ -1,6 +1,7 @@
 import { getTuning } from "../config/runtime-tuning-settings.js";
 import { db } from "../conversation/database.js";
 import type { IncomingFile } from "../zalo/zalo-message-parser.js";
+import type { LoaiTepNghe } from "../zalo/zalo-media-attachment.js";
 import type { DinhDangTep, MaLoiTep, PhanNoiDung } from "./attachment-extract-types.js";
 
 /**
@@ -35,7 +36,12 @@ export type TepDinhKem = {
   canhBao: string[];
   maLoi: MaLoiLuu | null;
   cacheHetHan: string | null;
+  /** null = tài liệu (`doc_file`); có = thứ để nghe (`nghe_noi_dung`) */
+  loai: LoaiTepNghe | null;
 };
+
+/** Danh sách nào: tài liệu cho `doc_file`, hay tin thoại/video/ghi âm cho `nghe_noi_dung` */
+export type NhomTep = "tai-lieu" | "nghe";
 
 type Dong = Record<string, string | number | null>;
 
@@ -61,17 +67,23 @@ function sangTep(d: Dong): TepDinhKem {
     canhBao: d.canh_bao_json ? (JSON.parse(String(d.canh_bao_json)) as string[]) : [],
     maLoi: (d.ma_loi as MaLoiLuu | null) ?? null,
     cacheHetHan: (d.cache_het_han as string | null) ?? null,
+    loai: (d.loai as LoaiTepNghe | null) ?? null,
   };
 }
 
 const chen = db.prepare(
-  `INSERT INTO tep_dinh_kem (account_id, thread_id, history_row_id, sender_id, ten, duoi_khai, co_khai, href, created_at, xoa_luc)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  `INSERT INTO tep_dinh_kem (account_id, thread_id, history_row_id, sender_id, ten, duoi_khai, co_khai, href, created_at, xoa_luc, loai)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 const docMot = db.prepare("SELECT * FROM tep_dinh_kem WHERE id = ?");
-const ganDay = db.prepare(
-  "SELECT * FROM tep_dinh_kem WHERE account_id = ? AND thread_id = ? AND xoa_luc > ? ORDER BY id DESC LIMIT ?",
-);
+const ganDayTheoNhom: Record<NhomTep, ReturnType<typeof db.prepare>> = {
+  "tai-lieu": db.prepare(
+    "SELECT * FROM tep_dinh_kem WHERE account_id = ? AND thread_id = ? AND xoa_luc > ? AND loai IS NULL ORDER BY id DESC LIMIT ?",
+  ),
+  nghe: db.prepare(
+    "SELECT * FROM tep_dinh_kem WHERE account_id = ? AND thread_id = ? AND xoa_luc > ? AND loai IS NOT NULL ORDER BY id DESC LIMIT ?",
+  ),
+};
 const luuNoiDung = db.prepare(
   `UPDATE tep_dinh_kem SET dinh_dang = ?, so_trang = ?, noi_dung_json = ?, trang_ocr_json = ?, trang_can_ocr_json = ?,
      canh_bao_json = ?, ma_loi = NULL, cache_het_han = MIN(?, xoa_luc) WHERE id = ?`,
@@ -96,7 +108,7 @@ export function ghiTepDen(
   now: Date,
 ): number {
   const xoaLuc = new Date(now.getTime() + getTuning("ATTACHMENT_RETENTION_DAYS") * 24 * MOT_GIO).toISOString();
-  const kq = chen.run(accountId, threadId, historyRowId, senderId, file.ten, file.duoiKhai, file.coKhai, file.href, now.toISOString(), xoaLuc);
+  const kq = chen.run(accountId, threadId, historyRowId, senderId, file.ten, file.duoiKhai, file.coKhai, file.href, now.toISOString(), xoaLuc, file.loai ?? null);
   return Number(kq.lastInsertRowid);
 }
 
@@ -105,9 +117,12 @@ export function layTep(id: number): TepDinhKem | undefined {
   return d ? sangTep(d) : undefined;
 }
 
-/** Tệp còn hạn của thread, MỚI NHẤT trước (`tepSo` 1 = phần tử đầu) */
-export function layTepGanDay(accountId: string, threadId: string, now: Date, gioiHan = 10): TepDinhKem[] {
-  return (ganDay.all(accountId, threadId, now.toISOString(), gioiHan) as Dong[]).map(sangTep);
+/**
+ * Tệp còn hạn của thread trong MỘT nhóm, MỚI NHẤT trước (`tepSo` 1 = phần tử
+ * đầu). Mặc định nhóm tài liệu - đúng danh sách `doc_file` đánh số.
+ */
+export function layTepGanDay(accountId: string, threadId: string, now: Date, gioiHan = 10, nhom: NhomTep = "tai-lieu"): TepDinhKem[] {
+  return (ganDayTheoNhom[nhom].all(accountId, threadId, now.toISOString(), gioiHan) as Dong[]).map(sangTep);
 }
 
 export function luuNoiDungTep(

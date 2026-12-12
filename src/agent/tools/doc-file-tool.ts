@@ -44,7 +44,7 @@ function cauLoi(ma: MaLoiLayTep): string {
     case "mat-khau":
       return "Tệp có mật khẩu nên không đọc được. Nhờ người dùng gỡ mật khẩu rồi gửi lại.";
     case "chua-ho-tro":
-      return "Chưa đọc được loại tệp này (đọc được: pdf, docx, doc, xlsx, txt, csv, md). Ảnh thì nhờ người dùng gửi dạng ảnh.";
+      return "Chưa đọc được loại tệp này (đọc được: pdf, docx, doc, xlsx, txt, csv, md). Ảnh thì nhờ người dùng gửi dạng ảnh; tệp âm thanh/video thì dùng tool nghe_noi_dung nếu có.";
     case "hong":
       return "Tệp bị hỏng, không đọc được. Nhờ người dùng mở thử trên máy rồi gửi lại.";
     case "bi-ngat":

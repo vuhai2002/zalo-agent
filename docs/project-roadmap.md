@@ -6534,3 +6534,39 @@ Sidecar giờ ghi số token vào log.
 - Chạy end-to-end bằng nick phụ trên máy dev (gửi tệp thật qua Zalo).
 - Build Docker + đo RSS tiến trình con trên VPS (máy dev không có Docker).
 - Log debug ghi nguyên văn câu trả lời của bot (việc riêng, user đã tách).
+
+## V3.35 - Nghe lời thoại: tin thoại, ghi âm, video, link (2026-12-12, plan: plans/261212-1433-nghe-loi-thoai-ghi-am-video/)
+
+Nguồn nhu cầu: phản hồi "bot ngu, chậm" của người dùng - đọc prod thấy 241 tin
+thoại/video/sticker bị bỏ lặng, và ít nhất 4 lần người dùng xin "viết caption theo
+lời video" mà bot không làm được. User chốt trần 45 phút mỗi tệp.
+
+1. Bộ cắt thuần JS (`src/nghe/`): ADTS, MP3, MP4/M4A/3GP (stbl + moof/trun), cắt ở
+   quãng khung nhỏ nhất (gần im lặng), đoạn <= 110 giây.
+2. Client router `/audio/transcriptions` (`cx/transcribe`), 2 suất cả máy, giữ theo
+   đoạn; suất phút mỗi người (bộ đếm theo giờ thêm trọng số).
+3. Parser `chat.voice`/`chat.video.msg`, cột `tep_dinh_kem.loai`, chép tin thoại trong
+   lượt + tin chen, viết lại dòng lịch sử.
+4. Tool `nghe_noi_dung` (mục trong chat hoặc link), luật persona, ẩn log/trace; thêm
+   host CDN `dlfl.me`, `cscvdl.com`, `cscfdl.com` (sửa luôn lỗi `doc_file` báo host lạ).
+
+Lỗi thật bắt được trong lúc làm: nếu tin thoại vào chung danh sách "10 tệp gần nhất"
+thì `doc_file` mất PDF sau một tràng tin thoại (tách theo `loai`); router nạp sẵn tệp
+cho `doc_file` sẽ tải cả video 100 MB rồi ghi "chưa hỗ trợ" (chỉ nạp sẵn tài liệu);
+format `audio` của TikTok trong yt-dlp là NHẠC NỀN (đường link TikTok không dùng luồng
+tiếng); giữ suất router theo tệp thì tự khóa chết với trần 1 suất mỗi việc.
+
+Đo trên dữ liệu thật (kho lưu trữ cục bộ, 2026-12-12): 706/706 tin thoại AAC, 206/206
+m4a (dài nhất 2,3 giờ, cắt 214 ms), 389/400 video (11 còn lại đúng là không có tiếng);
+đoạn ra được ffmpeg trong container router giải mã sạch, dưới 120 giây.
+
+Vòng rà soát độc lập bắt được 1 lỗi nghiêm trọng + 2 cao + 3 vừa, đã sửa hết: tệp MP4
+dựng ác ý 1,91 MB đẩy RSS lên 946 MB (container 768 MB) qua một tin thoại tự chép - viết
+lại bộ cắt thành typed array + trần ngay lúc tách (sau sửa: 88 MB, 6 ms); tin thoại không
+có trần riêng (giờ 330 giây); bước chép tin thoại không có trần thời gian và bỏ qua hủy
+(giờ có ngân sách + `abortSignal`); thẻ tệp âm thanh trùng thẻ tài liệu nên `doc_file`
+đọc nhầm PDF; tool vẫn hiện khi không có router; bản thiếu đoạn bị chép lại mỗi lần đọc tiếp.
+
+### Còn treo
+- Đo thật qua router: khóa `zalo-agent` cần thêm model `cx/transcribe` (hiện 403).
+- Chạy end-to-end bằng nick phụ: gửi tin thoại, video, link thật qua Zalo.

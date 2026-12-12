@@ -275,6 +275,8 @@ function runMigrations(): void {
   // Tệp người dùng gửi (share.file): metadata + cache chữ hạn trượt - xem
   // src/attachments/attachment-schema.ts.
   taoBangTepDinhKem(db);
+  // DB tạo trước khi có tính năng nghe lời thoại: thêm cột phân loại (NULL = tài liệu)
+  addColumnIfMissing("tep_dinh_kem", "loai", "TEXT");
 
   // Tool CHẠY LỖI: AI SDK để chúng ở content dạng tool-error, không vào
   // toolResults, nên trước cột này mọi lần tool hỏng đều mất tăm khỏi trace.

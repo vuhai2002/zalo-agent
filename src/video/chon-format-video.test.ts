@@ -45,6 +45,7 @@ type SpecFormat = {
   width?: number;
   height?: number;
   note?: string;
+  ext?: string;
 };
 
 /** Dựng một format tối giản đủ để yt-dlp sắp xếp; URL là dummy (offline, không tải) */
@@ -62,10 +63,10 @@ function dungFormat(f: SpecFormat): Record<string, unknown> {
     format_id: f.format_id,
     vcodec: f.vcodec,
     acodec: f.acodec ?? (chiTiengNoi ? "mp3" : "aac"),
-    ext: chiTiengNoi ? "mp3" : "mp4",
+    ext: f.ext ?? (chiTiengNoi ? "mp3" : "mp4"),
     ...dims,
     ...(f.note ? { format_note: f.note } : {}),
-    url: `https://example.invalid/${f.format_id}.${chiTiengNoi ? "mp3" : "mp4"}`,
+    url: `https://example.invalid/${f.format_id}.${f.ext ?? (chiTiengNoi ? "mp3" : "mp4")}`,
     protocol: "https",
   };
 }
@@ -204,6 +205,52 @@ describe("chon-format-video: yt-dlp chọn đúng codec (offline, tất định)
  * ba bất biến thiết kế bằng chuỗi thuần, chạy ở MỌI máy - lưới đỡ cuối cho ca đó.
  * KHÔNG thay các ca hành vi thật (chỉ chuỗi mới bắt được "yt-dlp chọn ra gì").
  */
+describe("chon-format-video: bộ chọn LUỒNG TIẾNG cho đường nghe (offline, tất định)", () => {
+  const CHON_TIENG = () => ["-f", chon.CHON_FORMAT_AM_THANH];
+
+  it("Facebook/IG DASH: lấy luồng chỉ-tiếng m4a (nhẹ hơn video 10-20 lần)", async (t) => {
+    if (!ytdlpCo) return t.skip("yt-dlp chưa cài trên máy test");
+    const ch = await chonTren(
+      [
+        { format_id: "dash-audio", vcodec: "none", acodec: "mp4a.40.2", ext: "m4a" },
+        { format_id: "prog", vcodec: "progressive" },
+        { format_id: "dash-video", vcodec: "avc1.64001F", acodec: "none", width: 720, height: 1280 },
+      ],
+      CHON_TIENG(),
+    );
+    assert.equal(ch?.id, "dash-audio");
+  });
+
+  it("TikTok: KHÔNG lấy format `audio` (là NHẠC NỀN, tra từ mã nguồn yt-dlp) - lấy video h264 có tiếng", async (t) => {
+    if (!ytdlpCo) return t.skip("yt-dlp chưa cài trên máy test");
+    const ch = await chonTren(
+      [{ format_id: "audio", vcodec: "none", acodec: "mp4a.40.2", ext: "m4a" }, ...TIKTOK.slice(1)],
+      CHON_TIENG(),
+    );
+    assert.notEqual(ch?.id, "audio", "chọn nhạc nền là chép lời bài hát thay vì lời người nói");
+    assert.notEqual(ch?.vcodec, "none");
+  });
+
+  it("chỉ có tiếng webm/opus (bộ cắt không tách được) -> rơi về mp4 có tiếng", async (t) => {
+    if (!ytdlpCo) return t.skip("yt-dlp chưa cài trên máy test");
+    const ch = await chonTren(
+      [
+        { format_id: "opus", vcodec: "none", acodec: "opus", ext: "webm" },
+        { format_id: "prog", vcodec: "progressive" },
+      ],
+      CHON_TIENG(),
+    );
+    assert.equal(ch?.id, "prog");
+  });
+
+  it("sàn không cần yt-dlp: loại format audio, chỉ m4a, không nhánh ghép, lùi về bộ chọn video", () => {
+    assert.match(chon.CHON_FORMAT_AM_THANH, /\[format_id!=audio\]/);
+    assert.ok(!/ext=mp3/.test(chon.CHON_FORMAT_AM_THANH));
+    assert.ok(!chon.CHON_FORMAT_AM_THANH.includes("+"));
+    assert.ok(chon.CHON_FORMAT_AM_THANH.endsWith(chon.CHON_FORMAT));
+  });
+});
+
 describe("chon-format-video: bất biến hằng số (không cần yt-dlp)", () => {
   it("CHON_SORT ưu tiên h264 cho máy cũ", () => {
     assert.ok(chon.CHON_SORT.includes("vcodec:h264"), `phải ưu tiên h264: ${chon.CHON_SORT}`);

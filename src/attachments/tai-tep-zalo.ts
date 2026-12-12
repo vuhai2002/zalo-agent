@@ -9,11 +9,24 @@ import { downloadFromPublicUrl, LoiTaiVe } from "../shared/safe-remote-download.
  * kiểm ở MỌI hop chuyển hướng (host lấy từ dữ liệu thật: `*.dlfl.vn`,
  * `*.zdn.vn`; thêm `flchat.vn`/`dlmd.me`/`zadn.vn` theo OpenClaw và kho lưu
  * trữ). Không bao giờ log `href` - ai có link là tải được tệp.
+ *
+ * `dlfl.me` (tệp), `cscvdl.com` (video), `cscfdl.com` (tệp) đếm từ kho lưu trữ
+ * tin Zalo thật: hàng nghìn tệp/video tải thành công từ các host đó, thiếu
+ * chúng là tệp gửi từ đó bị báo "host lạ" oan.
  */
 
-export const HOST_TEP_ZALO = ["zdn.vn", "zadn.vn", "dlfl.vn", "flchat.vn", "dlmd.me"] as const;
+export const HOST_TEP_ZALO = [
+  "zdn.vn",
+  "zadn.vn",
+  "dlfl.vn",
+  "dlfl.me",
+  "flchat.vn",
+  "dlmd.me",
+  "cscvdl.com",
+  "cscfdl.com",
+] as const;
 
-/** Hạn chót tổng cho một lần tải tệp - trần idle không bắt được nguồn nhỏ giọt */
+/** Hạn chót tổng mặc định cho một lần tải tệp - trần idle không bắt được nguồn nhỏ giọt */
 const HAN_TONG_TAI_MS = 60_000;
 /** Thân trả lời nhỏ hơn mức này mới được xét là trang báo lỗi của CDN */
 const TRAN_THAN_BAO_LOI = 2048;
@@ -29,13 +42,18 @@ export async function taiTepZalo(
   maxBytes: number,
   fetcher: typeof downloadFromPublicUrl = downloadFromPublicUrl,
   duoiKhai = "",
+  /** Video/ghi âm gửi trong chat nặng tới cả trăm MB - 60 giây là quá chặt */
+  hanTongMs = HAN_TONG_TAI_MS,
+  /** Caller hủy (hết hạn lượt) thì dừng tải ngay */
+  signal?: AbortSignal,
 ): Promise<KetQuaTaiTep> {
   try {
     const tep = await fetcher(href, {
       maxBytes,
       hostDuocPhep: HOST_TEP_ZALO,
       chiHttps: true,
-      hanTongMs: HAN_TONG_TAI_MS,
+      hanTongMs,
+      ...(signal ? { signal } : {}),
     });
     // Link chết có khi trả 200 kèm một mẩu JSON/chữ báo lỗi thay vì 403 (đo ở
     // kho lưu trữ) - nhận diện theo cỡ + loại + nội dung, không chỉ theo chữ

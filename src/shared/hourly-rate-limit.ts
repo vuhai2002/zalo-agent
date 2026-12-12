@@ -21,8 +21,15 @@ export type HourlyRateLimitOptions = {
 };
 
 export type HourlyRateLimit = {
-  /** Còn suất thì GHI NHẬN luôn lần này rồi trả ok */
-  check: (key: string, now?: number) => RateCheck;
+  /**
+   * Còn suất thì GHI NHẬN luôn lần này rồi trả ok.
+   *
+   * `soLuong` (mặc định 1) là số suất lần này ăn - cho trần đo bằng ĐƠN VỊ chứ
+   * không bằng số lần gọi (phút âm thanh chép lời: tệp 45 phút ăn 45 suất).
+   * Hoặc đủ chỗ cho cả `soLuong`, hoặc không ghi gì: ăn một phần rồi từ chối là
+   * để lại suất "ma" không ai hoàn.
+   */
+  check: (key: string, now?: number, soLuong?: number) => RateCheck;
   /**
    * Trả lại MỘT suất vừa ghi nhận cho `key`.
    *
@@ -38,7 +45,7 @@ export type HourlyRateLimit = {
    * Không có suất nào để hoàn thì im lặng bỏ qua: gọi thừa không được phép làm
    * số đếm âm.
    */
-  hoanSuat: (key: string, now?: number) => void;
+  hoanSuat: (key: string, now?: number, soLuong?: number) => void;
   /** Còn suất cho `key` không - CHỈ XEM, không ghi nhận (để quyết có nên làm việc đắt trước đó không) */
   conSuat: (key: string, now?: number) => boolean;
   /** Chỉ dùng cho test - xóa toàn bộ trạng thái đếm */
@@ -67,32 +74,37 @@ export function createHourlyRateLimit({ limit, buildReason }: HourlyRateLimitOpt
   }
 
   return {
-    check(key, now = Date.now()) {
+    check(key, now = Date.now(), soLuong = 1) {
       const cutoff = now - WINDOW_MS;
       const max = limit();
       const recent = (recentByKey.get(key) ?? []).filter((at) => at > cutoff);
+      const can = Math.max(1, Math.floor(soLuong));
 
-      if (recent.length >= max) {
+      if (recent.length + can > max) {
         // Dọn luôn các key khác đã nguội - tiện thể tránh phình Map
         pruneStale(cutoff);
-        recentByKey.set(key, recent);
-        const waitMinutes = Math.max(1, Math.ceil((recent[0]! + WINDOW_MS - now) / 60_000));
+        if (recent.length > 0) recentByKey.set(key, recent);
+        // Phải chờ đủ số mốc cũ rơi khỏi cửa sổ để vừa chỗ cho `can` suất. Xin
+        // nhiều hơn cả trần thì không bao giờ vừa - báo cả cửa sổ.
+        const mocPhaiRoi = recent[recent.length + can - max - 1];
+        const conMs = mocPhaiRoi === undefined ? WINDOW_MS : mocPhaiRoi + WINDOW_MS - now;
+        const waitMinutes = Math.max(1, Math.ceil(conMs / 60_000));
         return { ok: false, reason: buildReason({ used: recent.length, limit: max, waitMinutes }) };
       }
 
-      recent.push(now);
+      for (let i = 0; i < can; i++) recent.push(now);
       recentByKey.set(key, recent);
       pruneStale(cutoff);
       return { ok: true };
     },
 
-    hoanSuat(key, now = Date.now()) {
+    hoanSuat(key, now = Date.now(), soLuong = 1) {
       const cutoff = now - WINDOW_MS;
       const recent = (recentByKey.get(key) ?? []).filter((at) => at > cutoff);
       // Bỏ mốc MỚI NHẤT. Các mốc chỉ là dấu thời gian và thứ duy nhất được đọc
       // là SỐ LƯỢNG, nên bỏ cái nào cũng tương đương - lấy cái mới nhất để hai
       // lượt chạy song song cùng thread hoàn đúng phần của mình.
-      recent.pop();
+      for (let i = 0; i < Math.max(1, Math.floor(soLuong)); i++) recent.pop();
       if (recent.length === 0) recentByKey.delete(key);
       else recentByKey.set(key, recent);
     },

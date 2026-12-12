@@ -12,6 +12,8 @@ import { traceLuotHong } from "../agent/failed-turn-trace.js";
 import { forLog } from "../agent/agent-step-observer.js";
 import { finishAgentTurn, openAgentTurn } from "../conversation/usage-store.js";
 import { createLogger } from "../shared/logger.js";
+import { chepLoiTinThoaiTrongLuot } from "../nghe/chep-loi-tin-thoai-trong-luot.js";
+import { taoPhuThuocChepThoaiTrongLuot } from "../nghe/phu-thuoc-chep-loi.js";
 import { runInTurnLogContext } from "../shared/turn-log-context.js";
 import { ganAnhVaoHistory } from "./record-incoming-message.js";
 import { replyTargetTuKenh } from "./reply-target-tu-kenh.js";
@@ -34,6 +36,8 @@ type XuLyLuotOptions = {
    * dòng chữ "[gửi kèm N ảnh]" và ảnh mất hẳn khi URL Zalo hết hạn.
    */
   persistImages?: typeof persistBatchImages;
+  /** Chép lời tin thoại - seam vì đường thật tải từ CDN Zalo và gọi router */
+  chepLoiThoai?: (batch: ParsedMessage[]) => Promise<void>;
 };
 
 /**
@@ -123,6 +127,8 @@ async function xuLyLuot(
   let turnFinished = false;
 
   const luuAnh = options.persistImages ?? persistBatchImages;
+  const chepThoai =
+    options.chepLoiThoai ?? ((b: ParsedMessage[]) => chepLoiTinThoaiTrongLuot(config.id, b, taoPhuThuocChepThoaiTrongLuot(config)));
 
   /**
    * Tin người dùng nhắn thêm GIỮA lượt, đã được kéo vào ngữ cảnh của model.
@@ -151,6 +157,8 @@ async function xuLyLuot(
     // theo chính `localPath`, và ảnh coi như mất hẳn khi URL Zalo hết hạn.
     await luuAnh(config.id, moi);
     ganAnhVaoHistory(moi);
+    // Tin thoại chen giữa lượt cũng phải có lời TRƯỚC khi vào ngữ cảnh model
+    await chepThoai(moi);
     return moi;
   };
 
@@ -174,6 +182,8 @@ async function xuLyLuot(
     // tin đã ghi từ lúc NHẬN, giờ mới có đường dẫn ảnh để gắn vào.
     await luuAnh(config.id, batch);
     ganAnhVaoHistory(batch);
+    // Tin thoại: chép lời rồi mới dựng nội dung - model đọc LỜI, không đọc thẻ trống
+    await chepThoai(batch);
 
     const result = await runAgentTurn({
       api: kenh.api,

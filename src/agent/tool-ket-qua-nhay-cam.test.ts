@@ -19,6 +19,13 @@ describe("ẩn kết quả tool đọc tệp khỏi log và trace", () => {
     assert.equal(laKetQuaLoi(anKetQuaNhayCam("doc_file", loi)), true);
   });
 
+  it("nghe_noi_dung: bản chép lời (lời người dùng nói trong tin thoại / ghi âm) cũng không vào log", () => {
+    const loiNoi = "anh chuyển khoản vào số 0531000568888 giúp em nhé";
+    const ra = String(anKetQuaNhayCam("nghe_noi_dung", loiNoi));
+    assert.doesNotMatch(ra, /0531000568888/);
+    assert.match(ra, /không ghi log/);
+  });
+
   it("tool khác giữ nguyên", () => {
     assert.equal(anKetQuaNhayCam("web_fetch", "trang web"), "trang web");
   });

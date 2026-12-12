@@ -43,6 +43,23 @@ describe("attachment-store - tệp đính kèm, cache chữ hạn trượt", () 
     );
   });
 
+  it("hai nhóm tách biệt: một tràng tin thoại KHÔNG đẩy tài liệu ra khỏi danh sách doc_file", () => {
+    const pdf = store.ghiTepDen("acc", "t1", 1, "u1", FILE, T0);
+    const thoai: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      thoai.push(store.ghiTepDen("acc", "t1", 10 + i, "u1", { ...FILE, ten: "tin-nhan-thoai.aac", loai: "thoai" }, gio(0.1 + i * 0.01)));
+    }
+    const video = store.ghiTepDen("acc", "t1", 30, "u1", { ...FILE, ten: "video.mp4", loai: "video" }, gio(0.5));
+    assert.deepEqual(store.layTepGanDay("acc", "t1", gio(1), 10).map((t) => t.id), [pdf], "mặc định = nhóm tài liệu");
+    const nghe = store.layTepGanDay("acc", "t1", gio(1), 10, "nghe");
+    assert.equal(nghe.length, 10);
+    assert.equal(nghe[0]!.id, video);
+    assert.equal(nghe[0]!.loai, "video");
+    assert.ok(!nghe.some((t) => t.id === pdf));
+    assert.equal(store.layTep(pdf)!.loai, null);
+    assert.equal(store.layTep(thoai[0]!)!.loai, "thoai");
+  });
+
   it("chamDocTep gia hạn cache 24 giờ kể từ lần đọc, không vượt xoaLuc", () => {
     const id = store.ghiTepDen("acc", "t1", 1, "u1", FILE, T0);
     store.luuNoiDungTep(id, { dinhDang: "pdf", soTrang: 2, noiDung: [{ nhan: "Trang 1", chu: "x", nguon: "chu" }], trangDaOcr: [] }, T0);

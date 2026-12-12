@@ -2,6 +2,8 @@ import { isSidecarConfigured } from "../../config/runtime-vision-settings.js";
 import { nguonCuaAgent } from "../../knowledge/kb-agent-binding.js";
 import { coNguonNao } from "../../knowledge/kb-source-queries.js";
 import { createDocFileTool } from "./doc-file-tool.js";
+import { createNgheNoiDungTool } from "./nghe-noi-dung-tool.js";
+import { coRouterChepLoi } from "../../nghe/phu-thuoc-chep-loi.js";
 import { createGetDatetimeTool } from "./get-datetime-tool.js";
 import { createGetGroupInfoTool } from "./get-group-info-tool.js";
 import { createKbSearchTool } from "./kb-search-tool.js";
@@ -65,6 +67,20 @@ export const READ_TOOL_DEFINITIONS: ToolDefinition[] = [
     // Lượt theo lịch không có tệp người dùng vừa gửi để đọc
     runsInScheduledTurn: false,
     build: (ctx) => createDocFileTool(ctx),
+  },
+  {
+    key: "nghe_noi_dung",
+    label: "Nghe lời thoại",
+    description:
+      "Chép lời tin nhắn thoại, ghi âm, video gửi trong chat hoặc link TikTok/Facebook/Instagram qua model chép lời của router. Tắt tool này là tắt luôn việc tự nghe tin thoại.",
+    group: "read",
+    // Gọi thẳng Anthropic/Google (không qua router) thì không có endpoint chép lời
+    available: () => coRouterChepLoi(),
+    unavailableHint: "Cần router OpenAI-compatible (trang Providers) - endpoint chép lời đi qua router",
+    // Lượt theo lịch không có tin thoại/video vừa gửi để nghe; chép lời link
+    // theo lịch là tiêu suất phút mà không ai yêu cầu
+    runsInScheduledTurn: false,
+    build: (ctx) => createNgheNoiDungTool(ctx),
   },
   {
     key: "get_group_info",

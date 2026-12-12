@@ -123,6 +123,16 @@ export function appendMessage(
 }
 
 const setImagesStmt = db.prepare(`UPDATE messages SET images = ? WHERE id = ?`);
+const setContentStmt = db.prepare(`UPDATE messages SET content = ? WHERE id = ?`);
+
+/**
+ * Viết lại nội dung một tin ĐÃ ghi - dùng khi tin thoại được chép lời trong
+ * lượt: dòng ghi lúc nhận chỉ có thẻ "[tin nhắn thoại]", chép xong thì lượt sau
+ * phải đọc được lời. Chỉ chạm cột `content`, không đổi thứ tự hay mốc giờ.
+ */
+export function capNhatNoiDungTin(messageId: number, content: string): void {
+  setContentStmt.run(content, messageId);
+}
 
 /** Gắn ảnh vào tin đã ghi - dùng cho passive listen (ghi tin ngay, ảnh tải xong sau) */
 export function setMessageImages(messageId: number, images: string[]): void {

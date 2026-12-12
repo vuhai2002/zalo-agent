@@ -58,6 +58,7 @@ const tep = (id: number, ten = "a.pdf"): TepDinhKem => ({
   canhBao: [],
   maLoi: null,
   cacheHetHan: null,
+  loai: null,
 });
 
 const thanhCong = (t: TepDinhKem): KetQuaLayTep => ({

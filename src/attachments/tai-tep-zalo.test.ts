@@ -26,6 +26,20 @@ describe("taiTepZalo", () => {
     assert.ok((opts?.hanTongMs ?? 0) > 0);
   });
 
+  it("có đủ các host CDN đo được trong kho lưu trữ (dlfl.me, cscvdl.com, cscfdl.com); hạn chót truyền được", async () => {
+    for (const h of ["dlfl.me", "cscvdl.com", "cscfdl.com"]) assert.ok((HOST_TEP_ZALO as readonly string[]).includes(h), h);
+    let han = 0;
+    let sig: AbortSignal | undefined;
+    const ac = new AbortController();
+    await taiTepZalo("https://v1.cscvdl.com/a.mp4", 10, async (_u, o) => {
+      han = o.hanTongMs ?? 0;
+      sig = o.signal;
+      return { data: Buffer.from("x"), mediaType: "video/mp4", fileName: "a" };
+    }, "mp4", 180_000, ac.signal);
+    assert.equal(han, 180_000);
+    assert.equal(sig, ac.signal);
+  });
+
   it("403/404/410 -> het-han", async () => {
     for (const st of [403, 404, 410]) {
       const kq = await taiTepZalo("https://fg1.dlfl.vn/x", 1000, nem(new LoiTaiVe("http", `HTTP ${st}`, st)));

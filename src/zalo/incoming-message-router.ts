@@ -143,8 +143,11 @@ function xepHangTraLoi(config: AccountConfig, api: API, msg: ParsedMessage): voi
   // tool đầu tiên nhanh. Tin nhóm nghe thụ động không tới được đây (return ở
   // trên), tin bị hàng chờ bỏ cũng không - tệp của chúng chỉ tải khi có người hỏi.
   // Tool đã tắt thì không nạp sẵn - xem `nen-nap-san-tep.ts`.
+  // Chỉ TÀI LIỆU: tin thoại được chép trong lượt, video/ghi âm chỉ khi model gọi tool
   if (daNhan && msg.tepIds?.length && nenNapSanTep(getAgentForAccount(config.agentId), config)) {
-    for (const tepId of msg.tepIds) napSan.chay(tepId, `${config.id}:${msg.senderId}`);
+    msg.tepIds.forEach((tepId, i) => {
+      if (!msg.files?.[i]?.loai) napSan.chay(tepId, `${config.id}:${msg.senderId}`);
+    });
   }
 
   if (!daNhan) {
