@@ -25,7 +25,7 @@
 | 05 | [web_fetch đọc nhiều link một lần](phase-05-web-fetch-nhieu-link.md) | Xong (thêm web_search nhận nhiều từ khóa) |
 | 06 | MCP server riêng của chủ bot (repo riêng tư, plan nằm bên đó) | Xong ở repo riêng, chờ deploy |
 | 07 | [Đo đường mở khóa gọi song song, chỉ làm nếu đạt](phase-07-do-duong-goi-song-song.md) | Đo xong - KHÔNG làm (rò kết quả web chưa bọc) |
-| 08 | Rà soát toàn cục, full suite một lần, tài liệu | Chưa |
+| 08 | Rà soát toàn cục, full suite một lần, tài liệu | Xong (2 reviewer, 3443/3443 test) |
 
 Mỗi phase: test file liên quan + phép phá -> typecheck -> CHANGELOG `[Chưa phát hành]` -> commit. Phase đụng nhiều module (02, 03, 05) có subagent `code-reviewer` rà.
 
