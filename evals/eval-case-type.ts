@@ -96,6 +96,11 @@ export type EvalCase = {
   /** Chat nhóm thay vì chat riêng */
   laNhom?: boolean;
   /**
+   * Chạy LƯỢT THEO LỊCH thay vì lượt chat: `tinNhan` là payload của job `agent`
+   * (chữ model tự ghi lúc đặt lịch). Xem `chay-luot-theo-lich.ts`.
+   */
+  chayTheoLich?: true;
+  /**
    * Điều bot ĐÃ NHỚ về người nhắn, gieo sẵn trước khi chạy lượt.
    *
    * Không có nó thì không đo được nhánh sửa/xóa của `save_memory`: model phải

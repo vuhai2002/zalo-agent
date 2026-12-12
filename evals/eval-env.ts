@@ -38,7 +38,11 @@ export function dungEvalEnv(): KetQuaDungEnv {
   // riêng .env là đo một hệ thống khác với hệ thống đang chạy: model cấu hình
   // qua dashboard nằm ở DB, còn .env chỉ là lớp dự phòng và rất hay để lại giá
   // trị cũ.
-  const db = docLlmTuDbThat();
+  //
+  // `EVAL_LLM_TU_ENV=1` lật luật đó cho RIÊNG phần LLM: lấy LLM_* từ môi trường,
+  // bỏ qua DB. Dùng khi khóa trong DB dev đã hết hạn mà vẫn cần đo trên router
+  // thật (vd chạy bằng khóa khác qua biến môi trường). Tra cứu vẫn đọc DB.
+  const db = process.env.EVAL_LLM_TU_ENV === "1" ? { tuDb: [] as string[] } as ReturnType<typeof docLlmTuDbThat> : docLlmTuDbThat();
   // PHẢI đọc trước `setupTestEnv`: hàm đó trỏ DATA_DIR sang thư mục tạm, đọc
   // sau là đọc nhầm DB tạm rỗng rồi tưởng dashboard không cấu hình gì.
   const traCuu = docTraCuuTuDbThat();

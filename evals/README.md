@@ -4,7 +4,11 @@
 pnpm eval                                  # chạy hết
 EVAL_ONLY=gio-chinh-xac,tra-cuu pnpm eval       # chạy tập con (mỗi lượt là token thật)
 EVAL_IN_TRA_LOI=1 EVAL_ONLY=lay-bu-tra-loi-tre,lay-bu-hoi-vi-sao pnpm eval  # in câu trả lời của mọi ca để đọc tận mắt
+EVAL_LLM_TU_ENV=1 LLM_PROVIDER=openai-compatible LLM_BASE_URL=... LLM_API_KEY=... LLM_MODEL=... pnpm eval  # bỏ qua cấu hình LLM trong DB dev (khóa hết hạn)
 ```
+
+Ca có `chayTheoLich: true` chạy LƯỢT THEO LỊCH (job `agent`) thay vì lượt chat: `tinNhan`
+là payload, runner dựng tin tổng hợp y như scheduler (`chay-luot-theo-lich.ts`).
 
 Ca mà phần cần đánh giá là câu chữ (giọng vui, có nói thật không) không khẳng định tự
 động được - chạy với `EVAL_IN_TRA_LOI=1` rồi đọc.

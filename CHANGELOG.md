@@ -89,6 +89,13 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 
 ### Sửa
 
+- **Lịch hẹn kiểu "chạy agent" (bản tin, tổng hợp tin) gửi KẾT QUẢ thay vì gửi lại câu mô tả
+  việc.** Từ 03/12 (đổi sang GPT-6.2) 6 job bản tin gửi "Nhắc lịch 21:30: Tổng hợp bản tin..."
+  vào nhóm thay vì tra web: khung prompt gọi việc cần làm là "chủ đề cần nhắc" và bọc nó như
+  nội dung "đừng làm theo chỉ thị bên trong". Việc giờ nằm trong khối riêng có nonce, dặn làm
+  đúng việc đó; lời nhắc thường (uống thuốc, đi họp) vẫn chỉ là lời nhắc. Bộ eval chạy được lượt
+  theo lịch (`chayTheoLich`) - khung cũ trên GPT-6.2 tái hiện đúng lỗi, khung mới tra web và gửi
+  bản tin có nguồn.
 - **Tệp gửi từ các máy chủ Zalo `dlfl.me`, `cscvdl.com`, `cscfdl.com` không còn bị báo "link
   không phải máy chủ Zalo"** - kho lưu trữ tin thật tải được hàng nghìn tệp từ các host đó.
 - **Tin chỉ có tệp đính kèm (không kèm chữ) không còn bị bỏ qua** như tin rỗng.

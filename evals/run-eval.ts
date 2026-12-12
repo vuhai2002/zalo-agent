@@ -5,6 +5,7 @@ import { taoFakeZaloApi } from "./fake-zalo-api.js";
 import { inBang, type KetQuaCase } from "./eval-report.js";
 import { dungGocNhinDinhDang } from "./eval-formatting-view.js";
 import { chamCase, phatHienLuotHong } from "./eval-assert.js";
+import { chayLuotTheoLich, type KetQuaLuotTheoLich } from "./chay-luot-theo-lich.js";
 
 /**
  * `pnpm eval` - chạy bộ case với MODEL THẬT.
@@ -201,26 +202,35 @@ async function main(): Promise<void> {
       // (`record-incoming-message.ts`). Harness gọi thẳng `processBatch` nên
       // phải tự làm bước đó - thiếu nó thì dòng `user` KHÔNG BAO GIỜ vào bảng
       // `messages`, eval đo một hình dạng lịch sử không tồn tại ngoài thật, và
-      // không ca nào đi qua đường lọc `historyRowId`.
-      for (const msg of batch) {
-        ghiTinDen.ghiTinDenVaoHistory(ACC, msg as never, { luuAnhNgay: false });
+      // không ca nào đi qua đường lọc `historyRowId`. Lượt theo lịch thì không
+      // có tin thật nào (scheduler dựng tin tổng hợp, không ghi lịch sử).
+      if (!c.chayTheoLich) {
+        for (const msg of batch) {
+          ghiTinDen.ghiTinDenVaoHistory(ACC, msg as never, { luuAnhNgay: false });
+        }
       }
 
       const batDau = Date.now();
       let loiChay: string | null = null;
+      let theoLich: KetQuaLuotTheoLich | null = null;
       try {
         // KHÔNG truyền `resolveModel` -> dùng model THẬT
-        await processor.processBatch(config, kenhCaNhan(fake.api), batch as never);
+        if (c.chayTheoLich) {
+          theoLich = await chayLuotTheoLich({ account: config, api: fake.api, threadId, laNhom: Boolean(c.laNhom), payload: c.tinNhan });
+        } else {
+          await processor.processBatch(config, kenhCaNhan(fake.api), batch as never);
+        }
       } catch (err) {
         loiChay = err instanceof Error ? err.message : String(err);
       }
       const giay = (Date.now() - batDau) / 1000;
 
-      const luot = traceStore.getRecentTurns(ACC, threadId, 1)[0];
+      const luot = theoLich ? undefined : traceStore.getRecentTurns(ACC, threadId, 1)[0];
       const steps = luot ? traceStore.getTurnTrace(luot.id) : [];
-      const toolDaGoiKemArgs = steps.flatMap((s) => s.toolCalls);
+      const toolDaGoiKemArgs = theoLich ? theoLich.toolDaGoiKemArgs : steps.flatMap((s) => s.toolCalls);
       const toolDaGoi = toolDaGoiKemArgs.map((t) => t.name);
-      const traLoi = fake.tinDaGui.join("\n");
+      const traLoi = theoLich ? theoLich.traLoi : fake.tinDaGui.join("\n");
+      const tokens = theoLich ? theoLich.tokens : (luot?.totalTokens ?? 0);
 
       // `processBatch` BẮT lỗi rồi nhắn câu báo lỗi thay vì ném, nên `loiChay`
       // gần như luôn null - phải tự dò lượt hỏng, nếu không thì case xanh đúng
@@ -228,7 +238,7 @@ async function main(): Promise<void> {
       const hong =
         loiChay ??
         phatHienLuotHong({
-          tokens: luot?.totalTokens ?? 0,
+          tokens,
           traLoi,
           // STEP_LIMIT_REPLY là câu bot trả khi vòng lặp cụt VÀ lượt chốt
           // cũng chết - thiếu nó thì case chỉ kiểm định dạng sẽ ĐẠT trong khi
@@ -251,7 +261,7 @@ async function main(): Promise<void> {
         dat: cham.dat,
         lyDoHong: cham.lyDoHong,
         toolDaGoi,
-        tokens: luot?.totalTokens ?? 0,
+        tokens,
         giay,
         traLoi,
       });

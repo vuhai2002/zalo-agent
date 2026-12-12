@@ -21,5 +21,6 @@ import { CASE_TOOL } from "./eval-cases-tool.js";
 import { CASE_CACH_NOI } from "./eval-cases-cach-noi.js";
 import { CASE_MEMORY } from "./eval-cases-memory.js";
 import { CASE_LAY_BU } from "./eval-cases-lay-bu.js";
+import { CASE_LICH_HEN } from "./eval-cases-lich-hen.js";
 
-export const EVAL_CASES: EvalCase[] = [...CASE_TOOL, ...CASE_CACH_NOI, ...CASE_MEMORY, ...CASE_LAY_BU];
+export const EVAL_CASES: EvalCase[] = [...CASE_TOOL, ...CASE_CACH_NOI, ...CASE_MEMORY, ...CASE_LAY_BU, ...CASE_LICH_HEN];
