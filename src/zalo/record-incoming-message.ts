@@ -3,6 +3,7 @@ import { imagePathsOf, persistBatchImages } from "../conversation/media-store.js
 import { ghiTepDen } from "../attachments/attachment-store.js";
 import { createLogger } from "../shared/logger.js";
 import { describeForHistory, type ParsedMessage } from "./zalo-message-parser.js";
+import { kieuChoChuDaCat } from "./kieu-chu-zalo.js";
 
 const log = createLogger("record-incoming-message");
 
@@ -63,6 +64,8 @@ export function ghiTinDenVaoHistory(
     createdAt: msg.sentAt,
     msgId: msg.msgId,
     denTre: msg.denTre === true,
+    // Offset tính trên `msg.text`, mà `describeForHistory` cắt khoảng trắng đầu
+    ...(msg.dinhDang ? { dinhDang: kieuChoChuDaCat(msg.dinhDang, msg.text) } : {}),
   });
   msg.historyRowId = rowId;
 

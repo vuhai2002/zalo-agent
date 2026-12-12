@@ -72,9 +72,11 @@ export async function deliverChatReply(
 
   // Chỉ ghi phần ĐÃ gửi được: history phải khớp cái người dùng nhìn thấy. Ghi
   // chữ ĐÃ LÀM SẠCH chứ không phải chữ gốc - lệch thì lượt sau model đọc lại
-  // history, thấy chính nó từng viết markdown và tưởng thế là được.
+  // history, thấy chính nó từng viết markdown và tưởng thế là được. Định dạng THẬT
+  // SỰ đã tới Zalo lưu riêng (`dinh_dang`) rồi dựng lại thành cú pháp bot ở lượt sau:
+  // thiếu nó thì "giữ nguyên màu gốc" là đoán mò.
   if (ghiLichSu && reply.deliveredText) {
-    appendMessage(accountId, threadId, { role: "assistant", content: reply.deliveredText });
+    appendMessage(accountId, threadId, { role: "assistant", content: reply.deliveredText, dinhDang: reply.deliveredStyles });
   }
 
   // Gửi dở giữa chừng cũng phải nói, đừng để người ta ngồi đợi nốt phần sau

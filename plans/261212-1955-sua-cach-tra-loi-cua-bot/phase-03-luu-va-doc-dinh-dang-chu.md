@@ -19,7 +19,7 @@
 
 ## File
 
-- Tạo: `src/zalo/doc-dinh-dang-tin-den.ts` (+test), `src/zalo/dinh-dang-sang-cu-phap-bot.ts` (+test).
+- Tạo: `src/zalo/kieu-chu-zalo.ts` (kiểu + đọc tin rtf + cột JSON, +test), `src/zalo/dinh-dang-sang-cu-phap-bot.ts` (+test), `send-reply-delivered-styles.test.ts`, `luu-dinh-dang-lich-su.test.ts`.
 - Sửa: `database.ts` (addColumnIfMissing), `history-store.ts` (ghi/đọc `dinhDang`), `zalo-message-parser.ts`, `record-incoming-message.ts`, `send-reply-in-parts.ts`, `deliver-chat-reply.ts`, `scheduled-job-send.ts`, `history-to-model-messages.ts`, `batch-to-user-lines.ts`, `persona-prompt.ts`, test liên quan.
 
 ## Test

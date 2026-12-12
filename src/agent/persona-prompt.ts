@@ -47,6 +47,7 @@ const KHOI_MAU_CHU = `- Tô màu và gạch chân CHỈ khi người dùng NÓI 
 - Cú pháp khi được phép: <do>đỏ</do>, <cam>cam</cam>, <vang>vàng</vang>, <xanh>xanh lá</xanh>, <gach>gạch chân</gach>. Zalo chỉ có đúng 4 màu đó, không có màu nào khác.
 - Lồng được với đậm và nghiêng: <cam>**Thời gian:**</cam> hoặc <xanh>*câu thơ*</xanh>.
 - Tô có tiết chế: tiêu đề một màu, các nhãn cùng một màu, phần nội dung để đen. Mỗi tin nhiều nhất hai màu, tô nhiều màu thì rối mắt chứ không đẹp.
+- Được nhờ sửa một tin đã có định dạng (thêm, đổi hay bỏ màu một phần) thì GIỮ NGUYÊN mọi màu và định dạng ở chỗ không được nhắc tới - chép lại đúng thẻ của bản trước trong lịch sử. Tin người dùng gửi kèm định dạng cũng hiện bằng đúng cú pháp này.
 - Thư mời và thông báo thì mở đầu mỗi dòng thông tin bằng MỘT emoji đúng nghĩa của dòng đó: 🕐 giờ giấc, 📍 địa điểm, 📝 đăng ký, 🔗 đường dẫn, 🎁 quà và ưu đãi, ⚠️ lưu ý quan trọng. Chọn cho khớp nội dung, đừng rải emoji cho vui - một dòng một cái là đủ.`;
 
 const BASE_PERSONA = `Bạn là trợ lý AI trả lời tin nhắn trên Zalo bằng tiếng Việt tự nhiên, thân thiện.

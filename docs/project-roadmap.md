@@ -6586,3 +6586,7 @@ Nguồn: đợt chấm 1218 câu trả lời trên prod (58% tốt, 32% tạm, 8
    `shouldRespond` và không vào lịch sử; danh thiếp thành thẻ có tên + số điện thoại.
    Danh sách loại tin đối chiếu số đếm kho lưu trữ (cuộc gọi 27603, list.action 1319,
    webcontent 954, msginfo 396, ecard 263, poll 242).
+3. Định dạng chữ: cột `messages.dinh_dang` (span đã tới Zalo của tin bot, `params.styles`
+   của tin rtf), dựng lại cú pháp bot (`chuCoDinhDang`) có tự kiểm đổi ngược từng dòng.
+   Bất biến canh trong test: markdown bot viết -> lưu -> dựng lại -> dịch lại ra đúng chữ
+   và đúng kiểu từng ký tự. Persona thêm luật giữ nguyên định dạng cũ khi sửa một phần.

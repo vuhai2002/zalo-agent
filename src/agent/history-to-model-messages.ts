@@ -1,6 +1,7 @@
 import type { ModelMessage, UserContent } from "ai";
 import type { StoredMessage } from "../conversation/history-store.js";
 import { dongTinNguoiDung } from "./user-message-line.js";
+import { chuCoDinhDang } from "../zalo/dinh-dang-sang-cu-phap-bot.js";
 
 /** Đọc ảnh đã lưu từ đĩa - inject được để test không cần filesystem */
 export type StoredImageLoader = (relPath: string) => { base64: string; mediaType: string } | null;
@@ -98,7 +99,9 @@ export function historyToModelMessages(
 
   return history.map((message, index) => {
     if (message.role !== "user") {
-      return { role: "assistant", content: message.content };
+      // Màu/đậm bot đã tô dựng lại thành đúng cú pháp nó viết - không có thì lượt sau
+      // "thêm xanh lá, giữ nguyên màu gốc" là đoán mò (ca thật, phải ra lệnh 3 lần)
+      return { role: "assistant", content: chuCoDinhDang(message.content, message.dinhDang) };
     }
 
     // Kèm thời gian gửi để model biết khoảng cách giữa các đoạn hội thoại
@@ -114,7 +117,7 @@ export function historyToModelMessages(
       senderName: message.senderName,
       nhanChuaXacMinh: senderTrust?.isUnverified(message.senderId) ? UNVERIFIED_TAG : undefined,
       denTre: message.denTre,
-      noiDung: message.content,
+      noiDung: chuCoDinhDang(message.content, message.dinhDang),
     });
 
     const take = imageBudgetByIndex.get(index) ?? 0;

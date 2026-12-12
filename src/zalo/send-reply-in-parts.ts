@@ -97,6 +97,12 @@ export type ReplyTarget = {
 export type ReplyResult = {
   /** Phần đã gửi được thật sự - ghi vào history đúng cái người dùng nhìn thấy */
   deliveredText: string;
+  /**
+   * Định dạng THẬT SỰ đã tới Zalo, offset trên `deliveredText` (các đoạn nối bằng "\n").
+   * Đoạn bị gửi lại dạng chữ trơn hay bị bộ cắt bỏ định dạng thì không có span nào. Ghi
+   * vào lịch sử để lượt sau model biết mình đã tô gì (xem `kieu-chu-zalo.ts`).
+   */
+  deliveredStyles: Style[];
   /** Số tin đã gửi */
   sentParts: number;
   /** Lỗi ở tin đầu tiên gửi hỏng (nếu có) - caller quyết định báo cho người dùng */
@@ -184,9 +190,10 @@ async function sendOneCoDuongLui(
   text: string,
   styles: Style[],
   quote?: SendMessageQuote,
-): Promise<unknown> {
+): Promise<{ boDinhDang: boolean }> {
   try {
-    return await sendOne(target, text, styles, quote);
+    await sendOne(target, text, styles, quote);
+    return { boDinhDang: false };
   } catch (err) {
     const coCaiDeBo = styles.length > 0 || quote !== undefined;
     if (!coCaiDeBo || !laLoiMayChuTuChoi(err)) throw err;
@@ -197,7 +204,8 @@ async function sendOneCoDuongLui(
       { threadId: target.threadId, soStyle: styles.length, coTrichDan: quote !== undefined, err },
       "Zalo từ chối tin - gửi lại dạng chữ trơn, không định dạng và không trích dẫn",
     );
-    return await sendOne(target, text);
+    await sendOne(target, text);
+    return { boDinhDang: true };
   }
 }
 
@@ -259,7 +267,7 @@ export async function sendReplyInParts(
     },
   );
 
-  if (parts.length === 0) return { deliveredText: "", sentParts: 0 };
+  if (parts.length === 0) return { deliveredText: "", deliveredStyles: [], sentParts: 0 };
 
   if (parts.length > 1) {
     log.info(
@@ -282,22 +290,27 @@ export async function sendReplyInParts(
   }
 
   const delivered: string[] = [];
+  const deliveredStyles: Style[] = [];
+  /** Offset của đoạn kế tiếp trong `deliveredText` = độ dài các đoạn trước + dấu nối "\n" */
+  let viTri = 0;
   for (const part of parts) {
     try {
       // Chỉ đoạn ĐẦU trích dẫn: các đoạn sau là phần nối tiếp của cùng một câu
       // trả lời, trích lại ở mỗi đoạn thì khối trích dẫn lặp đầy màn hình
-      await sendOneCoDuongLui(target, part.text, part.styles, delivered.length === 0 ? trichDan.quote : undefined);
+      const gui = await sendOneCoDuongLui(target, part.text, part.styles, delivered.length === 0 ? trichDan.quote : undefined);
+      if (!gui.boDinhDang) for (const st of part.styles) deliveredStyles.push({ ...st, start: st.start + viTri });
       delivered.push(part.text);
+      viTri += part.text.length + 1;
     } catch (err) {
       log.error(
         { threadId: target.threadId, partIndex: delivered.length + 1, total: parts.length, err },
         "Gửi tin thất bại",
       );
-      return { deliveredText: delivered.join("\n"), sentParts: delivered.length, error: err };
+      return { deliveredText: delivered.join("\n"), deliveredStyles, sentParts: delivered.length, error: err };
     }
   }
 
-  return { deliveredText: delivered.join("\n"), sentParts: delivered.length };
+  return { deliveredText: delivered.join("\n"), deliveredStyles, sentParts: delivered.length };
 }
 
 /**

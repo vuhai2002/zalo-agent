@@ -5,6 +5,7 @@ import { mocGuiCuaTinZalo } from "./zalo-message-timestamp.js";
 import { coKhaiCua, docParams } from "./zalo-content-params.js";
 import { laThongBaoHeThong } from "./zalo-system-notice.js";
 import { theDanhThiep } from "./zalo-contact-card.js";
+import { docKieuChuTinDen, type KieuChu } from "./kieu-chu-zalo.js";
 import {
   DUOI_NGHE,
   docTepThoaiVideo,
@@ -98,6 +99,11 @@ export type ParsedMessage = {
    * gõ ra, bot không được trả lời và không ghi lịch sử. Xem `zalo-system-notice.ts`.
    */
   thongBaoHeThong?: true;
+  /**
+   * Định dạng của tin rtf (màu, đậm, tiêu đề, danh sách) trên đúng `text`. Có mặt khi
+   * thật sự có. Xem `kieu-chu-zalo.ts`.
+   */
+  dinhDang?: KieuChu[];
   /** data gốc của zca-js - dùng cho quote khi trả lời */
   rawData: Record<string, unknown>;
 };
@@ -185,6 +191,8 @@ export function parseIncomingMessage(
     }
   }
 
+  const dinhDang = docKieuChuTinDen(msgType, content, text);
+
   const mentions = Array.isArray(data.mentions) ? data.mentions : [];
   const mentionsMe = mentions.some((m: any) => String(m?.uid) === selfId);
 
@@ -204,6 +212,7 @@ export function parseIncomingMessage(
     mentionsMe,
     sentAt: mocGuiCuaTinZalo(data.ts, nhanLuc),
     ...(laThongBaoHeThong(msgType, content) ? { thongBaoHeThong: true as const } : {}),
+    ...(dinhDang.length > 0 ? { dinhDang } : {}),
     rawData: data,
   };
 }

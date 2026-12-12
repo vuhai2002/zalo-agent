@@ -303,6 +303,10 @@ function runMigrations(): void {
   // Tin tới lúc hệ thống bot gián đoạn (lấy bù tin lỡ): 1, còn lại NULL. Dòng lịch
   // sử được dán nhãn để các lượt sau không tưởng bot đã quên (xem NHAN_DEN_TRE).
   addColumnIfMissing("messages", "den_tre", "INTEGER");
+  // Định dạng chữ (màu, đậm, tiêu đề) của tin - JSON `[{start,len,st}]` trên đúng
+  // `content`, NULL khi không có. `content` giữ chữ trơn (dashboard, tìm kiếm, khớp
+  // nguyên văn không đổi). Xem `zalo/kieu-chu-zalo.ts`.
+  addColumnIfMissing("messages", "dinh_dang", "TEXT");
   // Memory lớp 2: rolling summary per thread
   addColumnIfMissing("threads", "summary", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing("threads", "summary_covers_to_message_id", "INTEGER NOT NULL DEFAULT 0");

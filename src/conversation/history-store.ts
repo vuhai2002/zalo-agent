@@ -1,5 +1,6 @@
 import { closeDatabase, db } from "./database.js";
 import { getTuning } from "../config/runtime-tuning-settings.js";
+import { kieuChuSangJson, kieuChuTuJson, type KieuChu } from "../zalo/kieu-chu-zalo.js";
 
 export type StoredMessage = {
   /**
@@ -34,11 +35,16 @@ export type StoredMessage = {
    * sử được dán nhãn để các lượt sau biết bot không hề nhận được tin lúc đó.
    */
   denTre?: boolean;
+  /**
+   * Định dạng chữ (màu, đậm, tiêu đề) trên đúng `content` - tin bot đã tô, tin rtf người
+   * dùng gửi. Lượt sau dựng lại thành cú pháp của bot cho model đọc. Xem `kieu-chu-zalo.ts`.
+   */
+  dinhDang?: readonly { start: number; len: number; st: string }[];
 };
 
 const insertStmt = db.prepare(
-  `INSERT INTO messages (account_id, thread_id, role, sender_name, sender_id, content, images, msg_id, den_tre)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  `INSERT INTO messages (account_id, thread_id, role, sender_name, sender_id, content, images, msg_id, den_tre, dinh_dang)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 
 /**
@@ -48,12 +54,12 @@ const insertStmt = db.prepare(
  * định dạng khác nhau mà không gì đỏ.
  */
 const insertWithCreatedAtStmt = db.prepare(
-  `INSERT INTO messages (account_id, thread_id, role, sender_name, sender_id, content, images, msg_id, den_tre, created_at)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  `INSERT INTO messages (account_id, thread_id, role, sender_name, sender_id, content, images, msg_id, den_tre, dinh_dang, created_at)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 
 const recentStmt = db.prepare(
-  `SELECT id, role, sender_name, sender_id, content, images, created_at, den_tre FROM messages
+  `SELECT id, role, sender_name, sender_id, content, images, created_at, den_tre, dinh_dang FROM messages
    WHERE account_id = ? AND thread_id = ?
    ORDER BY id DESC LIMIT ?`,
 );
@@ -112,6 +118,7 @@ export function appendMessage(
     message.images && message.images.length > 0 ? JSON.stringify(message.images) : null,
     message.msgId || null,
     message.denTre ? 1 : null,
+    kieuChuSangJson(message.dinhDang, message.content.length),
   ] as const;
   const result = message.createdAt
     ? insertWithCreatedAtStmt.run(...cot, message.createdAt)
@@ -120,6 +127,12 @@ export function appendMessage(
   const tran = getTuning("HISTORY_MAX_MESSAGES_PER_THREAD");
   pruneStmt.run(accountId, threadId, accountId, threadId, tran, accountId, threadId, accountId, threadId, tran * 2);
   return Number(result.lastInsertRowid);
+}
+
+/** Trường `dinhDang` chỉ có mặt khi thật sự có - fixture cũ so `deepEqual` không phải sửa */
+function dinhDangCua(json: string | null, content: string): { dinhDang?: KieuChu[] } {
+  const kieu = kieuChuTuJson(json, content.length);
+  return kieu ? { dinhDang: kieu } : {};
 }
 
 const setImagesStmt = db.prepare(`UPDATE messages SET images = ? WHERE id = ?`);
@@ -154,6 +167,7 @@ export function getRecentMessages(
     images: string | null;
     created_at: string;
     den_tre: number | null;
+    dinh_dang: string | null;
   };
   const rows = recentStmt.all(accountId, threadId, limit) as unknown as Row[];
   // DESC để lấy N tin mới nhất, đảo lại thành thứ tự thời gian cho LLM
@@ -166,6 +180,7 @@ export function getRecentMessages(
     images: parseImages(r.images),
     createdAt: r.created_at,
     ...(r.den_tre === 1 ? { denTre: true } : {}),
+    ...dinhDangCua(r.dinh_dang, r.content),
   }));
 }
 

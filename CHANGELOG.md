@@ -96,6 +96,10 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   đúng việc đó; lời nhắc thường (uống thuốc, đi họp) vẫn chỉ là lời nhắc. Bộ eval chạy được lượt
   theo lịch (`chayTheoLich`) - khung cũ trên GPT-6.2 tái hiện đúng lỗi, khung mới tra web và gửi
   bản tin có nguồn.
+- **Bot nhớ màu và định dạng nó đã tô, và thấy màu trong tin người dùng gửi.** Trước đây lịch
+  sử chỉ lưu chữ trơn: được nhờ "thêm xanh lá cho đoạn thơ, giữ nguyên màu gốc" thì bot làm mất
+  hết màu cũ (ca thật, người dùng phải ra lệnh 3 lần); thư mẫu có màu gửi tới cũng chỉ còn chữ
+  trơn. Định dạng giờ lưu riêng và hiện lại cho model bằng đúng cú pháp bot dùng để tô.
 - **Bot không còn trả lời vào thông báo hệ thống của Zalo** ("X đã ghim tin nhắn", "Bạn vừa
   kết bạn với X", cuộc gọi nhỡ, bình chọn, thẻ nhắc hẹn của nhóm...) - trước đây những tin này
   bị coi là chữ người dùng gõ (9 lượt trên prod). Chúng cũng không vào lịch sử nữa.

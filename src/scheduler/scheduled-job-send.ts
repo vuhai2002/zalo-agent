@@ -97,7 +97,7 @@ export async function sendAndConclude(
     const r = await sendReplyInParts(target, chuGui, styles);
     if (r.deliveredText) {
       try {
-        appendMessage(job.accountId, job.threadId, { role: "assistant", content: r.deliveredText });
+        appendMessage(job.accountId, job.threadId, { role: "assistant", content: r.deliveredText, dinhDang: r.deliveredStyles });
       } catch (err) {
         // Tin ĐÃ RA Zalo thật - ghi history hỏng KHÔNG được biến "đã gửi"
         // thành "chưa gửi". Gắn vào `r.error` (nếu CHƯA có lỗi ưu tiên hơn) để
