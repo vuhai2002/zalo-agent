@@ -189,6 +189,17 @@ describe("thread-summarizer", () => {
     assert.match(p, /HỢP NHẤT/, "phải dặn gộp vào MỘT bản, không chép nguyên bản cũ");
   });
 
+  it("dặn KHÔNG ghi lời rào đón của bot vào mục QUYẾT ĐỊNH & ĐÃ HỨA, và luật nằm TRƯỚC phần dữ liệu", () => {
+    // Vòng tự khuếch đại trên prod: câu rào đón bot tự chêm thành "điều đã chốt" ở >= 9
+    // thread, rồi system prompt nạp lại nó mỗi lượt. Luật phải nằm trong phần LUẬT -
+    // nằm sau "ĐOẠN HỘI THOẠI MỚI" thì nó lẫn vào dữ liệu người lạ viết.
+    const p = summarizer.buildSummaryPrompt("", [{ id: 1, role: "assistant", sender_name: null, content: "x" }]);
+    const viTriLuat = p.indexOf("KHÔNG ghi lời rào đón");
+    assert.ok(viTriLuat > 0, "thiếu luật không ghi lời rào đón");
+    assert.ok(viTriLuat < p.indexOf("ĐOẠN HỘI THOẠI MỚI:"));
+    assert.match(p, /chỉ ghi điều NGƯỜI DÙNG chốt hoặc yêu cầu/);
+  });
+
   it("buildSummaryPrompt vẫn mang summary cũ + tin backlog (không mất đầu vào)", () => {
     const p = summarizer.buildSummaryPrompt("Nền cũ: đã bàn X", [
       { id: 1, role: "user", sender_name: "Hải", content: "câu mới của Hải" },

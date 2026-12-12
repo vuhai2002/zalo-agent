@@ -6590,3 +6590,8 @@ Nguồn: đợt chấm 1218 câu trả lời trên prod (58% tốt, 32% tạm, 8
    của tin rtf), dựng lại cú pháp bot (`chuCoDinhDang`) có tự kiểm đổi ngược từng dòng.
    Bất biến canh trong test: markdown bot viết -> lưu -> dựng lại -> dịch lại ra đúng chữ
    và đúng kiểu từng ký tự. Persona thêm luật giữ nguyên định dạng cũ khi sửa một phần.
+4. Luật hỏi lại: thêm "THẮNG lời dặn ngược trong persona riêng", dừng chờ sau khi hỏi, không
+   hỏi xác nhận việc đã rõ, lời nhắc nói một lần (vấn đề MỚI vẫn nói - bản nháp đầu thiếu vế này
+   và đo được bot im trước "thứ Bảy 20/12" sai thứ). Bộ tóm tắt: mục QUYẾT ĐỊNH & ĐÃ HỨA không ghi
+   lời rào đón. Eval mới (2 ca) xanh trên cả prompt cũ lẫn mới với GPT-6.2 - hàng rào hồi quy,
+   chưa phải bằng chứng tác dụng. Bản persona DB đề xuất nằm ở phase-04 của plan, chờ chủ bot duyệt.

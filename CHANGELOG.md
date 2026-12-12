@@ -96,6 +96,13 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   đúng việc đó; lời nhắc thường (uống thuốc, đi họp) vẫn chỉ là lời nhắc. Bộ eval chạy được lượt
   theo lịch (`chayTheoLich`) - khung cũ trên GPT-6.2 tái hiện đúng lỗi, khung mới tra web và gửi
   bản tin có nguồn.
+- **Bot bớt hỏi ngược và bớt nhắc đi nhắc lại.** Luật hỏi lại của hệ thống giờ thắng lời dặn
+  "hỏi lại thay vì suy đoán" trong persona riêng: yêu cầu đã rõ thì làm luôn, không hỏi xác nhận
+  kiểu "đúng không ạ?", đã hỏi thì dừng chờ trả lời; lời nhắc nói một lần, để ngoài phần nội dung
+  người dùng sẽ sao chép (vấn đề mới như ngày sai thứ thì vẫn báo).
+- **Bản tóm tắt hội thoại không còn ghi lời rào đón của bot thành "quyết định đã chốt"** - trước
+  đây một câu bot tự chêm được chép vào mục "QUYẾT ĐỊNH & ĐÃ HỨA" rồi lượt nào bot cũng đọc lại và
+  nhắc dày dần (ít nhất 9 cuộc trò chuyện).
 - **Bot nhớ màu và định dạng nó đã tô, và thấy màu trong tin người dùng gửi.** Trước đây lịch
   sử chỉ lưu chữ trơn: được nhờ "thêm xanh lá cho đoạn thơ, giữ nguyên màu gốc" thì bot làm mất
   hết màu cũ (ca thật, người dùng phải ra lệnh 3 lần); thư mẫu có màu gửi tới cũng chỉ còn chữ

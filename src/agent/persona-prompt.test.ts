@@ -206,6 +206,24 @@ describe("BASE_PERSONA - luật hỏi lại (12-Factor #7)", () => {
     assert.match(text(), /Đừng hỏi lắt nhắt/);
   });
 
+  it("hỏi rồi thì dừng chờ, không hỏi xác nhận việc đã rõ, lời nhắc nói một lần", () => {
+    // Ca thật: hỏi "đúng không ạ?" rồi 16 giây sau tự gửi luôn; nhắc "nhớ đổi ngày"
+    // 5 lần trong 4 phút ngay trong đoạn để sao chép đi đăng
+    assert.match(text(), /Đã hỏi thì DỪNG ở câu hỏi và chờ trả lời/);
+    assert.match(text(), /không hỏi xác nhận kiểu "đúng không ạ\?"/);
+    assert.match(text(), /lời nhắc \(vd "nhớ đổi ngày"\) nói MỘT lần/);
+  });
+
+  it("luật hỏi lại THẮNG persona riêng - và đi TRƯỚC persona riêng trong prompt", () => {
+    // Persona riêng của agent thật dặn ngược ("hỏi lại thay vì tự suy đoán") và đứng
+    // SAU khối này; câu "THẮNG" là thứ giữ luật có hiệu lực bất kể persona
+    const agent = { ...AGENT, persona: "Nếu yêu cầu có nhiều cách hiểu, hãy hỏi lại thay vì tự suy đoán." };
+    const p = prompt.buildSystemPrompt(agent, MSG);
+    const viTriThang = p.indexOf("THẮNG lời dặn ngược trong persona riêng");
+    assert.ok(viTriThang > 0, "thiếu câu luật hỏi lại thắng persona riêng");
+    assert.ok(viTriThang < p.indexOf("Persona riêng của bạn"));
+  });
+
   it("ba dòng nằm trong khối 'Quy tắc trả lời', TRƯỚC khối an toàn", () => {
     // Đặt nhầm sang khối an toàn là trộn hai loại luật khác hẳn nhau: một bên
     // là cách hành xử, một bên là điều tuyệt đối không được làm

@@ -146,6 +146,13 @@ export function buildSummaryPrompt(oldSummary: string, backlog: BacklogRow[]): s
     '- Mục nào không có thông tin thì ghi "(không có)" - TUYỆT ĐỐI không bỏ mục.',
     "- Giữ NGUYÊN VĂN chỗ từ ngữ quan trọng: tên riêng, con số, ngày giờ, lời hứa.",
     "- Nếu người dùng ĐÍNH CHÍNH điều gì (vd tên, thông tin), ghi lại bản đã sửa.",
+    // Vòng tự khuếch đại đo được trên prod: bot tự chêm một câu rào đón vào câu trả
+    // lời, bộ tóm tắt chép câu đó vào mục này như điều đã chốt (>= 9 thread), system
+    // prompt nạp lại "bối cảnh đã chốt" mỗi lượt nên bot nhắc nó ngày càng dày (61%
+    // -> 100% số câu trả lời cùng loại trong một tháng).
+    "- Mục QUYẾT ĐỊNH & ĐÃ HỨA chỉ ghi điều NGƯỜI DÙNG chốt hoặc yêu cầu, và việc bot nhận",
+    "  làm. KHÔNG ghi lời rào đón, câu lưu ý hay nhận xét bot tự thêm vào câu trả lời (vd",
+    '  "chỉ mang tính tham khảo", "không có cơ sở khoa học") - đó không phải quyết định.',
     "- Đã có TÓM TẮT HIỆN TẠI: giữ fact còn đúng, bỏ fact đã cũ/bị thay, HỢP NHẤT thông",
     "  tin mới vào - KHÔNG chép nguyên bản cũ, KHÔNG để hai bản chồng nhau.",
     "- Bỏ chào hỏi xã giao. Chỉ trả về nội dung tóm tắt, không mở bài, không kết luận.",

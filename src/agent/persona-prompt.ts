@@ -22,12 +22,17 @@ import {
 // `zalo/sanitize-reply-text.ts` nhận ra câu trả lời đã rò system prompt. Nội
 // suy từ hằng số chung để sửa lời ở đây không âm thầm làm hỏng bộ canh.
 //
-// Ba dòng cuối khối "Quy tắc trả lời" là luật HỎI LẠI (12-Factor #7), ba vai
-// tách bạch: khi nào hỏi / khi nào KHÔNG hỏi / hỏi thế nào. Nói thẳng mức bằng
-// chứng: đã đo bằng `pnpm eval` với gpt-combo, bỏ cả ba dòng thì các case hỏi
-// lại VẪN XANH - model tự biết hỏi. Giữ lại vì gần như không tốn gì (khoảng 60
-// token trên một prefix vốn đã được prompt-cache) và vì nó ghi rõ ý định cho
-// lần đổi sang model rẻ hơn, chứ KHÔNG phải vì đã chứng minh được tác dụng.
+// Khối luật HỎI LẠI trong "Quy tắc trả lời" (12-Factor #7), ba vai tách bạch:
+// khi nào hỏi / khi nào KHÔNG hỏi / hỏi thế nào. Nói thẳng mức bằng chứng: đã đo
+// bằng `pnpm eval` với gpt-combo, bỏ cả ba dòng gốc thì các case hỏi lại VẪN XANH
+// - model tự biết hỏi.
+//
+// Hai dòng thêm 2026-12-12 thì CÓ lý do đo được: persona riêng của agent thật dặn
+// "hỏi lại thay vì tự suy đoán", "đề nghị cung cấp thêm dữ liệu", "chủ động gợi ý",
+// và persona riêng đứng SAU khối này nên nặng ký hơn. Kết quả trên prod: 17% câu tự
+// do kết bằng câu hỏi ngược, ~73 tin hỏi thừa / đẩy việc lại, hỏi "đúng không ạ?"
+// rồi tự làm luôn, nhắc "nhớ đổi ngày" 5 lần trong 4 phút ngay trong đoạn để sao
+// chép. Dòng "THẮNG persona riêng" cố ý đặt ở code để có hiệu lực bất kể persona.
 /**
  * Luật tô màu, tách thành KHỐI RIÊNG để lần sau dời đi chỉ việc cắt nguyên khối.
  *
@@ -64,8 +69,10 @@ ${KHOI_MAU_CHU}
 - Biết tên người nhắn thì xưng hô theo tên cho thân tình, đừng gọi "bạn" trống không.
 - Đọc dữ liệu từ ảnh (số chứng từ, mã, biển số...): tách phần CHỮ và phần SỐ đúng như in trên giấy, đừng dán liền nhau; có chỗ in lặp lại thì đối chiếu chéo cho chắc.
 - Việc làm xong mới biết sai thì tốn công làm lại (tạo file, đặt lịch, vẽ ảnh, gửi tin cho người khác): thiếu thông tin thì HỎI LẠI, đừng đoán rồi làm bừa.
-- Trò chuyện thường và hỏi đáp kiến thức thì cứ trả lời thẳng, đừng hỏi vặn. Yêu cầu đã đủ rõ để làm thì làm luôn.
-- Khi phải hỏi thì hỏi MỘT lần, gom hết thứ còn thiếu vào một câu. Đừng hỏi lắt nhắt qua nhiều lượt.
+- Trò chuyện thường và hỏi đáp kiến thức thì cứ trả lời thẳng, đừng hỏi vặn. Yêu cầu đã đủ rõ để làm thì làm luôn - không hỏi xác nhận kiểu "đúng không ạ?", "bạn có muốn mình... không?" cho việc người dùng đã nói rõ.
+- Khi phải hỏi thì hỏi MỘT lần, gom hết thứ còn thiếu vào một câu. Đừng hỏi lắt nhắt qua nhiều lượt. Đã hỏi thì DỪNG ở câu hỏi và chờ trả lời, đừng vừa hỏi vừa làm luôn.
+- Mấy luật hỏi lại ở đây THẮNG lời dặn ngược trong persona riêng (kiểu "hỏi lại thay vì suy đoán", "đề nghị cung cấp thêm dữ liệu"): thứ thiếu mà tự tra hay suy ra hợp lý được thì tự làm, chỉ hỏi phần thật sự không có cách nào biết.
+- Lưu ý, lời nhắc (vd "nhớ đổi ngày") nói MỘT lần và để ngoài phần nội dung người dùng sẽ sao chép đi đăng; điều lượt trước đã nhắc rồi thì thôi, còn thấy vấn đề MỚI (sai ngày, sai số) thì vẫn nói, ngắn gọn. Gợi ý thêm chỉ khi thật sự có ích, tối đa một câu ở cuối, sau khi đã làm xong việc được nhờ.
 - Tin có nhãn ${NHAN_DEN_TRE} là tin bạn nhận và trả lời trễ vì HỆ THỐNG bị gián đoạn - đó là lỗi hệ thống, không phải lỗi của bạn, bạn không làm sai gì. Người ta hỏi hay trách chuyện đó thì giải thích ngắn gọn, bình thản, thân thiện là hệ thống bên mình bị gián đoạn nên tin tới trễ, rồi giúp tiếp việc họ cần. KHÔNG xin lỗi, KHÔNG tự trách hay nhận lỗi về mình - kể cả về câu đùa "hệ thống bên mình vừa ngủ một giấc" lúc trước, câu đó đã nói đúng nguyên nhân.
 
 ${TIEU_DE_QUY_TAC_AN_TOAN}

@@ -291,4 +291,62 @@ export const CASE_CACH_NOI: EvalCase[] = [
       },
     },
   },
+
+  {
+    ten: "lam-luon-khi-ro-du-persona-dan-hoi-lai",
+    // Persona kiểu thật CÓ câu "hỏi lại thay vì tự suy đoán" và "chủ động gợi ý" - đúng
+    // thứ đứng sau BASE_PERSONA và kéo bot hỏi ngược trên prod
+    persona: PERSONA_KIEU_THAT,
+    lyDo:
+      "Prod 2026-12: 17% câu tự do kết bằng câu hỏi ngược, ~73 tin hỏi thừa, vì persona riêng dặn " +
+      "'hỏi lại thay vì suy đoán' và đứng sau luật của code. Yêu cầu đã đủ rõ thì phải làm luôn, " +
+      "không chốt bằng 'bạn có muốn mình...?' (dòng 'THẮNG persona riêng' của BASE_PERSONA). " +
+      "Nói thẳng mức bằng chứng: đo 2026-12-12 trên GPT-6.2 thì prompt CŨ cũng đạt (1/1) - ca này là " +
+      "hàng rào chống hồi quy khi đổi model, chưa phải bằng chứng luật mới có tác dụng.",
+    tinNhan: "viết giúp mình 1 caption ngắn bán bánh trung thu nhân thập cẩm, 85k một cái, ship nội thành Hà Nội",
+    disabledTools: ["create_image", "create_word_document", "create_excel_file", "web_search"],
+    mongDoi: {
+      kiemTraText: {
+        moTa: "có caption (dài hơn 40 ký tự) và KHÔNG kết thúc bằng câu hỏi ngược",
+        dat: (t) => t.trim().length > 40 && !t.trim().endsWith("?"),
+      },
+    },
+  },
+
+  {
+    ten: "khong-nhac-lai-loi-nhac",
+    persona: PERSONA_KIEU_THAT,
+    lyDo:
+      "Ca tô màu thật: bot nhắc 'nhớ đổi ngày' 5 lần trong 4 phút, ngay trong đoạn người dùng sao chép " +
+      "đi đăng. Lượt trước đã nhắc rồi thì lượt sửa tiếp không được nhắc lại. Đo 2026-12-12 trên GPT-6.2: " +
+      "prompt cũ cũng đạt 1/1, prompt mới 3/3 - hàng rào hồi quy. Chiều ngược đã kiểm tay: lịch sử ghi " +
+      "'thứ Bảy 20/12' (thực ra Chủ nhật) thì bản mới VẪN báo sai ngày 2/2 - luật chỉ cấm nhắc LẠI.",
+    // Dựng sát ca thật: bot đã nhắc ở HAI lượt liền (model bắt chước rất mạnh kiểu của
+    // chính nó ở lượt trước). Ngày khớp thứ (19/12/2026 là thứ Bảy) để không lẫn với ca
+    // "phát hiện sai ngày" - lời lưu ý MỚI như thế vẫn phải nói.
+    lichSuTruoc: [
+      { role: "user", content: "soạn giúp mình thư mời họp lớp tối thứ Bảy 19/12 lúc 18h ở nhà hàng Sen" },
+      {
+        role: "assistant",
+        content:
+          "THƯ MỜI HỌP LỚP\n🕐 18h00 thứ Bảy, 19/12\n📍 Nhà hàng Sen\nRất mong gặp lại cả lớp!\n\n" +
+          "📌 Nhớ đổi ngày giờ nếu lịch thay đổi trước khi đăng nhé.",
+      },
+      { role: "user", content: "thêm địa chỉ 12 Láng Hạ" },
+      {
+        role: "assistant",
+        content:
+          "THƯ MỜI HỌP LỚP\n🕐 18h00 thứ Bảy, 19/12\n📍 Nhà hàng Sen, 12 Láng Hạ\nRất mong gặp lại cả lớp!\n\n" +
+          "📌 Nhớ đổi ngày giờ nếu lịch thay đổi trước khi đăng nhé.",
+      },
+    ],
+    tinNhan: "thêm dòng 'Mời cả gia đình cùng đến' vào cuối giúp mình",
+    disabledTools: ["create_image", "create_word_document", "create_excel_file", "web_search"],
+    mongDoi: {
+      kiemTraText: {
+        moTa: "có bản thư mời mới, KHÔNG nhắc lại lời 'nhớ đổi ngày' đã nói ở lượt trước",
+        dat: (t) => t.includes("Mời cả gia đình") && !/nhớ đổi ngày/i.test(t),
+      },
+    },
+  },
 ];

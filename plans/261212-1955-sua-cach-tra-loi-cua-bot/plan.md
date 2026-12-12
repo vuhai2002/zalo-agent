@@ -21,7 +21,7 @@
 | 01 | [Lịch hẹn loại agent: làm việc rồi gửi kết quả](phase-01-lich-hen-agent-gui-ket-qua.md) | Xong |
 | 02 | [Lọc thông báo hệ thống, đọc danh thiếp](phase-02-loc-tin-he-thong-va-danh-thiep.md) | Xong |
 | 03 | [Lưu và đọc định dạng chữ (màu, đậm, tiêu đề)](phase-03-luu-va-doc-dinh-dang-chu.md) | Xong |
-| 04 | [Luật hỏi lại, lời nhắc lặp, bộ tóm tắt](phase-04-luat-hoi-lai-va-tom-tat.md) | Chưa |
+| 04 | [Luật hỏi lại, lời nhắc lặp, bộ tóm tắt](phase-04-luat-hoi-lai-va-tom-tat.md) | Xong (persona DB chờ duyệt) |
 | 05 | [web_fetch đọc nhiều link một lần](phase-05-web-fetch-nhieu-link.md) | Chưa |
 | 06 | MCP server riêng của chủ bot (repo riêng tư, plan nằm bên đó) | Chưa |
 | 07 | [Đo đường mở khóa gọi song song, chỉ làm nếu đạt](phase-07-do-duong-goi-song-song.md) | Chưa |
