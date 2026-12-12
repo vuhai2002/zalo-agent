@@ -19,7 +19,7 @@
 | # | Phase | Trạng thái |
 |---|---|---|
 | 01 | [Lịch hẹn loại agent: làm việc rồi gửi kết quả](phase-01-lich-hen-agent-gui-ket-qua.md) | Xong |
-| 02 | [Lọc thông báo hệ thống, đọc danh thiếp](phase-02-loc-tin-he-thong-va-danh-thiep.md) | Chưa |
+| 02 | [Lọc thông báo hệ thống, đọc danh thiếp](phase-02-loc-tin-he-thong-va-danh-thiep.md) | Xong |
 | 03 | [Lưu và đọc định dạng chữ (màu, đậm, tiêu đề)](phase-03-luu-va-doc-dinh-dang-chu.md) | Chưa |
 | 04 | [Luật hỏi lại, lời nhắc lặp, bộ tóm tắt](phase-04-luat-hoi-lai-va-tom-tat.md) | Chưa |
 | 05 | [web_fetch đọc nhiều link một lần](phase-05-web-fetch-nhieu-link.md) | Chưa |

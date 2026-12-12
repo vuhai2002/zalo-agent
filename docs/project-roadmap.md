@@ -6582,3 +6582,7 @@ Nguồn: đợt chấm 1218 câu trả lời trên prod (58% tốt, 32% tạm, 8
    trong khối `viec_lich_hen_<nonce>` dặn làm đúng việc đó. Đây chính là rủi ro mục P3
    (commit dc8098b) đã ghi "CHƯA đo bằng eval": eval giờ chạy được lượt theo lịch
    (`chayTheoLich`), khung cũ tái hiện lỗi 1/1, khung mới tra web + gửi bản tin 1/1.
+2. Thông báo hệ thống của Zalo (ghim tin, kết bạn, cuộc gọi, bình chọn, thẻ...) bị lọc ở
+   `shouldRespond` và không vào lịch sử; danh thiếp thành thẻ có tên + số điện thoại.
+   Danh sách loại tin đối chiếu số đếm kho lưu trữ (cuộc gọi 27603, list.action 1319,
+   webcontent 954, msginfo 396, ecard 263, poll 242).

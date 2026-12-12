@@ -94,6 +94,27 @@ describe("routeIncomingMessage - ghi lịch sử ngay lúc nhận", () => {
     batcher.clearPendingBatches();
   });
 
+  it("thông báo hệ thống (ghim tin, cuộc gọi nhỡ) không vào lịch sử, danh thiếp thì vào dạng thẻ", async () => {
+    // Hai mẫu bot từng trả lời vào trên prod, đi qua ĐÚNG đường thật (parser -> lọc -> ghi)
+    const threadId = "thread-thong-bao";
+    const tin = (msgId: string, msgType: string, content: unknown) => ({
+      threadId,
+      type: ThreadType.User,
+      isSelf: false,
+      data: { msgType, content, uidFrom: "user-1", idTo: SELF, dName: "Hải", msgId, cliMsgId: `c-${msgId}` },
+    });
+    router.routeIncomingMessage(ACC, apiGia, SELF, tin("m-ghim", "webchat", { action: "msginfo.actionlist", title: "Hải đã ghim tin nhắn." }));
+    router.routeIncomingMessage(ACC, apiGia, SELF, tin("m-goi", "chat.recommended", { action: "recommened.misscall", title: "Bạn bị nhỡ cuộc gọi" }));
+    router.routeIncomingMessage(
+      ACC,
+      apiGia,
+      SELF,
+      tin("m-dt", "chat.recommended", { action: "recommened.user", title: "Bích Thu", params: "123456", description: '{"phone":"0912345678"}' }),
+    );
+    assert.deepEqual(noiDungHistory(threadId), ['[danh thiếp "Bích Thu" - số điện thoại 0912345678]']);
+    batcher.clearPendingBatches();
+  });
+
   it("cùng một tin tới HAI lần (cùng msgId): một dòng lịch sử, bộ gộp nhận một tin", async () => {
     // Zalo có thể đẩy một tin qua cả cmd 501 lẫn 551, hoặc vừa trực tiếp vừa
     // trong trang lấy bù - ghi hai dòng là model đọc hai lần, trả lời hai lần

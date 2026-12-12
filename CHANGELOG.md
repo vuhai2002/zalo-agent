@@ -96,6 +96,11 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   đúng việc đó; lời nhắc thường (uống thuốc, đi họp) vẫn chỉ là lời nhắc. Bộ eval chạy được lượt
   theo lịch (`chayTheoLich`) - khung cũ trên GPT-6.2 tái hiện đúng lỗi, khung mới tra web và gửi
   bản tin có nguồn.
+- **Bot không còn trả lời vào thông báo hệ thống của Zalo** ("X đã ghim tin nhắn", "Bạn vừa
+  kết bạn với X", cuộc gọi nhỡ, bình chọn, thẻ nhắc hẹn của nhóm...) - trước đây những tin này
+  bị coi là chữ người dùng gõ (9 lượt trên prod). Chúng cũng không vào lịch sử nữa.
+- **Bot đọc được danh thiếp**: thấy tên kèm số điện thoại (nếu người gửi cho kèm) thay vì chỉ
+  một chữ tên trơn như người ta vừa gõ tên đó (ca thật: một người gửi cùng danh thiếp 3 lần).
 - **Tệp gửi từ các máy chủ Zalo `dlfl.me`, `cscvdl.com`, `cscfdl.com` không còn bị báo "link
   không phải máy chủ Zalo"** - kho lưu trữ tin thật tải được hàng nghìn tệp từ các host đó.
 - **Tin chỉ có tệp đính kèm (không kèm chữ) không còn bị bỏ qua** như tin rỗng.

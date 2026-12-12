@@ -55,6 +55,21 @@ describe("shouldRespond", () => {
     assert.equal(decision.respond, false);
   });
 
+  it("thông báo hệ thống của Zalo: không trả lời, không ghi lịch sử - kể cả khi có mention hay nghe thụ động", () => {
+    const thongBao = { text: "Hải đã ghim tin nhắn.", thongBaoHeThong: true as const };
+    for (const msg of [
+      makeMessage(thongBao),
+      makeMessage({ ...thongBao, isGroup: true, threadType: ThreadType.Group, mentionsMe: true }),
+      makeMessage({ ...thongBao, isGroup: true, threadType: ThreadType.Group, mentionsMe: false }),
+    ]) {
+      const d = shouldRespond(makeAccount({ groupPassiveListen: true }), msg);
+      assert.deepEqual([d.respond, d.record], [false, false]);
+    }
+    // Thread đang tắt bot vốn "chỉ ghi lịch sử" - thông báo hệ thống cũng không được ghi
+    const d = shouldRespond(makeAccount(), makeMessage(thongBao), false);
+    assert.deepEqual([d.respond, d.record], [false, false]);
+  });
+
   it("bỏ qua tin không có text lẫn ảnh (sticker, voice...)", () => {
     const decision = shouldRespond(makeAccount(), makeMessage({ text: "   " }));
     assert.equal(decision.respond, false);

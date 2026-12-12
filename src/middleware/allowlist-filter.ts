@@ -32,6 +32,13 @@ export function shouldRespond(
     return skip("tin của chính bot");
   }
 
+  // Ghim tin, kết bạn, cuộc gọi, bình chọn... không ai gõ ra: không trả lời, KHÔNG
+  // ghi lịch sử (kể cả nhóm nghe thụ động) - ghi vào là lượt sau model vẫn đọc
+  // "X đã ghim tin nhắn" như một câu người ta nói. Xem `zalo-system-notice.ts`.
+  if (msg.thongBaoHeThong) {
+    return skip("thông báo hệ thống của Zalo");
+  }
+
   // Tin chỉ có tệp đính kèm (không chữ) vẫn là nội dung xử lý được
   if (!msg.text.trim() && msg.images.length === 0 && (msg.files ?? []).length === 0) {
     return skip("không có nội dung xử lý được (sticker/voice/...)");

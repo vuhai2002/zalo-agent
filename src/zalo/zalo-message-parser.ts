@@ -3,6 +3,8 @@ import { pickImageVariant, type ImageQuality } from "./zalo-image-variant.js";
 import { lamSachTenTep } from "../attachments/ten-tep-an-toan.js";
 import { mocGuiCuaTinZalo } from "./zalo-message-timestamp.js";
 import { coKhaiCua, docParams } from "./zalo-content-params.js";
+import { laThongBaoHeThong } from "./zalo-system-notice.js";
+import { theDanhThiep } from "./zalo-contact-card.js";
 import {
   DUOI_NGHE,
   docTepThoaiVideo,
@@ -91,6 +93,11 @@ export type ParsedMessage = {
    * `historyRowId` - router dùng để tải sớm khi tin gọi bot.
    */
   tepIds?: number[];
+  /**
+   * Thông báo hệ thống của Zalo (ghim tin, kết bạn, cuộc gọi, bình chọn...) - không ai
+   * gõ ra, bot không được trả lời và không ghi lịch sử. Xem `zalo-system-notice.ts`.
+   */
+  thongBaoHeThong?: true;
   /** data gốc của zca-js - dùng cho quote khi trả lời */
   rawData: Record<string, unknown>;
 };
@@ -138,9 +145,13 @@ export function parseIncomingMessage(
   const images: IncomingImage[] = [];
   const files: IncomingFile[] = [];
   const tepNghe = docTepThoaiVideo(msgType, content);
+  const danhThiep = theDanhThiep(msgType, content);
 
   if (typeof content === "string") {
     text = content;
+  } else if (danhThiep) {
+    // `title` của danh thiếp là TÊN người được giới thiệu, không phải chữ người gửi gõ
+    text = danhThiep;
   } else if (msgType === "share.file" && content && typeof content === "object") {
     // CHỈ share.file - share.link cũng mang href nhưng là đường link, không phải tệp
     const c = content as Record<string, unknown>;
@@ -192,6 +203,7 @@ export function parseIncomingMessage(
     isSelf: Boolean(message?.isSelf),
     mentionsMe,
     sentAt: mocGuiCuaTinZalo(data.ts, nhanLuc),
+    ...(laThongBaoHeThong(msgType, content) ? { thongBaoHeThong: true as const } : {}),
     rawData: data,
   };
 }
