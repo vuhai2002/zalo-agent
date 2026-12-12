@@ -75,6 +75,61 @@ beforeEach(() => {
   nguoiDungNhan(DM, `${THONG_BAO}\n\nghi nhớ tin này nhé`);
 });
 
+describe("verbatim_note - tin có định dạng (màu, tiêu đề, danh sách)", () => {
+  /**
+   * Model thấy tin có màu ở dạng đã dựng lại (`# <do>...</do>`, `**...**`, "- ") nên
+   * chép kèm thẻ; `content` thì là chữ trơn. Chỉ khớp chữ trơn là từ chối đúng loại
+   * tin người ta hay nhờ lưu nhất (thông báo, thư mời gần như luôn là rtf).
+   */
+  const PHAM = { accountId: ACC, subjectId: "u1", chiTrongNhom: false };
+
+  it("tin rtf người dùng gửi: chép đúng bản đang thấy -> lưu KÈM thẻ (gửi lại ra đúng màu)", async () => {
+    const content = "THÔNG BÁO\nThời gian: 9h\nMang áo trắng\nMang nước";
+    history.appendMessage(ACC, DM, {
+      role: "user",
+      content,
+      senderId: "u1",
+      senderName: "Khánh",
+      dinhDang: [
+        { start: 0, len: 9, st: "f_18" },
+        { start: 0, len: 9, st: "c_db342e" },
+        { start: 10, len: 10, st: "b" },
+        { start: 24, len: 13, st: "lst_1" },
+        { start: 38, len: 9, st: "lst_1" },
+      ],
+    });
+    const thayDuoc = "# <do>THÔNG BÁO</do>\n**Thời gian:** 9h\n- Mang áo trắng\n- Mang nước";
+    ketQuaThanhCong(await chay(message(), { action: "luu", tieu_de: "Thông báo khóa thiền", noi_dung: thayDuoc }));
+    assert.equal(store.docGhiChu(PHAM, "Thông báo khóa thiền")?.content, thayDuoc);
+  });
+
+  it("tin bot tự tô rồi người dùng bảo lưu mẫu: khớp bản có thẻ", async () => {
+    history.appendMessage(ACC, DM, {
+      role: "assistant",
+      content: "THƯ MỜI\nĐịa điểm: Nhà văn hóa",
+      dinhDang: [
+        { start: 0, len: 7, st: "c_db342e" },
+        { start: 0, len: 7, st: "b" },
+        { start: 8, len: 9, st: "c_f27806" },
+      ],
+    });
+    const thayDuoc = "<do>**THƯ MỜI**</do>\n<cam>Địa điểm:</cam> Nhà văn hóa";
+    ketQuaThanhCong(await chay(message(), { action: "luu", tieu_de: "Mẫu thư mời", noi_dung: thayDuoc }));
+    assert.equal(store.docGhiChu(PHAM, "Mẫu thư mời")?.content, thayDuoc);
+  });
+
+  it("chép chữ trơn của tin có định dạng vẫn khớp (nguồn chữ trơn đi trước, lưu chữ trơn)", async () => {
+    history.appendMessage(ACC, DM, { role: "user", content: "Họp lúc 9h", senderId: "u1", dinhDang: [{ start: 0, len: 3, st: "b" }] });
+    ketQuaThanhCong(await chay(message(), { action: "luu", tieu_de: "Giờ họp", noi_dung: "Họp lúc 9h" }));
+    assert.equal(store.docGhiChu(PHAM, "Giờ họp")?.content, "Họp lúc 9h");
+  });
+
+  it("thẻ model tự bịa (tin gốc không có màu đó) -> vẫn từ chối", async () => {
+    history.appendMessage(ACC, DM, { role: "user", content: "Họp lúc 9h", senderId: "u1", dinhDang: [{ start: 0, len: 3, st: "b" }] });
+    loiCuaTool(await chay(message(), { action: "luu", tieu_de: "Giờ họp", noi_dung: "<do>Họp</do> lúc 9h" }));
+  });
+});
+
 describe("verbatim_note - lưu", () => {
   it("chép đúng (dù nuốt khoảng trắng thừa) -> lưu ĐOẠN GỐC, từng byte", async () => {
     const modelChep = THONG_BAO.replace(/ +\n/g, "\n");

@@ -61,6 +61,15 @@ describe("chuCoDinhDang - dựng cú pháp của bot", () => {
     assert.equal(chuCoDinhDang("To nhỏ", [...k(0, 2, "f_18"), ...chuanHoaKieuChu([{ start: 3, len: 3, st: "f_13,ind_10" }], 6)]), "To nhỏ");
   });
 
+  it("span chẻ đôi emoji (tin rtf soạn tay) -> chữ trơn, KHÔNG sinh nửa cặp surrogate lẻ", () => {
+    // Bỏ thẻ ra hai nửa lại liền nhau nên bước đổi ngược vẫn khớp - phải chặn riêng
+    const ra = chuCoDinhDang("a😀b", k(2, 2, "c_db342e"));
+    assert.equal(ra, "a😀b");
+    assert.equal(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(ra), false);
+    // Span phủ trọn cặp vẫn tô được bình thường
+    assert.equal(chuCoDinhDang("a😀b", k(1, 2, "b")), "a**😀**b");
+  });
+
   it("BẤT BIẾN: câu trả lời bot tự dựng -> lưu -> dựng lại -> dịch lại ra đúng chữ và đúng định dạng", () => {
     // Đúng đường đi của tin bot: markdown -> (chữ trơn + style) -> lưu -> lượt sau dựng lại
     const markdown = [

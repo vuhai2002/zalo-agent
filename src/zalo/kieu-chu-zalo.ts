@@ -40,6 +40,10 @@ export function chuanHoaKieuChu(raw: unknown, doDai: number): KieuChu[] {
     if (start >= het) continue;
     for (const ma of s.st.split(",").map((m) => m.trim().toLowerCase())) {
       if (MA_HOP_LE.has(ma)) ra.push({ start, len: het - start, st: ma as MaKieu });
+      // Trần tính trên span ĐẦU RA: tách mã gộp xong mới đếm thì lượt hiện tại (chưa qua
+      // DB) và lượt sau (đọc lại từ DB, chuẩn hóa lần hai) cùng một bộ span - lệch nhau
+      // là mất màu ở lượt sau và vỡ tiền tố prompt cache. Chuẩn hóa lần hai không đổi gì.
+      if (ra.length >= TRAN_SPAN) return ra;
     }
   }
   return ra;

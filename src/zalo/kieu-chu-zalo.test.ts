@@ -34,6 +34,14 @@ describe("chuanHoaKieuChu", () => {
     assert.equal(chuanHoaKieuChu(nhieu, 1000).length, 500);
   });
 
+  it("trần 500 tính trên span ĐẦU RA: chuẩn hóa lần hai (đọc lại từ DB) ra y hệt lần một", () => {
+    // 300 mục gộp hai mã = 600 span; lượt hiện tại và lượt sau phải cùng một bộ span
+    const gop = Array.from({ length: 300 }, (_, i) => ({ start: i, len: 1, st: "b,c_db342e" }));
+    const lan1 = chuanHoaKieuChu(gop, 1000);
+    assert.equal(lan1.length, 500);
+    assert.deepEqual(chuanHoaKieuChu(lan1, 1000), lan1);
+  });
+
   it("không phải mảng -> rỗng", () => {
     for (const v of [null, undefined, {}, "b", 3]) assert.deepEqual(chuanHoaKieuChu(v, 10), []);
   });

@@ -12,7 +12,8 @@ import {
   type PhamViGhiChu,
 } from "../../conversation/verbatim-note-store.js";
 import type { ToolContext } from "./index.js";
-import { timDoanNguyenVan } from "./khop-nguyen-van.js";
+import { timDoanNguyenVan, type KetQuaKhopNguyenVan } from "./khop-nguyen-van.js";
+import { chuCoDinhDang } from "../../zalo/dinh-dang-sang-cu-phap-bot.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
 import { MO_TA_VERBATIM_NOTE } from "./verbatim-note-tool-description.js";
 import { wrapUntrustedContent } from "./wrap-untrusted-content.js";
@@ -27,13 +28,26 @@ import { wrapUntrustedContent } from "./wrap-untrusted-content.js";
 const TEN_HOP_LE = /^[\p{L}\p{M}\p{N} ,.()/&+'-]{2,80}$/u;
 
 /**
- * Tin gần đây để đối chiếu nguyên văn. Gấp đôi cửa sổ lịch sử model đang thấy:
+ * Đối chiếu nguyên văn với tin gần đây. Gấp đôi cửa sổ lịch sử model đang thấy:
  * phủ cả tin của lượt này (đã ghi vào lịch sử lúc nhận) và tin chen. Model chỉ
  * chép được thứ nó đang thấy, nên đọc xa hơn cũng không giúp gì.
+ *
+ * HAI nguồn: chữ trơn (`content`) trước, trượt thì bản CÓ ĐỊNH DẠNG - đúng chữ model
+ * đang thấy, vì tin có màu được dựng lại thành `<do>`, `**`, `# `, "- " cho model
+ * đọc (`chuCoDinhDang`). Thiếu nguồn thứ hai thì mọi thông báo / thư mời có màu
+ * (rtf - đúng loại tin người ta hay nhờ lưu) đều bị từ chối, vì model chép kèm thẻ.
+ * Khớp ở bản có định dạng thì đoạn lưu KÈM thẻ: vẫn là đoạn gốc từ lịch sử (dựng từ
+ * `content` + `dinh_dang`, không phải chữ model chép), và 'doc' gửi lại ra đúng màu.
  */
-function tinGanDay(ctx: ToolContext): string[] {
+function khopTinGanDay(ctx: ToolContext, noiDung: string): KetQuaKhopNguyenVan {
   const soDong = getTuning("HISTORY_CONTEXT_LIMIT") * 2;
-  return getRecentMessages(ctx.account.id, ctx.message.threadId, soDong).map((m) => m.content);
+  const ds = getRecentMessages(ctx.account.id, ctx.message.threadId, soDong);
+  const tron = timDoanNguyenVan(noiDung, ds.map((m) => m.content));
+  if (tron.ok || !ds.some((m) => m.dinhDang)) return tron;
+  const coDinhDang = timDoanNguyenVan(noiDung, ds.map((m) => chuCoDinhDang(m.content, m.dinhDang)));
+  if (coDinhDang.ok) return coDinhDang;
+  // Cả hai trượt: báo theo nguồn khớp được xa hơn - câu "lệch từ đâu" mới chỉ đúng chỗ
+  return coDinhDang.khopDuoc > tron.khopDuoc ? coDinhDang : tron;
 }
 
 function loiLech(kq: { khopDuoc: number; tongKyTu: number; lechTu: string }) {
@@ -139,7 +153,7 @@ export function createVerbatimNoteTool(ctx: ToolContext) {
       if (action === "luu" && !TEN_HOP_LE.test(ten)) {
         return ketQuaLoi("Tên ghi chú chỉ gồm chữ, số, khoảng trắng và , . ( ) / & + ' -, dài 2-80 ký tự. Đặt lại tên ngắn gọn.");
       }
-      const kq = timDoanNguyenVan(noi_dung, tinGanDay(ctx));
+      const kq = khopTinGanDay(ctx, noi_dung);
       if (!kq.ok) return loiLech(kq);
       if (kq.doanGoc.length > tranKyTu) return quaDai(kq.doanGoc.length);
 

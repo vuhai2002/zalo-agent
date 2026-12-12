@@ -98,6 +98,14 @@ function dungDong(dong: string, kyTu: KyTu[]): string {
   return ra;
 }
 
+/**
+ * Nửa cặp surrogate đứng lẻ - KHÔNG cờ `u` để nhìn từng code unit. Span chẻ đôi một
+ * emoji (tin rtf soạn tay qua API không chính thức, client Zalo thật không sinh) làm
+ * thẻ chen vào giữa cặp; bước đổi ngược vẫn khớp vì bỏ thẻ ra hai nửa lại liền nhau,
+ * nhưng chuỗi gửi provider thành UTF-16 hỏng - và nằm lại trong lịch sử mọi lượt sau.
+ */
+const NUA_CAP_LE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
 const khoa = (k: KyTu) => `${[...k.the].sort().join(",")}|${k.to ? "to" : ""}`;
 
 /** `markdownSangStyleZalo(markup)` có ra ĐÚNG chữ và ĐÚNG kiểu từng ký tự không */
@@ -139,7 +147,7 @@ export function chuCoDinhDang(text: string, kieu: readonly KieuDong[] | undefine
         ...Array.from(tienTo, () => ({ the: new Set<The>(), to: false })),
         ...cuaDong.map((k) => (tieuDe ? { the: new Set<The>([...k.the, "dam"]), to: true } : k)),
       ];
-      return doiNguocKhop(markup, chuMongDoi, mongDoi) ? markup : chuMongDoi;
+      return !NUA_CAP_LE.test(markup) && doiNguocKhop(markup, chuMongDoi, mongDoi) ? markup : chuMongDoi;
     })
     .join("\n");
 }
