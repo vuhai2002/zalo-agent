@@ -24,7 +24,7 @@ const TOO_LITTLE_TEXT = 200;
 
 const log = createLogger("web-fetch");
 
-type FetchedPage = { text: string; title: string; via: "truc-tiep" | "jina-reader" };
+export type FetchedPage = { text: string; title: string; via: "truc-tiep" | "jina-reader" };
 
 /** Tự fetch: nhanh, riêng tư, miễn phí. Hỏng thì trả null để rơi xuống lưới đỡ. */
 async function fetchDirect(url: string, signal?: AbortSignal): Promise<FetchedPage | null> {
@@ -45,50 +45,84 @@ async function fetchDirect(url: string, signal?: AbortSignal): Promise<FetchedPa
 }
 
 /**
- * Đọc nội dung 1 URL cho agent theo chuỗi 2 tầng (pattern ExtractorChain của
- * GoClaw): tự fetch trước cho nhanh và riêng tư, hỏng hoặc ra quá ít chữ thì
- * đẩy qua Jina Reader - dịch vụ này render được trang JavaScript và qua được
- * một phần chặn bot.
+ * Đọc MỘT trang theo chuỗi 2 tầng (pattern ExtractorChain của GoClaw): tự fetch
+ * trước cho nhanh và riêng tư, hỏng hoặc ra quá ít chữ thì đẩy qua Jina Reader -
+ * dịch vụ này render được trang JavaScript và qua được một phần chặn bot.
  *
  * Tầng tự fetch đi qua safe-remote-download nên thừa hưởng toàn bộ guard SSRF.
  * Tầng Jina gửi URL ra bên thứ ba, tắt được bằng WEB_FETCH_FALLBACK_ENABLED.
  */
-export function createWebFetchTool() {
+export type DocMotTrang = (url: string, maxChars: number, signal?: AbortSignal) => Promise<FetchedPage | null>;
+
+const docMotTrangThat: DocMotTrang = async (url, maxChars, signal) => {
+  const page = await fetchDirect(url, signal);
+  if (page || !getFetchSettings().fallbackEnabled) return page;
+  const jina = await fetchViaJinaReader(url, { maxChars, signal });
+  return jina ? { ...jina, via: "jina-reader" } : null;
+};
+
+/** Tối đa bao nhiêu link một lần gọi - theo `web_extract` của hermes-agent */
+export const WEB_FETCH_TRAN_URL = 5;
+
+/**
+ * Đọc 1-5 URL trong MỘT lần gọi.
+ *
+ * Vì sao nhận nhiều link: router khóa gọi tool song song cho cả dòng GPT-6 (9Router
+ * `codex.js` ép `parallel_tool_calls=false`, còn nguyên ở 0.6.1), nên luật "đọc 2-3
+ * trang CÙNG MỘT LÚC" không làm được - mỗi trang thành một bước, mỗi bước gửi lại cả
+ * hội thoại (lượt tra web 4-5 bước, 39-48 giây). Gom link vào một lời gọi thì một
+ * bước đọc hết, tải song song ở đây.
+ *
+ * Ngân sách chữ: mỗi trang `min(WEB_FETCH_MAX_CHARS, 2 x WEB_FETCH_MAX_CHARS / n)` -
+ * một trang y như trước, năm trang mỗi trang 2/5 trần (tổng không quá 2 lần trần).
+ * Mỗi trang bọc RIÊNG một khối nonce: gộp chung một khối là trang này viết được chữ
+ * giả làm "hết trang kia". Trang hỏng thành một dòng NGOÀI khối; hỏng hết mới là
+ * `ketQuaLoi` (để `tool-loop-guard` thấy).
+ *
+ * @param docTrang tiêm được để test không ra mạng
+ */
+export function createWebFetchTool(docTrang: DocMotTrang = docMotTrangThat) {
   return tool({
     description:
-      "Đọc nội dung văn bản của 1 trang web theo URL (http/https công khai). Dùng sau web_search để đọc chi tiết, hoặc khi người dùng gửi link. Trang cần đăng nhập thì không đọc được.",
+      "Đọc nội dung văn bản của trang web theo URL (http/https công khai) - nhận 1 đến 5 link trong MỘT lần gọi, đọc song song. Cần đọc nhiều trang thì gom hết link vào một lần gọi thay vì gọi lần lượt. Dùng sau web_search để đọc chi tiết, hoặc khi người dùng gửi link. Trang cần đăng nhập thì không đọc được.",
     inputSchema: z.object({
-      url: z.string().url().describe("URL đầy đủ, vd https://example.com/bai-viet"),
+      urls: z
+        .array(z.string().url())
+        .min(1)
+        .max(WEB_FETCH_TRAN_URL)
+        .describe("1-5 URL đầy đủ, vd [\"https://example.com/bai-viet\"]"),
     }),
-    execute: async ({ url }, { abortSignal }) => {
+    execute: async ({ urls }, { abortSignal }) => {
       const maxChars = getTuning("WEB_FETCH_MAX_CHARS");
+      const dsUrl = [...new Set(urls)];
+      const nganSach = Math.min(maxChars, Math.floor((2 * maxChars) / dsUrl.length));
 
       // `abortSignal` do AI SDK cấp, bắn khi lượt hết `LLM_TURN_TIMEOUT_MS` hoặc
       // bị hủy. Forward xuống tận socket để URL người lạ treo/nhỏ giọt không tải
       // nền sau khi lượt đã bỏ cuộc.
-      let page = await fetchDirect(url, abortSignal);
-      if (!page && getFetchSettings().fallbackEnabled) {
-        const jina = await fetchViaJinaReader(url, { maxChars, signal: abortSignal });
-        if (jina) page = { ...jina, via: "jina-reader" };
-      }
+      const trang = await Promise.all(dsUrl.map((url) => docTrang(url, nganSach, abortSignal)));
 
-      if (!page) {
+      if (trang.every((p) => !p)) {
         return ketQuaLoi(
-          `Không đọc được trang ${url}. Trang có thể chặn bot hoặc yêu cầu đăng nhập - thử một nguồn khác.`,
+          dsUrl.length === 1
+            ? `Không đọc được trang ${dsUrl[0]}. Trang có thể chặn bot hoặc yêu cầu đăng nhập - thử một nguồn khác.`
+            : `Không đọc được trang nào trong ${dsUrl.length} link. Các trang có thể chặn bot hoặc yêu cầu đăng nhập - thử nguồn khác.`,
         );
       }
 
-      log.info({ url, via: page.via, length: page.text.length }, "Đã đọc trang web");
-
-      const truncated = page.text.length > maxChars;
-      const body = truncated
-        ? `${page.text.slice(0, maxChars)}\n[...đã cắt bớt, trang còn dài]`
-        : page.text;
-
-      // Lọc dải Tags (ASCII smuggling, xem `tag-ky-tu-an.ts`) TRƯỚC khi bọc -
-      // trang web là nguồn KHÔNG kiểm soát y hệt tài liệu KB, nghiên cứu yêu
-      // cầu lọc ở CẢ HAI tầng nạp.
-      return wrapUntrustedContent(locKyTuAn(body), `${url}${page.title ? ` - ${page.title}` : ""}`);
+      return dsUrl
+        .map((url, i) => {
+          const page = trang[i];
+          if (!page) return `Không đọc được trang ${url} - trang có thể chặn bot hoặc yêu cầu đăng nhập.`;
+          log.info({ url, via: page.via, length: page.text.length }, "Đã đọc trang web");
+          const body =
+            page.text.length > nganSach ? `${page.text.slice(0, nganSach)}\n[...đã cắt bớt, trang còn dài]` : page.text;
+          // Lọc dải Tags (ASCII smuggling, xem `tag-ky-tu-an.ts`) TRƯỚC khi bọc -
+          // trang web là nguồn KHÔNG kiểm soát y hệt tài liệu KB, nghiên cứu yêu
+          // cầu lọc ở CẢ HAI tầng nạp.
+          return wrapUntrustedContent(locKyTuAn(body), `${url}${page.title ? ` - ${page.title}` : ""}`);
+        })
+        .join("\n\n");
     },
   });
 }

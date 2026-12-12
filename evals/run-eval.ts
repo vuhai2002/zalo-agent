@@ -231,6 +231,11 @@ async function main(): Promise<void> {
       const toolDaGoi = toolDaGoiKemArgs.map((t) => t.name);
       const traLoi = theoLich ? theoLich.traLoi : fake.tinDaGui.join("\n");
       const tokens = theoLich ? theoLich.tokens : (luot?.totalTokens ?? 0);
+      // `EVAL_IN_TOOL=1`: in tham số từng lời gọi - để đọc model gom việc ra sao (vd
+      // web_fetch mang mấy link), thứ bảng kết quả chỉ có tên tool không cho thấy
+      if (process.env.EVAL_IN_TOOL === "1") {
+        for (const g of toolDaGoiKemArgs) console.log(`\n    ${g.name} ${g.input.slice(0, 300)}`);
+      }
 
       // `processBatch` BẮT lỗi rồi nhắn câu báo lỗi thay vì ném, nên `loiChay`
       // gần như luôn null - phải tự dò lượt hỏng, nếu không thì case xanh đúng

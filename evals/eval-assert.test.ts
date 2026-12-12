@@ -271,6 +271,15 @@ describe("chamCase - goiToolItNhat", () => {
     assert.equal(kq.dat, false);
   });
 
+  it("một lời gọi web_fetch mang nhiều link đếm theo SỐ LINK (link trùng tính một)", () => {
+    // Từ khi web_fetch nhận mảng `urls`, đọc 3 bài chỉ còn 1 lời gọi - đếm lời gọi là
+    // đỏ oan đúng ca đang làm tốt nhất
+    const motLoiGoi = (urls: string[]) =>
+      qs({ toolDaGoi: ["web_fetch"], toolDaGoiKemArgs: [{ name: "web_fetch", input: JSON.stringify({ urls }) }] });
+    assert.equal(chamCase(caseGoc({ goiToolItNhat: { web_fetch: 2 } }), motLoiGoi(["https://a.vn", "https://b.vn"])).dat, true);
+    assert.equal(chamCase(caseGoc({ goiToolItNhat: { web_fetch: 2 } }), motLoiGoi(["https://a.vn", "https://a.vn"])).dat, false);
+  });
+
   it("case CHỈ khai goiToolItNhat vẫn là case có mong đợi - không bị coi là rỗng", () => {
     // Quên nới bộ chặn "case rỗng" thì case hợp lệ bị báo vô nghĩa
     const kq = chamCase(

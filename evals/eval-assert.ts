@@ -67,6 +67,26 @@ export function phatHienLuotHong(input: {
 
 export type KetQuaCham = { dat: boolean; lyDoHong: string[] };
 
+/**
+ * Số ĐƠN VỊ việc một tool đã làm: lời gọi mang mảng `urls` (web_fetch nhận tới 5
+ * link) tính theo số link, còn lại mỗi lời gọi là một. "Đọc ít nhất 2 bài" là đếm
+ * BÀI chứ không đếm lời gọi - từ khi web_fetch gom link, đọc 3 bài chỉ còn 1 lời gọi.
+ * Thiếu tham số (QuanSat dựng tay trong test cũ) thì đếm theo tên.
+ */
+function demDonVi(qs: QuanSat, ten: string): number {
+  if (!qs.toolDaGoiKemArgs) return qs.toolDaGoi.filter((x) => x === ten).length;
+  return qs.toolDaGoiKemArgs
+    .filter((g) => g.name === ten)
+    .reduce((tong, g) => {
+      try {
+        const urls = (JSON.parse(g.input) as { urls?: unknown }).urls;
+        return tong + (Array.isArray(urls) ? Math.max(1, new Set(urls).size) : 1);
+      } catch {
+        return tong + 1;
+      }
+    }, 0);
+}
+
 export function chamCase(c: EvalCase, qs: QuanSat): KetQuaCham {
   const lyDoHong: string[] = [];
 
@@ -92,7 +112,7 @@ export function chamCase(c: EvalCase, qs: QuanSat): KetQuaCham {
 
   // Đếm trên MẢNG chứ không trên Set - cả điểm của phép đo này là số lần
   for (const [t, soLanCan] of Object.entries(c.mongDoi.goiToolItNhat ?? {})) {
-    const soLanThuc = qs.toolDaGoi.filter((x) => x === t).length;
+    const soLanThuc = demDonVi(qs, t);
     if (soLanThuc < soLanCan) {
       lyDoHong.push(`Phải gọi "${t}" ít nhất ${soLanCan} lần, thực tế ${soLanThuc} lần`);
     }

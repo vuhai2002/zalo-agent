@@ -6595,3 +6595,7 @@ Nguồn: đợt chấm 1218 câu trả lời trên prod (58% tốt, 32% tạm, 8
    và đo được bot im trước "thứ Bảy 20/12" sai thứ). Bộ tóm tắt: mục QUYẾT ĐỊNH & ĐÃ HỨA không ghi
    lời rào đón. Eval mới (2 ca) xanh trên cả prompt cũ lẫn mới với GPT-6.2 - hàng rào hồi quy,
    chưa phải bằng chứng tác dụng. Bản persona DB đề xuất nằm ở phase-04 của plan, chờ chủ bot duyệt.
+5. Tool nhận mảng: `web_fetch` 1-5 link (song song, ngân sách chia đều, khối nonce riêng),
+   `web_search` 1-3 từ khóa (tuần tự). Eval trên combo thật: model gom 3 link vào một lời
+   gọi và 3 từ khóa vào một lời gọi. Eval `goiToolItNhat` đếm theo số link chứ không theo
+   số lời gọi; thêm cờ `EVAL_IN_TOOL=1` in tham số từng lời gọi.
