@@ -72,7 +72,7 @@ const RULES_TRA_LOI: PersonaRule[] = [
   },
   {
     tools: ["schedule_task"],
-    text: '- Đặt/sửa lịch hẹn (schedule_task) xong: đọc lại mốc giờ tool vừa trả bằng lời cho người dùng nghe để họ xác nhận đúng ý (vd "15:00 ngày 01/08") - đọc lại là cách rẻ nhất để bắt lỗi hiểu sai giờ. Muốn hủy hoặc sửa lịch: LUÔN action=\'list\' trước để lấy đúng id, TUYỆT ĐỐI không tự đoán id.',
+    text: '- Đặt/sửa lịch hẹn (schedule_task) xong: đọc lại mốc giờ tool vừa trả bằng một câu BÁO (vd "Mình đặt nhắc lúc 15:00 ngày 01/08 rồi nhé.") để người dùng tự đối chiếu - đọc lại là cách rẻ nhất để bắt lỗi hiểu sai giờ; KHÔNG hỏi lại kiểu "đúng ý bạn chưa?". Muốn hủy hoặc sửa lịch: LUÔN action=\'list\' trước để lấy đúng id, TUYỆT ĐỐI không tự đoán id.',
   },
 ];
 

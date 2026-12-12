@@ -6604,3 +6604,7 @@ Nguồn: đợt chấm 1218 câu trả lời trên prod (58% tốt, 32% tạm, 8
    không qua Brave, không vào trace). KHÔNG làm; số đo ở phase 07 của plan.
 7. MCP riêng của chủ bot (repo riêng tư): đã sửa + commit cục bộ, chờ deploy và duyệt lại
    fingerprint trên tab MCP.
+8. Sửa sau rà soát toàn cục: web_fetch 3 link, Brave 429 chờ rồi thử lại, chữ ký lời gọi coi
+   mảng link là tập hợp, dòng system riêng cho lượt theo lịch, mã nonce trong lời dẫn, câu
+   gợi ý / lời nhắc / màu tin cũ. Eval trên combo thật 11/11 ca liên quan đạt (một lượt router
+   trả 0 token, chạy lại đạt).

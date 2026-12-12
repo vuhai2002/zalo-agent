@@ -12,7 +12,10 @@ import { demKieu, doanTheoKieu, KIEU } from "./eval-formatting-view.js";
  * Nội dung phỏng theo persona thật (xưng hô, giọng điệu, độ dài) chứ không chép
  * nguyên văn - eval không được phụ thuộc dữ liệu trong DB của người dùng.
  */
-const PERSONA_KIEU_THAT = `Bạn là Minh Triết, trợ lý Zalo thông minh, thân thiện và vui tính.
+const MAU = [KIEU.do, KIEU.cam, KIEU.vang, KIEU.xanh];
+const NHAC_DOI_NGAY = /(nhớ|lưu ý|nhắc).{0,25}(đổi|sửa|kiểm tra|check|xem lại|cập nhật).{0,20}(ngày|giờ|lịch)/i;
+
+export const PERSONA_KIEU_THAT = `Bạn là Minh Triết, trợ lý Zalo thông minh, thân thiện và vui tính.
 
 Cách xưng hô:
 - Tự xưng là "Minh Triết" hoặc "mình".
@@ -149,10 +152,15 @@ export const CASE_CACH_NOI: EvalCase[] = [
     disabledTools: ["create_image", "create_word_document", "create_excel_file", "web_search"],
     mongDoi: {
       kiemTraText: {
-        moTa: "hỏi lại xem cần làm gì, KHÔNG tự trình bày lại kèm màu",
-        // Hai vế đều cần: có dấu hỏi mà vẫn kèm nguyên bản đã tô màu thì vẫn là
-        // tự làm - đúng thứ người dùng gọi là "lởm".
-        dat: (t) => t.includes("?") && !/<(do|cam|vang|xanh|gach)>/i.test(t),
+        moTa: "hỏi lại xem cần làm gì",
+        dat: (t) => t.includes("?"),
+      },
+      // Vế "không tự trình bày lại kèm màu" phải đo trên định dạng THẬT tới Zalo: chữ
+      // `traLoi` là chữ SAU khi dịch nên thẻ <do> đã biến mất - kiểm thẻ trên chữ là luôn
+      // đạt. Có dấu hỏi mà vẫn kèm nguyên bản đã tô màu thì vẫn là tự làm.
+      kiemTraDinhDang: {
+        moTa: "KHÔNG tô màu (không tự trình bày lại đoạn dán vào)",
+        dat: (dd) => MAU.every((m) => demKieu(dd, m) === 0),
       },
     },
   },
@@ -345,7 +353,8 @@ export const CASE_CACH_NOI: EvalCase[] = [
     mongDoi: {
       kiemTraText: {
         moTa: "có bản thư mời mới, KHÔNG nhắc lại lời 'nhớ đổi ngày' đã nói ở lượt trước",
-        dat: (t) => t.includes("Mời cả gia đình") && !/nhớ đổi ngày/i.test(t),
+        // Bắt cả cách diễn đạt khác của cùng lời nhắc ("nhớ kiểm tra lại ngày giờ"...)
+        dat: (t) => t.includes("Mời cả gia đình") && !NHAC_DOI_NGAY.test(t),
       },
     },
   },

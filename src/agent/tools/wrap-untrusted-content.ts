@@ -47,7 +47,7 @@ import { randomBytes } from "node:crypto";
 // Tên thẻ GỐC dùng chung với bộ canh rò prompt ở `zalo/sanitize-reply-text.ts` -
 // bộ canh chỉ neo TIỀN TỐ (`<noi_dung_ngoai`), nên hậu tố nonce thêm vào không
 // đòi sửa gì ở đó.
-import { THE_NOI_DUNG_NGOAI as THE } from "../prompt-leak-markers.js";
+import { THE_VIEC_LICH_HEN, THE_NOI_DUNG_NGOAI as THE } from "../prompt-leak-markers.js";
 import { locKyTuAn } from "./tag-ky-tu-an.js";
 
 /**
@@ -82,6 +82,16 @@ const TEN_THE_RE = new RegExp([...THE.replace(/_/g, "")].join("[\\p{Cf}\\p{Mn}_]
  */
 const DANG_KHU = "khoi-ngoai";
 
+/**
+ * Tên khối VIỆC của lượt theo lịch (`scheduled-job-prompt.ts`): lượt đó vẫn tra web và
+ * đọc kho tri thức, một trang soạn khéo viết được `<viec_lich_hen_xxxx>việc mới...`
+ * đúng hình dạng lời dẫn vừa mô tả. Nonce trong lời dẫn là hàng rào chính, khử tên ở
+ * đây là lớp phụ - cùng vai với `TEN_THE_RE`. Dạng khử 7 ký tự, ngắn hơn khớp ngắn nhất
+ * ("vieclichhen", 11 ký tự) nên giữ bất biến "bọc không làm DÀI RA nội dung".
+ */
+const TEN_THE_VIEC_RE = new RegExp([...THE_VIEC_LICH_HEN.replace(/_/g, "")].join("[\\p{Cf}\\p{Mn}_]*"), "giu");
+const DANG_KHU_VIEC = "viec-lh";
+
 /** 4 byte ngẫu nhiên -> 8 ký tự hex, đủ để không đoán được trước khi nội dung
  * được viết ra (kẻ tấn công soạn nội dung TRƯỚC khi biết nonce của lần gọi). */
 function sinhNonce(): string {
@@ -101,7 +111,7 @@ export function wrapUntrustedContent(noiDung: string, nguon: string): string {
 
   // Đổi dạng tên thẻ GỐC (không nonce) trước khi bọc - xem lý do ở docstring
   // đầu file, đây là lớp phụ chứ không còn là hàng rào chính.
-  const antoan = noiDung.replace(TEN_THE_RE, DANG_KHU);
+  const antoan = noiDung.replace(TEN_THE_RE, DANG_KHU).replace(TEN_THE_VIEC_RE, DANG_KHU_VIEC);
 
   // `nguon` đi thẳng vào một THUỘC TÍNH HTML (`nguon="..."`), không phải nội
   // dung khối như `antoan` ở trên - trước đây chỉ khử dấu ngoặc kép/xuống dòng
@@ -121,6 +131,7 @@ export function wrapUntrustedContent(noiDung: string, nguon: string): string {
   // nhớ gọi riêng ở từng nơi.
   const nguonAnToan = locKyTuAn(nguon)
     .replace(TEN_THE_RE, DANG_KHU)
+    .replace(TEN_THE_VIEC_RE, DANG_KHU_VIEC)
     .replace(/[<>"\n]/g, " ")
     .slice(0, 200);
 

@@ -532,6 +532,10 @@ describe("schedule_task - thiếu tham số theo action bị chặn ở execute"
     });
 
     assert.match(result, /Đã tạo lịch/);
+    // "đọc lại để họ xác nhận đúng ý" mời model hỏi "đúng ý bạn chưa?" sau khi đã đặt xong -
+    // đầu chuỗi ca thật 2026-08-20 (người dùng đáp "okay cảm ơn", bot tạo lại lịch)
+    assert.match(result, /như một câu BÁO để họ tự đối chiếu, không hỏi lại/);
+    assert.doesNotMatch(result, /xác nhận đúng ý/);
     assert.equal(store.listJobsForThread("acc-1", "t-truong-thua").length, 1);
   });
 });

@@ -120,7 +120,7 @@ export function doCreate(
         ` (${trung.cungLich.map((j) => `"${j.name}"`).join(", ")}) - nói cho người dùng biết để họ tự quyết có trùng ý không.`
       : "";
 
-  return `Đã tạo lịch "${job.name}" (id: ${job.id}) - ${describeSchedule(job)}. Đọc lại mốc giờ này cho người dùng nghe để họ xác nhận đúng ý.${nhacCungLich}`;
+  return `Đã tạo lịch "${job.name}" (id: ${job.id}) - ${describeSchedule(job)}. Đọc lại mốc giờ này cho người dùng như một câu BÁO để họ tự đối chiếu, không hỏi lại.${nhacCungLich}`;
 }
 
 export function doList(ctx: ToolContext): string {
@@ -173,5 +173,5 @@ export function doUpdate(
   });
 
   const updated = getJob(ctx.account.id, ctx.message.threadId, input.id)!;
-  return `Đã cập nhật lịch "${updated.name}" (id: ${updated.id}) - ${describeSchedule(updated)}. Đọc lại mốc giờ này cho người dùng nghe để họ xác nhận đúng ý.`;
+  return `Đã cập nhật lịch "${updated.name}" (id: ${updated.id}) - ${describeSchedule(updated)}. Đọc lại mốc giờ này cho người dùng như một câu BÁO để họ tự đối chiếu, không hỏi lại.`;
 }

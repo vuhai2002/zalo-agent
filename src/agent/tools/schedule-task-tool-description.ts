@@ -21,4 +21,4 @@ export const SCHEDULE_TASK_DESCRIPTION =
   "Bạn KHÔNG thấy lại lời gọi tool của các lượt trước trong lịch sử hội thoại: đã nói với người " +
   "dùng là đặt xong thì tin vào đó, đừng đặt lại cho chắc.\n" +
   "action='cancel'/'update': PHẢI gọi action='list' trước để lấy đúng id - TUYỆT ĐỐI không tự đoán id.\n" +
-  "Sau khi tạo/sửa xong, đọc lại mốc giờ tool vừa trả cho người dùng nghe để họ xác nhận đúng ý.";
+  "Sau khi tạo/sửa xong, đọc lại mốc giờ tool vừa trả như một câu BÁO để người dùng tự đối chiếu, không hỏi lại.";

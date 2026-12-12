@@ -87,6 +87,8 @@ export type EvalCase = {
     createdAt?: string;
     /** Tin người dùng tới lúc hệ thống gián đoạn (lấy bù tin lỡ) - dòng lịch sử mang nhãn */
     denTre?: boolean;
+    /** Định dạng (mã Zalo) của tin - lịch sử hiện lại bằng cú pháp bot như production */
+    dinhDang?: { start: number; len: number; st: string }[];
   }[];
   /**
    * Tin hiện tại là tin LẤY BÙ: người ta gửi từ `gioTruoc` giờ trước, lúc hệ thống

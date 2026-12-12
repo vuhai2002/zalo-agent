@@ -211,7 +211,24 @@ describe("BASE_PERSONA - luật hỏi lại (12-Factor #7)", () => {
     // 5 lần trong 4 phút ngay trong đoạn để sao chép đi đăng
     assert.match(text(), /Đã hỏi thì DỪNG ở câu hỏi và chờ trả lời/);
     assert.match(text(), /không hỏi xác nhận kiểu "đúng không ạ\?"/);
-    assert.match(text(), /lời nhắc \(vd "nhớ đổi ngày"\) nói MỘT lần/);
+    assert.match(text(), /Lời nhắc riêng của bạn cho người đang chat \(vd "nhớ đổi ngày"\) nói MỘT lần/);
+  });
+
+  it("lượt theo lịch: luật KHÔNG hỏi lại ở tầng system, SAU persona riêng; lượt chat thường không có", () => {
+    // CRON_HINT nằm trong tin vai user (bị coi là dữ liệu) còn luật hỏi lại ở tầng system -
+    // payload mơ hồ từng có thể ra một câu hỏi gửi vào nhóm thay cho kết quả
+    const agent = { ...AGENT, persona: "Nếu yêu cầu có nhiều cách hiểu, hãy hỏi lại thay vì tự suy đoán." };
+    const theoLich = prompt.buildSystemPrompt(agent, MSG, undefined, account([]), true);
+    const viTri = theoLich.indexOf("Lượt này CHẠY THEO LỊCH");
+    assert.ok(viTri > theoLich.indexOf("Persona riêng của bạn"), "phải đứng sau persona riêng");
+    assert.match(theoLich, /KHÔNG hỏi lại - kể cả khi luật hỏi lại hay persona ở trên dặn hỏi/);
+    assert.doesNotMatch(prompt.buildSystemPrompt(agent, MSG, undefined, account([])), /CHẠY THEO LỊCH/);
+  });
+
+  it("màu của tin cũ trong lịch sử không phải mẫu; gợi ý cuối tin là câu kể; dòng ⚠️ không phải lời nhắc", () => {
+    assert.match(text(), /màu đó là của tin đó, KHÔNG phải mẫu cho tin mới/);
+    assert.match(text(), /viết thành câu kể .* chứ không kết bằng câu hỏi/);
+    assert.match(text(), /Dòng ⚠️ nằm TRONG nội dung thư mời, thông báo không phải lời nhắc kiểu này/);
   });
 
   it("luật hỏi lại THẮNG persona riêng - và đi TRƯỚC persona riêng trong prompt", () => {

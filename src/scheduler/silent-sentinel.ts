@@ -7,7 +7,7 @@
  * Chép luật `_is_cron_silence_response` của Hermes (`cron/scheduler.py`), thu
  * hẹp bộ token: Hermes còn nhận biến thể không ngoặc SILENT/NO_REPLY vì họ
  * từng dính model tự bỏ ngoặc (issue #51438, #46917). Dự án này chỉ dạy model
- * đúng một dạng "[SILENT]" trong prompt (xem CRON_HINT ở run-scheduled-job.ts)
+ * đúng một dạng "[SILENT]" trong prompt (xem cronHint ở scheduled-job-prompt.ts)
  * nên chỉ cần nhận đúng token đó - thêm biến thể Hermes chưa quan sát thấy ở
  * đây là phòng thủ cho một vấn đề chưa từng xảy ra.
  *

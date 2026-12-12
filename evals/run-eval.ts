@@ -173,6 +173,7 @@ async function main(): Promise<void> {
           ...(tin.role === "user" ? { senderName: "Người dùng eval", senderId: "eval-user" } : {}),
           ...(tin.createdAt ? { createdAt: tin.createdAt } : {}),
           ...(tin.denTre ? { denTre: true } : {}),
+          ...(tin.dinhDang ? { dinhDang: tin.dinhDang } : {}),
         });
       }
 

@@ -89,6 +89,14 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 
 ### Sửa
 
+- **Câu chữ prompt sau vòng rà soát toàn cục.** Lượt chạy theo lịch có một dòng luật riêng ở
+  tầng system "không có ai chờ trả lời, đừng hỏi lại" đứng sau persona riêng (trước đó câu này
+  chỉ nằm trong tin vai user, thua luật hỏi lại). Lời dẫn của lượt theo lịch ghi đúng mã khối
+  việc, nội dung web / kho tri thức có khối việc giả thì bị đổi tên. `schedule_task` đọc lại
+  mốc giờ như một câu báo thay vì "để họ xác nhận đúng ý". Màu của tin cũ trong lịch sử không
+  phải mẫu cho tin mới; câu gợi ý cuối tin viết thành câu kể; dòng ⚠️ trong thư mời không bị coi
+  là "lời nhắc nói một lần". Eval: ca dán đoạn với persona thật, ca chat thường sau thư mời tô
+  màu, lịch sử eval nhận định dạng.
 - **Tra web ít bước hơn: `web_search` nhận 1-3 từ khóa, `web_fetch` nhận 1-3 link trong một lần
   gọi.** Router đang khóa gọi tool song song cho cả dòng GPT-6, nên "đọc 2-3 bài cùng lúc" trước
   đây thành mỗi bài một bước (mỗi bước gửi lại cả hội thoại). Đo bằng eval: model gom đủ 3 link vào

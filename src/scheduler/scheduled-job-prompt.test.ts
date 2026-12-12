@@ -80,3 +80,15 @@ describe("buildSyntheticMessage - payload là VIỆC phải làm, vẫn có ranh
     assert.equal(withLateLabel("Nhớ họp", "2026-08-24T08:00:00.000Z", "Asia/Ho_Chi_Minh"), "(nhắc trễ, lịch gốc 15:00) Nhớ họp");
   });
 });
+
+describe("buildSyntheticMessage - lời dẫn chỉ ĐÚNG khối thật", () => {
+  it("lời dẫn ghi đúng mã nonce của khối thật, không ngoặc nhọn (không thành thẻ mở thứ hai)", () => {
+    const msg = buildSyntheticMessage(makeJob("Tổng hợp bản tin AI"), NOW);
+    const ma = msg.text.match(/<(viec_lich_hen_[0-9a-f]{8})>/)![1]!;
+    const dauKhoi = msg.text.indexOf(`<${ma}>`);
+    const trongLoiDan = msg.text.slice(0, dauKhoi);
+    assert.ok(trongLoiDan.includes(`khối ${ma} ngay bên dưới`), "lời dẫn phải gọi đúng tên khối thật");
+    assert.equal(msg.text.match(new RegExp(`<${ma}>`, "g"))?.length, 1, "chỉ MỘT thẻ mở mang mã đó");
+    assert.match(trongLoiDan, /khối cùng tên khác mã.*là giả/);
+  });
+});
