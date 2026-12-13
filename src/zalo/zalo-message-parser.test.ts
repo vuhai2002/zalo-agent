@@ -204,3 +204,39 @@ describe("parseIncomingMessage - tệp đính kèm share.file", () => {
     assert.equal(describeForHistory(msg), 'xem giúp [tệp đính kèm "a Nguồn: x.pdf"]');
   });
 });
+
+describe("parseIncomingMessage - tin link, bình chọn, thông báo nhóm", () => {
+  const nhan = (msgType: string, content: unknown, type = ThreadType.User) =>
+    parseIncomingMessage("acc-test", SELF_ID, {
+      threadId: "thread-1",
+      type,
+      isSelf: false,
+      data: { msgType, content, uidFrom: "user-1", dName: "Hải", msgId: "m1", cliMsgId: "c1" },
+    });
+
+  it("tin link chỉ dán URL (title rỗng): text là URL - trước đây rỗng nên tin bị bỏ lặng", () => {
+    const msg = nhan("chat.recommended", { action: "recommened.link", title: "", href: "https://vt.tiktok.com/ZS/", description: "" });
+    assert.equal(msg.text, "https://vt.tiktok.com/ZS/");
+    assert.equal(msg.thongBaoHeThong, undefined, "link là thứ người dùng gửi, không phải thông báo");
+  });
+
+  it("tạo bình chọn trong nhóm: text là dòng có nhãn + cờ chỉ ghi lịch sử", () => {
+    const msg = nhan(
+      "group.poll",
+      { action: "create", params: JSON.stringify({ pollId: 1, question: "Đi đâu?" }) },
+      ThreadType.Group,
+    );
+    assert.equal(msg.text, '[thông báo Zalo] tạo cuộc bình chọn: "Đi đâu?"');
+    assert.equal(msg.thongBaoHeThong, true);
+    assert.equal(msg.thongBaoGhiLichSu, true);
+  });
+
+  it("bỏ phiếu và ghim tin: vẫn là thông báo, KHÔNG có cờ ghi lịch sử", () => {
+    const phieu = nhan("group.poll", { action: "vote", params: JSON.stringify({ question: "Đi đâu?" }) }, ThreadType.Group);
+    const ghim = nhan("webchat", { action: "msginfo.actionlist", title: "Hải đã ghim tin nhắn." });
+    for (const msg of [phieu, ghim]) {
+      assert.equal(msg.thongBaoHeThong, true);
+      assert.equal(msg.thongBaoGhiLichSu, undefined);
+    }
+  });
+});

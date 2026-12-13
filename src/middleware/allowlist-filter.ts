@@ -36,6 +36,14 @@ export function shouldRespond(
   // ghi lịch sử (kể cả nhóm nghe thụ động) - ghi vào là lượt sau model vẫn đọc
   // "X đã ghim tin nhắn" như một câu người ta nói. Xem `zalo-system-notice.ts`.
   if (msg.thongBaoHeThong) {
+    // Ngoại lệ: tạo/khóa bình chọn, thẻ nhắc hẹn của nhóm - ghi dòng có nhãn để lượt sau
+    // biết câu hỏi bình chọn / giờ hẹn, nhưng KHÔNG BAO GIỜ trả lời (kể cả khi được @).
+    // Trong nhóm thì theo đúng cấu hình ghi tin của nhóm: tắt trả lời nhóm, hoặc bắt @ mà
+    // tắt nghe thụ động, là nhóm đó không ghi gì - thông báo cũng không.
+    const nhomDuocGhi = account.respondToGroups && (account.groupPassiveListen || !account.groupRequireMention);
+    if (msg.thongBaoGhiLichSu && (!msg.isGroup || nhomDuocGhi)) {
+      return recordOnly("thông báo Zalo đáng giữ (bình chọn, giờ hẹn) - chỉ ghi history");
+    }
     return skip("thông báo hệ thống của Zalo");
   }
 

@@ -4,6 +4,8 @@ import { lamSachTenTep } from "../attachments/ten-tep-an-toan.js";
 import { mocGuiCuaTinZalo } from "./zalo-message-timestamp.js";
 import { coKhaiCua, docParams } from "./zalo-content-params.js";
 import { laThongBaoHeThong } from "./zalo-system-notice.js";
+import { dongThongBaoNhom } from "./zalo-group-notice-history.js";
+import { chuTinLink } from "./zalo-shared-link.js";
 import { theDanhThiep } from "./zalo-contact-card.js";
 import { docKieuChuTinDen, type KieuChu } from "./kieu-chu-zalo.js";
 import {
@@ -96,9 +98,15 @@ export type ParsedMessage = {
   tepIds?: number[];
   /**
    * Thông báo hệ thống của Zalo (ghim tin, kết bạn, cuộc gọi, bình chọn...) - không ai
-   * gõ ra, bot không được trả lời và không ghi lịch sử. Xem `zalo-system-notice.ts`.
+   * gõ ra, bot không được trả lời và không ghi lịch sử (trừ loại có `thongBaoGhiLichSu`).
+   * Xem `zalo-system-notice.ts`.
    */
   thongBaoHeThong?: true;
+  /**
+   * Thông báo hệ thống ĐÁNG GIỮ (tạo/khóa bình chọn, thẻ nhắc hẹn của nhóm): `text` là dòng
+   * có nhãn để ghi lịch sử, vẫn KHÔNG trả lời. Xem `zalo-group-notice-history.ts`.
+   */
+  thongBaoGhiLichSu?: true;
   /**
    * Định dạng của tin rtf (màu, đậm, tiêu đề, danh sách) trên đúng `text`. Có mặt khi
    * thật sự có. Xem `kieu-chu-zalo.ts`.
@@ -152,9 +160,18 @@ export function parseIncomingMessage(
   const files: IncomingFile[] = [];
   const tepNghe = docTepThoaiVideo(msgType, content);
   const danhThiep = theDanhThiep(msgType, content);
+  const tinLink = chuTinLink(msgType, content);
+  const laThongBao = laThongBaoHeThong(msgType, content);
+  const dongThongBao = laThongBao ? dongThongBaoNhom(msgType, content) : null;
 
   if (typeof content === "string") {
     text = content;
+  } else if (dongThongBao) {
+    // Bình chọn / giờ hẹn của nhóm: dòng có nhãn để GHI lịch sử (allowlist không cho trả lời)
+    text = dongThongBao;
+  } else if (tinLink) {
+    // Tin link: `title ?? description` của nhánh chung ra RỖNG khi title là "" - xem module
+    text = tinLink;
   } else if (danhThiep) {
     // `title` của danh thiếp là TÊN người được giới thiệu, không phải chữ người gửi gõ
     text = danhThiep;
@@ -211,7 +228,8 @@ export function parseIncomingMessage(
     isSelf: Boolean(message?.isSelf),
     mentionsMe,
     sentAt: mocGuiCuaTinZalo(data.ts, nhanLuc),
-    ...(laThongBaoHeThong(msgType, content) ? { thongBaoHeThong: true as const } : {}),
+    ...(laThongBao ? { thongBaoHeThong: true as const } : {}),
+    ...(dongThongBao ? { thongBaoGhiLichSu: true as const } : {}),
     ...(dinhDang.length > 0 ? { dinhDang } : {}),
     rawData: data,
   };

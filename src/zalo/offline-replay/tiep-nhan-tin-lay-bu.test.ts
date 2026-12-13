@@ -168,6 +168,25 @@ describe("tiepNhanTinLayBu", () => {
     assert.equal(daVao.length, 0);
   });
 
+  it("thông báo hệ thống do chủ tạo (ghim, tạo bình chọn, cuộc gọi đi): 'self' nhưng KHÔNG tính là đã trả lời tay", () => {
+    const { ctx, self } = dungCtx();
+    const tuChu = { uidFrom: "0", idTo: "u-lan" };
+    const kq = mod.tiepNhanTinLayBu(ctx, "tin_1_1", {
+      ...tin11("8400000000120", gioTruoc(1)),
+      ...tuChu,
+      msgType: "webchat",
+      content: { action: "msginfo.actionlist", title: "Bạn đã ghim tin nhắn." },
+    });
+    mod.tiepNhanTinLayBu(ctx, "tin_1_1", {
+      ...tin11("8400000000121", gioTruoc(1)),
+      ...tuChu,
+      msgType: "chat.recommended",
+      content: { action: "recommened.calltime", title: "Cuộc gọi thoại đi" },
+    });
+    assert.equal(kq, "self");
+    assert.deepEqual(self, [], "ghi nhận ở đây là bot bỏ trả lời khách chỉ vì chủ vừa ghim một tin");
+  });
+
   it("tin self quá tuổi hay ts hỏng: không ghi nhận (không làm bỏ lượt oan)", () => {
     const { ctx, self } = dungCtx();
     mod.tiepNhanTinLayBu(ctx, "tin_1_1", { ...tin11("8400000000108", gioTruoc(100)), uidFrom: "0", idTo: "u-lan" });

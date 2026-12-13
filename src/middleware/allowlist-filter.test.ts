@@ -70,6 +70,27 @@ describe("shouldRespond", () => {
     assert.deepEqual([d.respond, d.record], [false, false]);
   });
 
+  it("bình chọn / giờ hẹn của nhóm: CHỈ ghi lịch sử, không bao giờ trả lời - kể cả khi được @", () => {
+    const nhom = { isGroup: true, threadType: ThreadType.Group };
+    const thongBao = { text: '[thông báo Zalo] tạo cuộc bình chọn: "Đi đâu?"', thongBaoHeThong: true as const, thongBaoGhiLichSu: true as const };
+    for (const mentionsMe of [true, false]) {
+      const d = shouldRespond(makeAccount(), makeMessage({ ...thongBao, ...nhom, mentionsMe }));
+      assert.deepEqual([d.respond, d.record], [false, true], `mentionsMe=${mentionsMe}`);
+    }
+    // Nhóm bot không trả lời lời nào thì cũng bắt @ mới trả - vẫn ghi để biết ngữ cảnh
+    const khongBatMention = shouldRespond(makeAccount({ groupRequireMention: false, groupPassiveListen: false }), makeMessage({ ...thongBao, ...nhom }));
+    assert.deepEqual([khongBatMention.respond, khongBatMention.record], [false, true]);
+  });
+
+  it("bình chọn trong nhóm mà nhóm không được ghi (tắt nhóm / tắt nghe thụ động): bỏ hẳn", () => {
+    const nhom = { isGroup: true, threadType: ThreadType.Group };
+    const thongBao = { text: "[thông báo Zalo] khóa cuộc bình chọn", thongBaoHeThong: true as const, thongBaoGhiLichSu: true as const };
+    for (const acc of [makeAccount({ respondToGroups: false }), makeAccount({ groupPassiveListen: false })]) {
+      const d = shouldRespond(acc, makeMessage({ ...thongBao, ...nhom }));
+      assert.deepEqual([d.respond, d.record], [false, false]);
+    }
+  });
+
   it("bỏ qua tin không có text lẫn ảnh (sticker, voice...)", () => {
     const decision = shouldRespond(makeAccount(), makeMessage({ text: "   " }));
     assert.equal(decision.respond, false);

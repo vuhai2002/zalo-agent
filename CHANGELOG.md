@@ -93,6 +93,16 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   markdown khớp luôn dòng chỉ có dấu gạch, nên mọi bản bot gửi đều mất đường kẻ người dùng
   đặt, kể cả khi họ nhắc rõ. Nay chỉ bỏ dòng có dấu `|`. Regex cũ còn chạy bậc hai (dòng
   25.600 dấu gạch mất 2 giây) - viết lại cho tuyến tính.
+- **Tin link chỉ dán URL không còn bị bỏ lặng.** Tin link của Zalo thường có tiêu đề rỗng, mà
+  parser đọc `title ?? description` nên ra chữ rỗng và lọc mất tin (đếm trong kho lưu trữ:
+  210/1260 tin link từ 11/2026); tiêu đề là chuỗi "undefined" thì bot nhận nguyên chữ đó. Nay
+  chữ của tin là chữ người gõ, rỗng thì lấy URL (chỉ nhận http/https).
+- **Bot thấy câu hỏi bình chọn và giờ hẹn của nhóm trong lịch sử.** Lúc tạo / khóa bình chọn
+  và thẻ nhắc hẹn tới giờ được ghi thành một dòng có nhãn "[thông báo Zalo]" (theo đúng cấu
+  hình ghi tin của nhóm), KHÔNG bao giờ được trả lời. Bỏ phiếu, ghim tin, kết bạn, cuộc gọi
+  vẫn bỏ như cũ.
+- **Lấy bù tin lỡ: thông báo do chủ tạo không còn bị tính là "chủ đã trả lời tay".** Ghim
+  một tin, tạo bình chọn hay gọi điện đi trong lúc mất kết nối từng làm bot bỏ trả lời khách.
 - **Quá tải / tràn ngữ cảnh sau khi tool đã chạy không còn chạy lại cả lượt.** Trước đây hai
   nhánh chữa lỗi này gọi lại lượt từ đầu kể cả khi các bước trước đã gửi file, vẽ ảnh hay đặt
   lịch - người dùng có thể nhận hai lần. Nay dựng câu trả lời từ các bước đã xong rồi chạy lượt

@@ -78,8 +78,11 @@ export function tiepNhanTinLayBu(
 
     // Chốt thêm theo uid: zca-js chỉ nhận self qua `uidFrom == "0"`
     if (msg.isSelf || msg.senderId === ctx.selfId) {
-      // Tin self quá tuổi / ts hỏng: không ghi nhận - "self lúc bây giờ" là bỏ lượt oan cả thread
-      if (!quaTuoi && tsMs !== null) ctx.hangCho.ghiNhanTinSelf(threadKey, tsMs);
+      // Tin self quá tuổi / ts hỏng: không ghi nhận - "self lúc bây giờ" là bỏ lượt oan cả thread.
+      // Thông báo hệ thống do chủ tạo (ghim tin, tạo bình chọn, CẢ cuộc gọi đi) không phải câu
+      // trả lời tay: tính vào là bot bỏ trả lời khách vì chủ vừa ghim một tin. Gọi điện đi cũng
+      // không chắc đã xử lý xong - lỡ một khách tệ hơn trả lời một thread chủ đã gọi.
+      if (!quaTuoi && tsMs !== null && !msg.thongBaoHeThong) ctx.hangCho.ghiNhanTinSelf(threadKey, tsMs);
       return "self";
     }
     if (quaTuoi) return "qua-tuoi";
