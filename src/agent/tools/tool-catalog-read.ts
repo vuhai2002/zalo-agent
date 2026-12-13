@@ -78,7 +78,9 @@ export const READ_TOOL_DEFINITIONS: ToolDefinition[] = [
     group: "read",
     // Gọi thẳng Anthropic/Google (không qua router) thì không có endpoint chép lời
     available: () => coRouterChepLoi(),
-    unavailableHint: "Cần router OpenAI-compatible (trang Providers) - endpoint chép lời đi qua router",
+    unavailableHint: "Cần router OpenAI-compatible: dùng chung LLM chính (trang Providers) hoặc nhập router riêng ở Settings",
+    // Model + dùng chung khóa LLM hay khóa riêng + nút thử (`transcribe-settings-modal.tsx`)
+    hasSettings: true,
     // Lượt theo lịch không có tin thoại/video vừa gửi để nghe; chép lời link
     // theo lịch là tiêu suất phút mà không ai yêu cầu
     runsInScheduledTurn: false,

@@ -367,9 +367,14 @@ Router: POST <base>/audio/transcriptions, model cx/transcribe, 2 suất cả má
   Chỗ cắt chọn ở quãng khung nhỏ nhất trong 30 giây cuối đoạn (khung nhỏ = gần im
   lặng) để đỡ xẻ đôi một từ. Đo trên kho thật: 706/706 tin thoại, 206/206 m4a,
   389/389 video có tiếng đọc được; mọi loại đoạn ra được ffmpeg CỦA ROUTER giải mã sạch.
-- **Router chỉ nhận tên `provider/model`** (combo trả 400 "Invalid model format") nên
-  model là env `TRANSCRIBE_MODEL` (mặc định `cx/transcribe`), không phải tham số dashboard.
-  Khóa LLM phải được phép dùng CHÍNH model đó (thiếu thì 403).
+- **Router chỉ nhận tên `provider/model`** (combo trả 400 "Invalid model format"), và quyền
+  của khóa xét đúng model thật - combo trong danh sách cho phép KHÔNG cấp quyền cho model
+  bên trong ở đường này (đọc `src/sse/handlers/stt.js` + `keyAccess.js` của 9Router, đo 403).
+  Cấu hình ở modal Settings của tool (`runtime-transcribe-settings.ts`): mặc định dùng chung
+  base URL + khóa của LLM chính, bỏ tích thì nhập router + khóa riêng - nhập riêng thiếu key
+  thì CHƯA chạy chứ không lấy lẫn khóa LLM. Model mặc định env `TRANSCRIBE_MODEL`. Nút thử gửi
+  0,5 giây im lặng (`nghe/thu-chep-loi.ts`) - ca 2026-12-13 khóa chat bị giới hạn model nên mọi
+  lần chép lời 403 mà chỉ người dùng thật mới thấy.
 - **Tin thoại = lời người gửi nói**: vào dòng tin như chữ gõ, không bọc nonce, ghi vào
   `messages.content` (khác tài liệu - chữ trích tài liệu không vào `messages`). Bản chép
   video/ghi âm/link qua tool là nội dung NGOÀI: bọc nonce, không vào log/trace

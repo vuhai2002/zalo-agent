@@ -451,6 +451,20 @@ export const api = {
     }),
   clearImageGen: () => request<ImageGenSettings & { ok: true }>("/api/image-gen", { method: "DELETE" }),
 
+  transcribe: () => request<TranscribeSettings>("/api/transcribe"),
+  updateTranscribe: (update: TranscribeSettingsUpdate) =>
+    request<TranscribeSettings & { ok: true }>("/api/transcribe", {
+      method: "PATCH",
+      body: JSON.stringify(update),
+    }),
+  // Thử bằng giá trị ĐANG NHẬP (chưa lưu); router lỗi vẫn là 200 với `ok:false` + `loi` + `goiY`
+  testTranscribe: (dangNhap: TranscribeSettingsUpdate) =>
+    request<TranscribeTestResult>("/api/transcribe/test", {
+      method: "POST",
+      body: JSON.stringify(dangNhap),
+    }),
+  clearTranscribe: () => request<TranscribeSettings & { ok: true }>("/api/transcribe", { method: "DELETE" }),
+
   schedule: {
     list: (accountId: string) =>
       request<{ items: ScheduledJobItem[]; timezone: string }>(
@@ -824,6 +838,30 @@ export type ImageGenSettings = {
   hasApiKey: boolean;
   configured: boolean;
 };
+
+/**
+ * Cấu hình chép lời (tool nghe_noi_dung + tin thoại). Mặc định dùng chung base URL + key
+ * của LLM chính; tắt dùng chung thì nhập riêng.
+ */
+export type TranscribeSettings = {
+  dungChungLlm: boolean;
+  baseUrl: string;
+  model: string;
+  apiKeyMasked: string;
+  hasApiKey: boolean;
+  configured: boolean;
+  /** LLM chính - hiện khi dùng chung để biết lời gọi đi đâu */
+  llm: { baseUrl: string; dungDuoc: boolean };
+};
+
+export type TranscribeSettingsUpdate = {
+  dungChungLlm?: boolean;
+  baseUrl?: string;
+  model?: string;
+  apiKey?: string;
+};
+
+export type TranscribeTestResult = { ok: true; giay: number } | { ok: false; loi: string; goiY?: string };
 
 // ===== Lịch hẹn (scheduler) =====
 

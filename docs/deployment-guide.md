@@ -193,7 +193,12 @@ Dữ liệu không bị đụng - nó nằm ngoài image.
 - Router CHỈ nhận tên dạng `provider/model`. Khóa của bot phải được phép dùng **chính model
   `cx/transcribe`** - thêm một combo tên `transcribe` vào khóa KHÔNG đủ (router trả 400
   "Invalid model format" với tên combo, 403 khi khóa chưa có model).
-- Đổi model chép lời: env `TRANSCRIBE_MODEL` (mặc định `cx/transcribe`), không có trên dashboard.
+- Cấu hình ở trang Tools > "Nghe lời thoại" > Settings. Mặc định tích "Dùng key và endpoint của LLM
+  chính" (đổi khóa ở trang LLM là chép lời đổi theo) - chỉ còn ô Model (mặc định env
+  `TRANSCRIBE_MODEL` = `cx/transcribe`). Khóa chat bị giới hạn model ("Restrict access" của 9Router)
+  thì bỏ tích rồi nhập router + khóa riêng cho chép lời: bảng chọn model của khóa trên 9Router chỉ
+  liệt kê model chat nên KHÔNG thêm được `cx/transcribe` vào khóa đó. Nút "Thử chép lời" gửi 0,5 giây
+  im lặng bằng giá trị đang nhập và nói ra lỗi router (403 thiếu quyền, 400 tên combo...).
 - Trần (trang Cấu hình > Nghe lời thoại): thời lượng mỗi tệp (mặc định 45 phút), phút mỗi
   người mỗi giờ (120), thời gian chờ chép tin thoại trước khi trả lời (150 giây). Video/ghi âm gửi trong chat dùng chung trần dung lượng và số lượt
   tải cùng lúc với nhóm Tải video.
@@ -209,7 +214,7 @@ Dữ liệu không bị đụng - nó nằm ngoài image.
 | Đăng nhập dashboard xong bị đá ra | Chạy sau HTTPS mà quên `DASHBOARD_BEHIND_PROXY=true` |
 | Container ghi được nhưng khởi động lại là mất dữ liệu | Volume chưa mount, hoặc thư mục host sai chủ sở hữu (phải là `1001:1001`) |
 | Bot im, log báo bị đá listener | Có phiên Zalo Web khác đang mở cùng tài khoản |
-| Bot báo "máy chủ chưa cấu hình chép lời" khi nhận tin thoại | Khóa router chưa được phép dùng model `cx/transcribe` (403), hoặc provider không phải `openai-compatible`. Thêm đúng model đó vào khóa trên dashboard router |
+| Bot báo "máy chủ chưa cấu hình chép lời" khi nhận tin thoại | Khóa router chưa được phép dùng model `cx/transcribe` (403), hoặc provider không phải `openai-compatible`. Bấm "Thử chép lời" ở Tools > Nghe lời thoại > Settings để xem đúng lỗi router; khóa chat bị giới hạn model thì bỏ tích dùng chung rồi nhập một khóa riêng cho chép lời |
 | Tải video Facebook luôn hỏng, TikTok mất tầng dự phòng | Thiếu yt-dlp trong image. Bot sẽ nói rõ "máy chủ chưa cài yt-dlp" chứ không đổ cho video. Kiểm bằng `docker compose exec bot python3 -m yt_dlp --version` |
 
 ### Hai biến môi trường của tool tải video

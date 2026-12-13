@@ -1,9 +1,7 @@
 import { taoGioiHanLuotTai } from "../attachments/gioi-han-luot-tai-tep.js";
 import { taiTepZalo } from "../attachments/tai-tep-zalo.js";
 import { getAgentForAccount } from "../config/agent-store.js";
-import { env } from "../config/env.js";
-import { laGoiThangHang } from "../config/llm-provider-kind.js";
-import { getEffectiveLlmSettings } from "../config/runtime-llm-settings.js";
+import { getTranscribeSettings, giaiCauHinhChepLoi, llmChoChepLoi } from "../config/runtime-transcribe-settings.js";
 import { getTuning } from "../config/runtime-tuning-settings.js";
 import { capNhatNoiDungTin } from "../conversation/history-store.js";
 import { createHourlyRateLimit } from "../shared/hourly-rate-limit.js";
@@ -49,11 +47,12 @@ const gioiHanPhut = createHourlyRateLimit({
     `Đã chép ${used}/${limit} phút âm thanh trong 1 giờ qua, thử lại sau ${waitMinutes} phút`,
 });
 
-/** Endpoint chép lời chỉ có ở router OpenAI-compatible - gọi thẳng hãng thì không có */
+/**
+ * Đường gọi chép lời theo cấu hình trên dashboard (modal Settings của tool): mặc định dùng
+ * chung base URL + key của LLM chính, hoặc nhập riêng - xem `runtime-transcribe-settings.ts`.
+ */
 export function cauHinhRouterChepLoi(): CauHinhRouterChepLoi | null {
-  const s = getEffectiveLlmSettings();
-  if (laGoiThangHang(s.provider) || !s.baseUrl || !s.apiKey) return null;
-  return { url: `${s.baseUrl.replace(/\/+$/, "")}/audio/transcriptions`, apiKey: s.apiKey, model: env.TRANSCRIBE_MODEL };
+  return giaiCauHinhChepLoi(getTranscribeSettings(), llmChoChepLoi());
 }
 
 export const coRouterChepLoi = (): boolean => cauHinhRouterChepLoi() !== null;

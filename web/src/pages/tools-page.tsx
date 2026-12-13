@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type {
   FetchSettings,
   ImageGenSettings,
+  TranscribeSettings,
   ManagedAccount,
   ManagedAgent,
   SearchSettings,
@@ -17,6 +18,7 @@ import {
 import { SelectMenu } from "../shared/select-menu";
 import { Badge, ToggleKnob } from "../shared/ui-bits";
 import { ImageSettingsModal } from "./image-settings-modal";
+import { TranscribeSettingsModal } from "./transcribe-settings-modal";
 import { ToolChainSettingsModal } from "./tool-chain-settings-modal";
 import { VisionSettingsModal } from "./vision-settings-modal";
 
@@ -48,6 +50,7 @@ export function ToolsPage() {
   const [fetchSettings, setFetchSettings] = useState<FetchSettings | null>(null);
   const [vision, setVision] = useState<VisionSettings | null>(null);
   const [imageGen, setImageGen] = useState<ImageGenSettings | null>(null);
+  const [transcribe, setTranscribe] = useState<TranscribeSettings | null>(null);
   const [settingsFor, setSettingsFor] = useState<ToolCatalogItem | null>(null);
   const [accounts, setAccounts] = useState<ManagedAccount[]>([]);
   const [agents, setAgents] = useState<ManagedAgent[]>([]);
@@ -70,6 +73,7 @@ export function ToolsPage() {
       api.accountsAdmin.list(),
       api.vision(),
       api.imageGen(),
+      api.transcribe(),
       // Tách lỗi riêng: nhãn "agent đang tắt" là thông tin PHỤ, còn
       // /api/agents có ghi DB (ensureDefaultAgent) nên dễ lỗi hơn các endpoint
       // kia. Để nó trong Promise.all chung thì nó hỏng là mất trắng cả trang.
@@ -78,12 +82,13 @@ export function ToolsPage() {
       // theo agent vừa sinh ra để sửa - mà không có dấu hiệu nào.
       api.agentsAdmin.list().catch(() => null),
     ])
-      .then(([toolsRes, accountsRes, visionRes, imageRes, agentsRes]) => {
+      .then(([toolsRes, accountsRes, visionRes, imageRes, transcribeRes, agentsRes]) => {
         setTools(toolsRes.items);
         setSearch(toolsRes.search);
         setFetchSettings(toolsRes.fetch);
         setVision(visionRes);
         setImageGen(imageRes);
+        setTranscribe(transcribeRes);
         setAccounts(accountsRes.items);
         setAgents(agentsRes?.items ?? []);
         setAgentLoi(agentsRes === null);
@@ -232,6 +237,17 @@ export function ToolsPage() {
                             {imageGen.model}
                           </Badge>
                         )}
+                        {tool.key === "nghe_noi_dung" && transcribe?.configured && (
+                          <Badge tone="blue" dot={false}>
+                            {transcribe.model}
+                          </Badge>
+                        )}
+                        {/* Nhãn riêng, không ghép vào nhãn model: ghép thì khổ điện thoại gãy giữa nhãn */}
+                        {tool.key === "nghe_noi_dung" && transcribe?.configured && !transcribe.dungChungLlm && (
+                          <Badge tone="blue" dot={false}>
+                            Key riêng
+                          </Badge>
+                        )}
                         {/* Bật mà thiếu hạ tầng thì model KHÔNG nhận được tool -
                             phải nói thẳng, không để người dùng tưởng bot có khả năng đó */}
                         {!tool.available && <Badge tone="amber">Chưa dùng được</Badge>}
@@ -308,10 +324,22 @@ export function ToolsPage() {
         />
       )}
 
+      {settingsFor?.key === "nghe_noi_dung" && transcribe && (
+        <TranscribeSettingsModal
+          settings={transcribe}
+          onClose={() => setSettingsFor(null)}
+          onSaved={(next) => {
+            setTranscribe(next);
+            // Cấu hình đổi -> nghe_noi_dung available đổi theo
+            void reloadTools();
+          }}
+        />
+      )}
+
       {/* Danh sách tường minh, KHÔNG dùng "mọi key còn lại": thêm tool có
           settings riêng mà quên loại trừ ở đây là nó mở nhầm modal chuỗi web */}
       {settingsFor &&
-        !["read_image", "create_image"].includes(settingsFor.key) &&
+        !["read_image", "create_image", "nghe_noi_dung"].includes(settingsFor.key) &&
         search &&
         fetchSettings && (
           <ToolChainSettingsModal

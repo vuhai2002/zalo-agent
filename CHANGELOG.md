@@ -10,6 +10,13 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 
 ### Thêm
 
+- **Cấu hình chép lời trên dashboard** (trang Tools > "Nghe lời thoại" > Settings). Mặc định
+  dùng chung base URL + khóa của LLM chính, chỉ chọn model; bỏ tích thì nhập router + khóa
+  riêng cho chép lời - dùng khi khóa chat bị giới hạn model trên router. Nút "Thử chép lời"
+  gửi 0,5 giây im lặng và nói rõ lỗi router kèm cách sửa (khóa thiếu quyền, nhập tên combo,
+  sai base URL). Trước đây model chỉ đổi được bằng biến môi trường và lỗi quyền khóa chỉ lộ ra
+  khi người dùng thật nhờ chép lời.
+
 - **Bot nghe được tin nhắn thoại**: tin thoại được chép lời ngay trong lượt (cả tin nhắn
   thêm giữa lúc bot đang làm) và bot trả lời theo lời nói như tin gõ; lời chép nằm lại
   trong lịch sử cho các lượt sau. Trước đây tin thoại, video gửi trong chat bị bỏ lặng -

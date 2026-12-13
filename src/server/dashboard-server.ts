@@ -30,6 +30,7 @@ import { scheduleRoutes } from "./routes/schedule-routes.js";
 import { threadRoutes } from "./routes/thread-routes.js";
 import { verbatimNoteRoutes } from "./routes/verbatim-note-routes.js";
 import { imageRoutes } from "./routes/image-routes.js";
+import { transcribeRoutes } from "./routes/transcribe-routes.js";
 import { kbRoutes } from "./routes/kb-routes.js";
 import { mcpRoutes } from "./routes/mcp-routes.js";
 import { toolRoutes } from "./routes/tool-routes.js";
@@ -175,6 +176,7 @@ export function buildDashboardApp(): Hono {
   app.route("/api/tuning", tuningRoutes);
   app.route("/api/vision", visionRoutes);
   app.route("/api/image-gen", imageRoutes);
+  app.route("/api/transcribe", transcribeRoutes);
   app.route("/api/traces", traceRoutes);
   app.route("/api/logs", logRoutes);
   app.route("/api/schedule", scheduleRoutes);
