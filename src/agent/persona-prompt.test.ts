@@ -211,7 +211,21 @@ describe("BASE_PERSONA - luật hỏi lại (12-Factor #7)", () => {
     // 5 lần trong 4 phút ngay trong đoạn để sao chép đi đăng
     assert.match(text(), /Đã hỏi thì DỪNG ở câu hỏi và chờ trả lời/);
     assert.match(text(), /không hỏi xác nhận kiểu "đúng không ạ\?"/);
-    assert.match(text(), /Lời nhắc riêng của bạn cho người đang chat \(vd "nhớ đổi ngày"\) nói MỘT lần/);
+    assert.match(text(), /Lời nhắc hay lưu ý riêng của bạn cho người đang chat \(vd "nhớ đổi ngày".*\) nói MỘT lần/);
+  });
+
+  it("lưu ý kèm câu trả lời tra cứu cũng chỉ nói một lần, kể cả khi câu hỏi sau cùng chủ đề", () => {
+    // Đợt đánh giá: "giá chưa gồm tiền công", "kiểm tra tên sân bay trên vé" lặp ở gần mọi lượt
+    assert.match(text(), /"giá chưa gồm tiền công"/);
+    assert.match(text(), /kể cả khi câu hỏi mới cùng chủ đề/);
+  });
+
+  it("màu do người dùng chỉ định thắng luật tiết chế; sửa tin đã soạn thì gửi trọn bản", () => {
+    // Đợt đánh giá: luật "nhiều nhất hai màu" làm bot hỏi lại/từ chối màu thứ ba người dùng
+    // đã nói rõ; thêm màu cho một dòng thì bot chỉ gửi đúng dòng đó
+    assert.match(text(), /Khi BẠN tự chọn màu thì tô có tiết chế/);
+    assert.match(text(), /Người dùng đã chỉ định màu cho chỗ nào thì tô đúng như vậy/);
+    assert.match(text(), /gửi lại TRỌN bản đã sửa/);
   });
 
   it("lượt theo lịch: luật KHÔNG hỏi lại ở tầng system, SAU persona riêng; lượt chat thường không có", () => {

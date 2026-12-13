@@ -80,7 +80,7 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     key: "tai_video",
     label: "Tải video TikTok/Facebook",
-    description: "Người dùng dán link TikTok hoặc Facebook, bot tải bản không watermark rồi gửi lại",
+    description: "Người dùng dán link TikTok, Facebook hoặc Instagram, bot tải bản không watermark rồi gửi lại",
     group: "action",
     // Cùng lý do runsInScheduledTurn:false của send_file - gửi thẳng qua
     // enqueueSend nên né hoàn toàn trần tin chủ động mỗi ngày. Nặng hơn nữa:

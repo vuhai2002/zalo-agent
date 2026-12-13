@@ -643,3 +643,13 @@ describe("schedule_task - không tạo bản trùng khi model gọi create lại
     assert.equal(store.listJobsForThread("acc-1", "t-pham-vi-b").length, 1);
   });
 });
+
+describe("mô tả schedule_task", () => {
+  it("dạy viết payload kind='message' thành câu nhắc hoàn chỉnh, không chép trơn cụm việc", async () => {
+    // Đợt đánh giá: lịch nhắc gửi nguyên văn "tìm máy khò trang trí tết" - người nhận thấy
+    // một cụm chữ cụt (cả hai bản bot, giống bot thật)
+    const { SCHEDULE_TASK_DESCRIPTION } = await import("./schedule-task-tool-description.js");
+    assert.match(SCHEDULE_TASK_DESCRIPTION, /Payload của kind='message' là ĐÚNG câu người nhận sẽ đọc/);
+    assert.match(SCHEDULE_TASK_DESCRIPTION, /không chép trơn cụm việc người dùng vừa gõ/);
+  });
+});

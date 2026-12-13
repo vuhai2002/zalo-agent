@@ -93,6 +93,15 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   markdown khớp luôn dòng chỉ có dấu gạch, nên mọi bản bot gửi đều mất đường kẻ người dùng
   đặt, kể cả khi họ nhắc rõ. Nay chỉ bỏ dòng có dấu `|`. Regex cũ còn chạy bậc hai (dòng
   25.600 dấu gạch mất 2 giây) - viết lại cho tuyến tính.
+- **Luật prompt sau đợt chạy lại hội thoại thật.** Màu người dùng chỉ định thắng luật "mỗi
+  tin nhiều nhất hai màu" (luật đó giờ chỉ áp khi bot tự chọn màu - trước bot hỏi lại hoặc bỏ
+  màu thứ ba người dùng đã nói rõ). Sửa một tin đã soạn thì gửi lại trọn bản, không gửi riêng
+  đoạn vừa đổi. Lưu ý kèm câu trả lời tra cứu ("giá chưa gồm tiền công") cũng chỉ nói một
+  lần (đo trên model thật: prompt cũ lặp lại, prompt mới không). Lịch nhắc nguyên văn được
+  dặn viết thành câu nhắc hoàn chỉnh thay vì chép trơn cụm việc người dùng gõ. Không chép
+  lại lời nhắn đã gửi kèm file. Mô tả công cụ trong mục "khả năng" bỏ chữ dành cho người
+  vận hành ("DuckDuckGo luôn đứng cuối", "chặn IP nội bộ chống SSRF"), tải video ghi thêm
+  Instagram.
 - **Câu chữ prompt sau vòng rà soát toàn cục.** Lượt chạy theo lịch có một dòng luật riêng ở
   tầng system "không có ai chờ trả lời, đừng hỏi lại" đứng sau persona riêng (trước đó câu này
   chỉ nằm trong tin vai user, thua luật hỏi lại). Lời dẫn của lượt theo lịch ghi đúng mã khối

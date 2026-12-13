@@ -13,6 +13,8 @@ export const SCHEDULE_TASK_DESCRIPTION =
   "action='create': kind='message' gửi nguyên văn payload lúc tới giờ, không tốn lượt LLM - " +
   "dùng cho nhắc hẹn đơn thuần, RẺ HƠN NHIỀU. kind='agent' chạy một lượt agent (có tool) với " +
   "payload là PROMPT - chỉ dùng khi lúc chạy cần tra cứu/tổng hợp gì đó.\n" +
+  "Payload của kind='message' là ĐÚNG câu người nhận sẽ đọc lúc tới giờ: viết thành một câu nhắc " +
+  "hoàn chỉnh, xưng hô như đang trò chuyện, nói rõ việc cần làm - không chép trơn cụm việc người dùng vừa gõ.\n" +
   "Payload của kind='agent' phải TỰ CHỨA đủ ngữ cảnh: lúc job chạy KHÔNG còn thấy lại cuộc " +
   "trò chuyện hiện tại, chỉ có đúng payload này.\n" +
   "action='list': xem lịch đang có trong cuộc trò chuyện này, trả về id từng lịch.\n" +

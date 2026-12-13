@@ -19,10 +19,10 @@ function span(content: string, doan: string, st: string) {
   return { start, len: doan.length, st };
 }
 
-const THU_MOI =
+export const THU_MOI =
   "💌 THƯ MỜI HỌP LỚP\n🕐 Thời gian: 18h00 thứ Bảy, 19/12\n📍 Địa điểm: Nhà hàng Sen, 12 Láng Hạ\nRất mong gặp lại cả lớp!";
 
-const DINH_DANG_THU_MOI = [
+export const DINH_DANG_THU_MOI = [
   span(THU_MOI, "💌 THƯ MỜI HỌP LỚP", KIEU.to),
   span(THU_MOI, "💌 THƯ MỜI HỌP LỚP", KIEU.dam),
   span(THU_MOI, "💌 THƯ MỜI HỌP LỚP", KIEU.do),

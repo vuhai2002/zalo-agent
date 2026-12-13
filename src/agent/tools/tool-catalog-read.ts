@@ -31,7 +31,9 @@ export const READ_TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     key: "web_search",
     label: "Tìm kiếm web",
-    description: "Tìm thông tin mới trên web theo chuỗi nguồn, DuckDuckGo luôn đứng cuối",
+    // Mô tả này vào mục "khả năng" của system prompt (bot kể lại khi được hỏi làm được
+    // gì) - chỉ nói điều người dùng cần nghe, không nói chuỗi nguồn hay cơ chế chặn
+    description: "Tìm thông tin mới trên web, 1-3 từ khóa mỗi lần",
     group: "read",
     hasSettings: true,
     build: () => createWebSearchTool(),
@@ -39,7 +41,7 @@ export const READ_TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     key: "web_fetch",
     label: "Đọc trang web",
-    description: "Đọc nội dung 1-3 URL công khai mỗi lần (đã chặn IP nội bộ chống SSRF)",
+    description: "Đọc nội dung 1-3 trang web công khai mỗi lần",
     group: "read",
     hasSettings: true,
     build: () => createWebFetchTool(),

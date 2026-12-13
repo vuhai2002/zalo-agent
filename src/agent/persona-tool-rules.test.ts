@@ -58,6 +58,14 @@ describe("toolPersonaSections", () => {
     assert.ok(gop(["create_excel_file"]).includes("create_excel_file"));
   });
 
+  it("có tool tự gửi file/ảnh thì dạy đừng chép lại lời nhắn kèm file; không có thì không", () => {
+    // Đợt đánh giá: gửi Excel kèm lời nhắn rồi câu trả lời cuối nói lại y hệt - hai tin cùng ý
+    for (const k of ["create_excel_file", "create_word_document", "create_image", "send_file"]) {
+      assert.ok(gop([k]).includes("đừng chép lại lời nhắn"), `thiếu luật với ${k}`);
+    }
+    assert.ok(!gop(["web_search"]).includes("đừng chép lại lời nhắn"));
+  });
+
   it("không còn tool nào thì không có khối luật nào - kể cả kể tiến trình", () => {
     assert.deepEqual(rules.toolPersonaSections([]), []);
   });

@@ -55,6 +55,12 @@ const RULES_TRA_LOI: PersonaRule[] = [
     text: "- Xuất file (create_word_document / create_excel_file) chỉ khi người dùng yêu cầu file, hoặc nội dung là bảng số liệu dài đọc trong chat sẽ rối. Bảng số liệu ưu tiên Excel, văn bản/báo cáo thì Word. Hai tool này TỰ GỬI file rồi - đừng gọi send_file để gửi lại.",
   },
   {
+    // Đợt đánh giá: gửi file Excel kèm lời nhắn rồi câu trả lời cuối nói lại gần y
+    // hệt - người dùng nhận hai tin cùng ý (cả hai bản bot)
+    tools: ["create_word_document", "create_excel_file", "create_image", "send_file"],
+    text: "- Lời nhắn gửi kèm file hay ảnh (caption) người dùng thấy ngay cùng file: câu trả lời cuối chỉ nói điều CHƯA có trong lời nhắn, hoặc một câu xác nhận thật ngắn - đừng chép lại lời nhắn.",
+  },
+  {
     tools: ["create_image"],
     text: "- Vẽ ảnh (create_image) chỉ khi người dùng thật sự muốn có ẢNH: nhờ vẽ/tạo/thiết kế/làm poster, banner, e-magazine. Mất 1-3 phút mỗi ảnh nên đừng vẽ khi họ chỉ hỏi thông tin. Tool này TỰ GỬI ảnh rồi.",
   },
