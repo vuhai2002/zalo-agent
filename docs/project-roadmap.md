@@ -6608,3 +6608,32 @@ Nguồn: đợt chấm 1218 câu trả lời trên prod (58% tốt, 32% tạm, 8
    mảng link là tập hợp, dòng system riêng cho lượt theo lịch, mã nonce trong lời dẫn, câu
    gợi ý / lời nhắc / màu tin cũ. Eval trên combo thật 11/11 ca liên quan đạt (một lượt router
    trả 0 token, chạy lại đạt).
+
+## V3.37 - Sửa lỗi còn lại sau đợt đánh giá trước/sau (2026-12-13, plan: plans/261213-0851-sua-loi-sau-danh-gia-truoc-sau/)
+
+Nguồn: chạy lại hội thoại thật trên hai bản bot (trước/sau V3.36), chấm mù - bản sau tốt hơn
+16, ngang 7, kém 1. Đợt này chữa nốt những lỗi lộ ra ở đó.
+
+1. Dòng kẻ "-----" bị nuốt khi đổi sang định dạng Zalo: regex dòng kẻ bảng bắt cả dòng toàn
+   dấu gạch, và chạy bậc hai (2084 ms trên 25.600 dấu gạch). Nay chỉ bỏ dòng có `|`, tuyến tính.
+2. Prompt: màu người dùng chỉ định thắng luật hai màu, sửa tin thì gửi lại trọn bản, lưu ý riêng
+   không lặp ở lượt sau, nội dung lịch `kind='message'` là câu nhắc hoàn chỉnh, caption file
+   không chép lại lời nhắn. Eval mới 3 ca: prompt mới 3/3, prompt cũ 2/3.
+3. Quá tải / tràn ngữ cảnh SAU khi tool đã chạy: chốt bằng step đã xong (tràn thì nửa ngân
+   sách), không chạy lại cả lượt. Step `finishReason: "error"` không tính là đã xong.
+4. Tin đến: tin link chỉ dán URL không còn bị bỏ, không nối URL sau chuyển hướng; bình chọn
+   (tạo/khóa) và thẻ nhắc hẹn nhóm vào lịch sử, luôn mang nhãn `[chưa xác minh]` ở chế độ danh
+   sách, dòng khóa không chép câu hỏi (rà soát bảo mật tái hiện đường giả lời admin); lấy bù
+   không coi thông báo của chủ là "chủ đã trả lời".
+5. Trả lời hai lần: kiểm tin mới sau bước cuối, chỉ khi lượt đầu không gọi tool (trừ thả cảm
+   xúc). Đo 7 ca (5 ca rút từ prod): bản cũ 7/7 trả lời kép, bản mới 0/7 (chạy lại trên code
+   cuối sau rà soát cũng 0/7). Đánh đổi: ca trúng tốn thêm một lần gọi model (khoảng 2,4 lần
+   token của lượt ngắn).
+6. MCP riêng của chủ bot (repo riêng tư): gộp dòng trùng liền nhau để Token saver của router
+   không nén thành dòng rác, hỏi một cặp trả lời từ bài vừa luận, không tự đặt quy tắc ngũ hành.
+   Chờ deploy + duyệt lại fingerprint.
+
+Đo lại sau đợt (chấm mù, bản sau so với bản trước): định dạng / nhắc lặp / lịch nhắc thắng 6/6
+kịch bản, luận sim thắng 4/4, trả lời hai lần 0/7 so với 7/7. Còn ở cả hai bản: hỏi lại xác
+nhận thừa ở lượt đầu (persona DB của agent dặn "hỏi lại thay vì suy đoán" - bản sửa persona
+chờ chủ bot duyệt), lượt đầu tô màu mọi nhãn khi chính bot đề xuất cách tô đó.
