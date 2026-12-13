@@ -214,32 +214,29 @@ export function layTinDangDo(threadKey: string, senderId: string): ParsedMessage
   return batch.messages;
 }
 
+/** Handler của batch đang chờ của `(thread, người gửi)` - giữ lại để còn TRẢ tin về hàng chờ */
+export function handlerDangCho(threadKey: string, senderId: string): BatchHandler | undefined {
+  return pending.get(khoaGopCua(threadKey, senderId))?.handler;
+}
+
 /**
- * Như `layTinDangDo` nhưng kèm hàm TRẢ LẠI: lần kiểm sau bước cuối lấy tin để trả lời gộp,
- * lần nối đó hỏng thì phải trả tin về hàng chờ - không thì tin đã rút khỏi hàng chờ mất
- * lặng lẽ (không lượt nào trả lời nó), tệ hơn cả khi chưa có lần kiểm này.
+ * Trả tin đã rút khỏi hàng chờ (`layTinDangDo`) về lại: lần nối sau bước cuối hỏng thì tin nó
+ * định trả lời phải thành lượt riêng như trước kia - không trả là mất lặng lẽ (không lượt nào
+ * trả lời nó), tệ hơn cả khi chưa có lần kiểm đó.
  *
- * Trả lại = đỗ batch (`timer = null`) với đúng handler lúc lấy; lượt đang chạy nhả khóa thì
- * `danhThucHangCho` chạy nó thành lượt riêng như cũ. Người đó đã nhắn thêm (có batch mới
- * cùng khóa) thì ghép tin cũ lên ĐẦU batch đó, giữ đúng thứ tự đã gửi.
+ * Trả = ĐỖ batch (`timer = null`) với handler đã giữ; lượt đang chạy nhả khóa thì
+ * `danhThucHangCho` chạy nó. Người đó đã nhắn thêm (có batch mới cùng khóa) thì ghép tin cũ lên
+ * ĐẦU batch đó, đúng thứ tự đã gửi.
  */
-export function layTinDangDoKemTraLai(
-  threadKey: string,
-  senderId: string,
-): { messages: ParsedMessage[]; traLai: () => void } {
+export function traTinVeHangCho(threadKey: string, senderId: string, messages: ParsedMessage[], handler: BatchHandler): void {
+  if (messages.length === 0) return;
   const khoaGop = khoaGopCua(threadKey, senderId);
-  const handler = pending.get(khoaGop)?.handler;
-  const messages = layTinDangDo(threadKey, senderId);
-  const traLai = () => {
-    if (messages.length === 0 || !handler) return;
-    const moiHon = pending.get(khoaGop);
-    if (moiHon) {
-      moiHon.messages.unshift(...messages);
-      return;
-    }
-    pending.set(khoaGop, { threadKey, messages: [...messages], handler, soTinBoQua: 0, timer: null });
-  };
-  return { messages, traLai };
+  const moiHon = pending.get(khoaGop);
+  if (moiHon) {
+    moiHon.messages.unshift(...messages);
+    return;
+  }
+  pending.set(khoaGop, { threadKey, messages: [...messages], handler, soTinBoQua: 0, timer: null });
 }
 
 /**

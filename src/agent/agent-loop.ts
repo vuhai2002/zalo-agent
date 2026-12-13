@@ -146,10 +146,11 @@ export type AgentTurnParams = {
    */
   layTinChen?: (tuyChon?: { choGoXong?: boolean }) => ParsedMessage[] | Promise<ParsedMessage[]>;
   /**
-   * Trả tin của lần kiểm sau bước cuối GẦN NHẤT về hàng chờ - gọi khi lần nối hỏng, để tin đó
-   * thành lượt riêng như trước kia thay vì mất lặng lẽ (đã rút khỏi hàng chờ lúc lấy).
+   * Trả tin về hàng chờ - gọi khi lần nối sau bước cuối hỏng, với MỌI tin lấy từ lần kiểm đó
+   * trở đi (cả tin `prepareStep` kéo vào giữa lần nối), để chúng thành lượt riêng như trước
+   * kia thay vì mất lặng lẽ (đã rút khỏi hàng chờ lúc lấy).
    */
-  traLaiTinChenCuoi?: () => void;
+  traLaiTinChen?: (tin: ParsedMessage[]) => void;
   /**
    * id các dòng lịch sử của tin ĐANG CHỜ trong hàng gộp, để loại khỏi phần lịch
    * sử của lượt này.
@@ -206,7 +207,7 @@ export async function runAgentTurn({
   resolveModel = resolveLanguageModel,
   isolated = false,
   layTinChen,
-  traLaiTinChenCuoi,
+  traLaiTinChen,
   layIdDangCho,
   ghiNhanDaGui,
 }: AgentTurnParams): Promise<AgentTurnResult> {
@@ -340,9 +341,17 @@ export async function runAgentTurn({
    * Bản nháp đã viết xong nhưng CHƯA gửi vì người dùng nhắn thêm đúng lúc đó (xem lần
    * kiểm sau bước cuối ở cuối hàm). Lần nối đọc nó như câu trả lời dở của chính mình rồi
    * trả lời gộp cả tin mới. Nằm NGOÀI `messages` vì cùng lý do tin chen nằm ngoài:
-   * `runWrapUp` lấy câu hỏi bằng phần tử cuối của `messages`.
+   * `runWrapUp` lấy câu hỏi bằng phần tử cuối của `messages`. Chỉ giữ bản MỚI NHẤT: lần nối
+   * viết câu trả lời ĐẦY ĐỦ thay bản trước, giữ cả hai là model đọc lại thứ đã bị thay.
    */
   const daLamTruoc: ModelMessage[] = [];
+
+  /**
+   * Tên các tool đã gọi trong lần `hoanThanhMotLan` đang chạy (đặt lại mỗi lần). Lần nối chỉ
+   * thấy CHỮ của bản nháp, không thấy tool call: lượt đầu đã gửi ảnh / file / video mà nối
+   * thì có thể gửi lần hai - nên chỉ nối khi lượt đầu không gọi tool nào (trừ thả cảm xúc).
+   */
+  let toolDaGoiLanNay: string[] = [];
 
   /**
    * Trạng thái CỦA LƯỢT, giữ ở đây (không trong `runOnce`) để sống qua mọi lần
@@ -498,6 +507,8 @@ export async function runAgentTurn({
               stepsXong.push(step);
               soStepXongLanCuoi = stepsXong.length;
             }
+            // Đếm cả step hỏng: tool có thể đã chạy trước khi stream gãy
+            toolDaGoiLanNay.push(...step.toolCalls.map((c) => c.toolName));
             return quanSatStep(step);
           },
           onError,
@@ -569,18 +580,18 @@ export async function runAgentTurn({
     // Qua CỬA NGÂN SÁCH như mọi đường dựng tin chen khác: lượt chốt là chỗ ngữ
     // cảnh chật nhất (đã cõng cả `daLam` của mọi step), nhét ảnh nguyên cỡ vào
     // đuôi được bảo vệ ở đây là đẩy `chuaChoSan` lên tới mức cắt sạch phần còn lại.
-    const tinChenChot =
-      tinChenDaKeo.length > 0
-        ? [await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken)]
-        : [];
-    const duoiBaoVe = [...(cauHoi ? [cauHoi] : []), ...tinChenChot, nhacChot];
+    // Lần nối: bản nháp CHƯA gửi + nhãn của nó cũng vào đuôi được bảo vệ, ngay sau câu hỏi
+    // nó trả lời - để trong phần bị cắt thì vừa sai thứ tự vừa là thứ bị cắt đầu tiên
+    const tinChen = tinChenDaKeo.length > 0 ? await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken) : null;
+    const tinChenChot = tinChen ? [daLamTruoc.length > 0 ? ganNhanBanNhapChuaGui(tinChen) : tinChen] : [];
+    const duoiBaoVe = [...(cauHoi ? [cauHoi] : []), ...daLamTruoc, ...tinChenChot, nhacChot];
     const chuaChoSan = uocLuongTokenTinNhan(
       duoiBaoVe,
       TOKEN_MOI_ANH_THEO_CO[getTuning("ZALO_IMAGE_QUALITY")],
     );
 
     const { tinNhan: phanCatDuoc, daCat: daCatChot } = catNguCanhTheoNganSach({
-      tinNhan: [...truocCauHoi, ...daLamTruoc, ...daLam],
+      tinNhan: [...truocCauHoi, ...daLam],
       // Chừa sẵn chỗ cho phần đuôi không bao giờ bị cắt
       tranToken: Math.max(0, Math.floor(nganSachAnToan(tranToken) / chiaNganSachChot) - chuaChoSan),
       soTinBaoVeCuoi: 1,
@@ -952,6 +963,10 @@ export async function runAgentTurn({
    * lời dở của chính mình rồi chạy thêm một lần với tin mới. Cụm tin còn đang gõ dở thì
    * chờ nốt (`choGoXong`). Trần số lần nối để người gõ liên tục không giữ lượt mãi.
    * Lần nối hỏng hoặc chỉ ra câu dự phòng thì vẫn gửi bản nháp - tệ nhất cũng như cũ.
+   *
+   * CHỈ nối khi lần vừa chạy không gọi tool nào ngoài thả cảm xúc: lần nối không thấy tool
+   * call của lần trước (gửi lại ảnh/file/video), và lượt có tool thường dài - nối là nhân đôi
+   * thời gian giữ khóa. Lượt nhiều step vốn đã có `prepareStep` chèn tin ở ranh giới step.
    */
   const layTinChenSauBuocCuoi = async (): Promise<ParsedMessage[]> => {
     if (!layTinChen || !getTuning("MID_TURN_INJECTION_ENABLED")) return [];
@@ -965,14 +980,20 @@ export async function runAgentTurn({
     }
   };
 
+  const chiThaCamXuc = () => toolDaGoiLanNay.every((ten) => ten === "add_reaction");
+  toolDaGoiLanNay = [];
   let ketQua = await hoanThanhMotLan();
   const usageCongDon = { ...ketQua.usage };
-  for (let lanNoi = 0; lanNoi < TRAN_NOI_SAU_BUOC_CUOI && !ketQua.duPhong; lanNoi++) {
+  for (let lanNoi = 0; lanNoi < TRAN_NOI_SAU_BUOC_CUOI && !ketQua.duPhong && chiThaCamXuc(); lanNoi++) {
+    const mocTinChen = tinChenDaKeo.length;
     const moi = await layTinChenSauBuocCuoi();
     if (moi.length === 0) break;
     log.info({ soTin: moi.length, lanNoi: lanNoi + 1 }, "Người dùng nhắn thêm lúc bot vừa viết xong - chưa gửi, trả lời gộp cả tin mới");
-    // Bản nháp RỖNG (lượt chỉ thả cảm xúc) không đưa vào: khối chữ rỗng có provider từ chối
+    // Chỉ bản nháp MỚI NHẤT; bản RỖNG (lượt chỉ thả cảm xúc) không đưa vào - khối chữ rỗng có
+    // provider từ chối
+    daLamTruoc.length = 0;
     if (ketQua.text.trim()) daLamTruoc.push({ role: "assistant", content: ketQua.text });
+    toolDaGoiLanNay = [];
     // +2: lượt chốt của lần trước (nếu có) đã ghi trace với lanChay + 1 - không dùng trùng số
     lanChay += 2;
     guard.datLai();
@@ -981,8 +1002,9 @@ export async function runAgentTurn({
       return null;
     });
     if (!noi || noi.duPhong) {
-      // Hỏng: gửi bản nháp, tin mới về hàng chờ thành lượt riêng - đúng như khi chưa có lần kiểm này
-      traLaiTinChenCuoi?.();
+      // Hỏng: gửi bản nháp, mọi tin lấy từ lần kiểm này (cả tin chen giữa lần nối) về hàng chờ
+      // thành lượt riêng - đúng như khi chưa có lần kiểm này
+      traLaiTinChen?.(tinChenDaKeo.slice(mocTinChen));
       break;
     }
     usageCongDon.inputTokens += noi.usage.inputTokens;

@@ -121,7 +121,7 @@ const tinNhan = (): ParsedMessage => ({
 async function chayLuot(
   ketQua: (() => unknown)[],
   batch = [tinNhan()],
-  opts: { isolated?: boolean; layTinChen?: (tuyChon?: { choGoXong?: boolean }) => ParsedMessage[]; traLaiTinChenCuoi?: () => void } = {},
+  opts: { isolated?: boolean; layTinChen?: (tuyChon?: { choGoXong?: boolean }) => ParsedMessage[]; traLaiTinChen?: (tin: ParsedMessage[]) => void } = {},
 ) {
   // Suy kiểu từ chính mock, không import @ai-sdk/provider - pnpm layout chặt
   // nên package đó không phải dependency trực tiếp, import vào là typecheck đỏ
@@ -150,7 +150,7 @@ async function chayLuot(
     resolveModel: () => model,
     isolated: opts.isolated,
     layTinChen: opts.layTinChen,
-    traLaiTinChenCuoi: opts.traLaiTinChenCuoi,
+    traLaiTinChen: opts.traLaiTinChen,
   });
   return { ket, trace, calls, soLanGoi: () => lan };
 }
@@ -1405,7 +1405,7 @@ describe("runAgentTurn - tin tới lúc bot vừa viết xong (lần kiểm sau 
     let traLai = 0;
     const { ket } = await chayLuot([() => traLoi("Bản nháp đã ổn."), rong, rong], [tinNhan()], {
       layTinChen: tinSauBuocCuoi(),
-      traLaiTinChenCuoi: () => traLai++,
+      traLaiTinChen: (tin) => (traLai += tin.length),
     });
     assert.equal(ket.text, "Bản nháp đã ổn.");
     assert.equal(ket.duPhong, undefined);
@@ -1416,7 +1416,7 @@ describe("runAgentTurn - tin tới lúc bot vừa viết xong (lần kiểm sau 
     let traLai = 0;
     const { ket } = await chayLuot([() => traLoi("Bài thơ mùa thu: lá vàng rơi..."), () => traLoi("")], [tinNhan()], {
       layTinChen: tinSauBuocCuoi(),
-      traLaiTinChenCuoi: () => traLai++,
+      traLaiTinChen: (tin) => (traLai += tin.length),
     });
     assert.equal(ket.text, "Bài thơ mùa thu: lá vàng rơi...", "nội dung thật nằm ở bản nháp - không được mất");
     assert.equal(traLai, 0, "tin mới đã được xử lý (thả cảm xúc) - trả lại là trả lời nó lần nữa");
@@ -1426,7 +1426,7 @@ describe("runAgentTurn - tin tới lúc bot vừa viết xong (lần kiểm sau 
     let traLai = 0;
     await chayLuot([() => traLoi("nháp"), () => traLoi("gộp")], [tinNhan()], {
       layTinChen: tinSauBuocCuoi(),
-      traLaiTinChenCuoi: () => traLai++,
+      traLaiTinChen: (tin) => (traLai += tin.length),
     });
     assert.equal(traLai, 0);
   });
@@ -1437,10 +1437,120 @@ describe("runAgentTurn - tin tới lúc bot vừa viết xong (lần kiểm sau 
     const { ket } = await chayLuot(
       [() => traLoi("Bản nháp đã ổn."), () => loiApi(401, "Invalid API key")],
       [tinNhan()],
-      { layTinChen: tinSauBuocCuoi(), traLaiTinChenCuoi: () => traLai++ },
+      { layTinChen: tinSauBuocCuoi(), traLaiTinChen: (tin) => (traLai += tin.length) },
     );
     assert.equal(ket.text, "Bản nháp đã ổn.");
     assert.equal(traLai, 1);
+  });
+
+  it("lượt đầu có gọi tool (ngoài thả cảm xúc): KHÔNG nối, tin mới để nguyên trong hàng chờ", async () => {
+    // Lần nối chỉ thấy CHỮ của bản nháp, không thấy tool call: lượt đầu đã gửi ảnh/file mà nối
+    // thì có thể gửi lần hai. Tin mới phải ở lại hàng chờ (không rút ra) để thành lượt riêng.
+    let daRutSauBuocCuoi = false;
+    const { ket, calls } = await chayLuot(
+      [goiTool, () => traLoi("Bây giờ là 10 giờ."), () => traLoi("KHÔNG được tới đây")],
+      [tinNhan()],
+      {
+        layTinChen: (tuyChon) => {
+          if (tuyChon?.choGoXong) daRutSauBuocCuoi = true;
+          return [];
+        },
+      },
+    );
+    assert.equal(calls.length, 2, "một lần gọi tool + một lần viết, không nối");
+    assert.equal(ket.text, "Bây giờ là 10 giờ.");
+    assert.equal(daRutSauBuocCuoi, false, "không được rút tin khỏi hàng chờ khi không nối");
+  });
+
+  it("lượt đầu chỉ thả cảm xúc: vẫn nối (thả lại cảm xúc vô hại)", async () => {
+    const thaTim = () => ({
+      content: [{ type: "tool-call" as const, toolCallId: "call-r", toolName: "add_reaction", input: JSON.stringify({ reaction: "heart" }) }],
+      finishReason: "tool-calls" as const,
+      usage: CO_TOKEN,
+      warnings: [],
+    });
+    const { ket, calls } = await chayLuot(
+      [thaTim, () => traLoi("Bạn muốn bản dài hay ngắn?"), () => traLoi("Đây là bản ngắn.")],
+      [tinNhan()],
+      { layTinChen: tinSauBuocCuoi() },
+    );
+    assert.equal(calls.length, 3);
+    assert.equal(ket.text, "Đây là bản ngắn.");
+  });
+
+  it("lần nối thứ hai chỉ mang bản nháp MỚI NHẤT - bản trước đã bị thay", async () => {
+    const { calls } = await chayLuot(
+      [() => traLoi("bản một"), () => traLoi("bản hai"), () => traLoi("bản ba")],
+      [tinNhan()],
+      { layTinChen: tinSauBuocCuoi(99) },
+    );
+    const p = promptText(calls[2]!);
+    assert.ok(p.includes("bản hai"));
+    assert.ok(!p.includes("bản một"), "bản nháp đã bị thay không được nằm lại trong ngữ cảnh");
+  });
+
+  it("lượt chốt của lần nối: bản nháp + nhãn CHƯA gửi nằm ở đuôi, ngay sau câu hỏi", async () => {
+    let lan = 0;
+    const loi429 = () =>
+      new APICallError({
+        message: "Rate limit exceeded",
+        url: "https://router.test/v1/chat/completions",
+        requestBodyValues: {},
+        statusCode: 429,
+        responseHeaders: { "retry-after": "0" },
+        responseBody: "Rate limit exceeded",
+      });
+    const { ket, calls } = await chayLuot(
+      [
+        () => {
+          lan++;
+          if (lan === 1) return traLoi("BAN_NHAP");
+          if (lan === 2) return goiTool();
+          // SDK tự thử 3 lần rồi mới tới nhánh chữa -> lượt chốt từ step đã xong
+          if (lan <= 5) return loi429();
+          return traLoi("Chốt gộp cả tin mới.");
+        },
+      ],
+      [tinNhan()],
+      { layTinChen: tinSauBuocCuoi() },
+    );
+    assert.equal(ket.text, "Chốt gộp cả tin mới.");
+    const chot = calls.at(-1)!;
+    assert.equal((chot.tools ?? []).length, 0, "lượt chốt không cấp tool");
+    const p = promptText(chot);
+    assert.ok(p.includes("CHƯA được gửi"), "lượt chốt của lần nối vẫn phải nói bản nháp chưa gửi");
+    const viTriCauHoi = p.indexOf(tinNhan().text);
+    const viTriNhap = p.lastIndexOf("BAN_NHAP");
+    assert.ok(viTriCauHoi >= 0 && viTriNhap > viTriCauHoi, "bản nháp phải đứng SAU câu hỏi nó trả lời");
+  });
+
+  it("lần nối hỏng: trả lại CẢ tin prepareStep kéo vào giữa lần nối", async () => {
+    const tin3 = (): ParsedMessage => ({ ...tinNhan(), text: "thêm ý nữa", msgId: "m-3" });
+    let daRutSauBuocCuoi = false;
+    let traVe: string[] = [];
+    const { ket } = await chayLuot(
+      [() => traLoi("Bản nháp."), () => loiApi(401, "Invalid API key")],
+      [tinNhan()],
+      {
+        layTinChen: (tuyChon) => {
+          if (tuyChon?.choGoXong) {
+            daRutSauBuocCuoi = true;
+            return [tin2()];
+          }
+          // prepareStep ở step đầu của lần nối kéo thêm một tin
+          if (daRutSauBuocCuoi && traVe.length === 0) {
+            traVe = ["da-keo"];
+            return [tin3()];
+          }
+          return [];
+        },
+        traLaiTinChen: (tin) => {
+          traVe = tin.map((m) => m.msgId ?? "");
+        },
+      },
+    );
+    assert.equal(ket.text, "Bản nháp.");
+    assert.deepEqual(traVe, ["m-2", "m-3"]);
   });
 
   it("lượt theo lịch (không có layTinChen): không kiểm gì thêm", async () => {

@@ -98,7 +98,12 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   có chỗ chèn nên tin sau thành lượt mới ngay khi câu đầu gửi đi - đếm trên prod 30 ngày: 49
   ca, nửa số câu đầu là câu hỏi lại mà tin sau đã trả lời. Nay bot kiểm thêm một lần sau bước
   cuối (chờ nốt nếu người dùng còn đang gõ): có tin mới thì chưa gửi bản nháp mà trả lời gộp
-  cả tin mới, tối đa hai lần nối; lần nối được dặn rõ bản nháp CHƯA gửi (thiếu câu này, tin mới chỉ là "cảm ơn" thì model đáp "không có gì" và nội dung thật mất). Lần nối hỏng thì gửi bản nháp và trả tin mới về hàng chờ để nó có lượt riêng như trước.
+  cả tin mới, tối đa hai lần nối; lần nối được dặn rõ bản nháp CHƯA gửi (thiếu câu này, tin
+  mới chỉ là "cảm ơn" thì model đáp "không có gì" và nội dung thật mất). Chỉ nối khi lượt đầu
+  không gọi công cụ nào ngoài thả cảm xúc: lần nối không thấy công cụ của lượt đầu, đã gửi ảnh
+  hay tệp mà nối là có thể gửi lần hai (lượt nhiều bước vốn đã chèn tin giữa các bước). Lần
+  nối hỏng thì gửi bản nháp và trả mọi tin đã lấy về hàng chờ để chúng có lượt riêng như
+  trước. Đo lại bằng 7 ca (5 ca rút từ prod): bản cũ trả lời hai lần 7/7, bản mới 0/7.
 - **Lỗi giữa stream sau một bước có công cụ không còn ra câu trả lời rỗng.** Bước hỏng (lỗi
   trong luồng SSE, stream đóng thiếu `finish_reason`) bị tính là bước đã xong, nên khi cứu lượt
   không vào lượt chốt và bot im lặng. Có từ trước ở nhánh "stream thiếu finish", lộ ra khi rà
@@ -109,8 +114,11 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   chữ của tin là chữ người gõ, rỗng thì lấy URL (chỉ nhận http/https).
 - **Bot thấy câu hỏi bình chọn và giờ hẹn của nhóm trong lịch sử.** Lúc tạo / khóa bình chọn
   và thẻ nhắc hẹn tới giờ được ghi thành một dòng có nhãn "[thông báo Zalo]" (theo đúng cấu
-  hình ghi tin của nhóm), KHÔNG bao giờ được trả lời. Bỏ phiếu, ghim tin, kết bạn, cuộc gọi
-  vẫn bỏ như cũ.
+  hình ghi tin của nhóm và allowlist như tin thường), KHÔNG bao giờ được trả lời. Dòng thông
+  báo luôn mang nhãn `[chưa xác minh]` ở chế độ allowlist danh sách, và dòng KHÓA bình chọn
+  không chép câu hỏi: người khóa (thường là admin) không phải người viết câu hỏi, chép sang là
+  đưa chữ của người lạ vào lịch sử dưới tên admin (rà soát bảo mật tái hiện). Bỏ phiếu, ghim
+  tin, kết bạn, cuộc gọi vẫn bỏ như cũ.
 - **Lấy bù tin lỡ: thông báo do chủ tạo không còn bị tính là "chủ đã trả lời tay".** Ghim
   một tin, tạo bình chọn hay gọi điện đi trong lúc mất kết nối từng làm bot bỏ trả lời khách.
 - **Quá tải / tràn ngữ cảnh sau khi tool đã chạy không còn chạy lại cả lượt.** Trước đây hai
