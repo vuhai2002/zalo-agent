@@ -96,6 +96,12 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 
 ### Sửa
 
+- **Bot hiểu "lấy text", "transcript", "phụ đề", "gỡ băng", "dịch lời" của video là xin LỜI NÓI.**
+  Ca thật: bot vừa chép lời một video TikTok, người dùng nhắn "lấy text trong video này" rồi gửi
+  tệp MP4 (tới sau 9 giây, giữa lượt). Bot hiểu "text" là chữ trên màn hình, mở lại link cũ, tìm
+  web rồi xin ảnh chụp. Nay video vừa gửi thì chép đúng tệp đó, không chép lại video đã chép.
+  Dựng lại bằng bộ đo có tin chen: luật cũ 3/3 lần quay lại video cũ và nói về "chữ trên màn
+  hình", luật mới 0/3; eval 4 cách hỏi vẫn đạt 4/4.
 - **Dòng kẻ "-----" trong thư mời không còn bị nuốt.** Luật bỏ dòng kẻ ngăn của bảng
   markdown khớp luôn dòng chỉ có dấu gạch, nên mọi bản bot gửi đều mất đường kẻ người dùng
   đặt, kể cả khi họ nhắc rõ. Nay chỉ bỏ dòng có dấu `|`. Regex cũ còn chạy bậc hai (dòng

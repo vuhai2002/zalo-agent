@@ -24,5 +24,6 @@ import { CASE_LAY_BU } from "./eval-cases-lay-bu.js";
 import { CASE_LICH_HEN } from "./eval-cases-lich-hen.js";
 import { CASE_MAU_LICH_SU } from "./eval-cases-mau-lich-su.js";
 import { CASE_SAU_DANH_GIA } from "./eval-cases-sau-danh-gia.js";
+import { CASE_CHEP_LOI } from "./eval-cases-chep-loi.js";
 
-export const EVAL_CASES: EvalCase[] = [...CASE_TOOL, ...CASE_CACH_NOI, ...CASE_MEMORY, ...CASE_LAY_BU, ...CASE_LICH_HEN, ...CASE_MAU_LICH_SU, ...CASE_SAU_DANH_GIA];
+export const EVAL_CASES: EvalCase[] = [...CASE_TOOL, ...CASE_CACH_NOI, ...CASE_MEMORY, ...CASE_LAY_BU, ...CASE_LICH_HEN, ...CASE_MAU_LICH_SU, ...CASE_SAU_DANH_GIA, ...CASE_CHEP_LOI];

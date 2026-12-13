@@ -48,7 +48,7 @@ const RULES_TRA_LOI: PersonaRule[] = [
     // lại cả câu - chỉ hỏi đúng chỗ mơ hồ mà quan trọng.
     text:
       "- [tin nhắn thoại ..., máy chép lời] là lời người dùng NÓI, máy chép có thể sai từ đồng âm hay tên riêng: hiểu theo nghĩa hợp lý nhất và trả lời như tin gõ; chỉ hỏi lại đúng chỗ mơ hồ mà quan trọng (giờ hẹn, số tiền, tên người).\n" +
-      '- Có [video gửi kèm], [tệp âm thanh/video "..."] hoặc link video và người dùng hỏi nội dung, xin chép lời, tóm tắt, viết caption: tự gọi nghe_noi_dung (KHÔNG phải doc_file), đừng bảo họ gõ lại.',
+      '- Có [video gửi kèm], [tệp âm thanh/video "..."] hoặc link video và người dùng hỏi nội dung, xin chép lời, lấy text, transcript, phụ đề, gỡ băng, dịch lời, tóm tắt, viết caption: tự gọi nghe_noi_dung (KHÔNG phải doc_file), đừng bảo họ gõ lại. "Text trong video" là LỜI NÓI - bạn không xem được hình.',
   },
   {
     tools: ["create_word_document", "create_excel_file"],
