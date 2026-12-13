@@ -81,7 +81,7 @@ function configureSidecar(): void {
  * nào cho agent test ở file này, nên `available()` của nó luôn false ở đây -
  * đúng hành vi mặc định (agent mới tạo không tự đọc được tài liệu nào).
  */
-const GATED_TOOLS = ["read_image", "create_image", "kb_search", "nghe_noi_dung"];
+const GATED_TOOLS = ["read_image", "chep_chu_anh", "create_image", "kb_search", "nghe_noi_dung"];
 
 /** Router OpenAI-compatible - endpoint chép lời của `nghe_noi_dung` đi qua nó */
 function configureRouter(): void {
@@ -217,6 +217,8 @@ describe("tool-registry", () => {
   const TOOL_LOAI_KHOI_LICH = [
     "add_reaction",
     "read_image",
+    // Chép chữ trong ảnh: lượt theo lịch không có ảnh nào
+    "chep_chu_anh",
     "save_memory",
     "schedule_task",
     "send_file",
@@ -231,7 +233,7 @@ describe("tool-registry", () => {
     "nghe_noi_dung",
   ];
 
-  it("isolated:true (lượt theo lịch) loại đủ 13 tool kể cả khi hạ tầng/cấu hình đã sẵn sàng", () => {
+  it("isolated:true (lượt theo lịch) loại đủ 14 tool kể cả khi hạ tầng/cấu hình đã sẵn sàng", () => {
     // Cấu hình sidecar + endpoint vẽ ảnh TRƯỚC để chứng minh read_image/create_image
     // bị loại vì runsInScheduledTurn, không phải vì thiếu cấu hình - nếu không
     // cấu hình thì test này không phân biệt được 2 nguyên nhân (vắng mặt do
@@ -280,7 +282,7 @@ describe("tool-registry", () => {
     }
   });
 
-  it("runsInScheduledTurn khai đúng false cho đúng 13 tool, còn lại mặc định undefined (coi như true)", () => {
+  it("runsInScheduledTurn khai đúng false cho đúng 14 tool, còn lại mặc định undefined (coi như true)", () => {
     const bịLoại = registry.TOOL_DEFINITIONS.filter((t) => t.runsInScheduledTurn === false).map((t) => t.key);
     assert.deepEqual(bịLoại.sort(), [...TOOL_LOAI_KHOI_LICH].sort());
   });

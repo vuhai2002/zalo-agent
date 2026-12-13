@@ -10,6 +10,11 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 
 ### Thêm
 
+- **Chép chữ trong ảnh để copy**: người dùng nhờ "note ra", "chép lại", "gõ lại" chữ trong ảnh thì bot gọi tool mới
+  `chep_chu_anh`: hai model đọc ảnh độc lập rồi máy so từng chữ, chữ nào hai bên đọc khác nhau thì ghi dạng
+  `A/B(?)` và nhắc người dùng kiểm. Trước đây bot chép trơn tru cả chữ đọc sai (tên nhóm "Tĩnh" thành "Tịnh").
+  Bản chép giữ nguyên văn: không emoji, không in đậm, không đổi tiêu đề, giữ hoa thường.
+
 - **Bot hiểu tin TRẢ LỜI**: người dùng bấm "Trả lời" một tin trên Zalo (kể cả tin từ nhiều ngày
   trước, đã trôi khỏi lịch sử) thì bot thấy tin gốc: ai viết, lúc nào, nội dung (ảnh/video/tệp có
   nhãn riêng). Trước đây bot bỏ qua khối trích dẫn và chỉ thấy câu cụt, nên "nhắc mình trước 30
@@ -121,6 +126,11 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   PDF dài hơn 2.000 trang được ghi chú "chỉ nạp N/M trang đầu" thay vì cắt âm thầm.
 
 ### Sửa
+
+- **Bản người dùng tự soạn bị viết lại**: người dùng gửi bản tin tự viết (có số điện thoại, tên hội) thì
+  bot giữ lời lẽ, xưng hô và mọi thông tin của họ, không viết lại theo mẫu cũ, không chèn emoji vào thư gửi
+  người trên (Quý Thầy, cấp trên).
+
 
 - **Bot hiểu "lấy text", "transcript", "phụ đề", "gỡ băng", "dịch lời" của video là xin LỜI NÓI.**
   Ca thật: bot vừa chép lời một video TikTok, người dùng nhắn "lấy text trong video này" rồi gửi

@@ -159,7 +159,7 @@ describe("history-to-model-messages", () => {
     const content = out[0]!.content as { type: string; text?: string }[];
     assert.equal(loaderCalls, 0, "describe mode không được nạp pixel");
     assert.equal(content.filter((p) => p.type === "file").length, 0);
-    assert.match(content[0]!.text!, /^\[Mô tả ảnh đính kèm: vé số Đà Lạt, số 123456/);
+    assert.match(content[0]!.text!, /^\[Máy đọc ảnh phụ mô tả ảnh đính kèm \(có thể đọc sai dấu ở tên riêng, chữ hiếm\): vé số Đà Lạt, số 123456/);
   });
 
   it("chế độ describe: ảnh chưa có mô tả rơi về text thuần sẵn có", () => {
@@ -186,7 +186,7 @@ describe("history-to-model-messages", () => {
     const content = out[0]!.content as { type: string; text?: string; data?: string }[];
     assert.deepEqual(imagePartsOf(out[0]!), ["b64:media/a/t/hy-0.jpg"], "pixel phải còn");
     assert.ok(
-      content.some((p) => p.type === "text" && /Mô tả ảnh đính kèm: vé số Đà Lạt 654321/.test(p.text!)),
+      content.some((p) => p.type === "text" && /Máy đọc ảnh phụ mô tả ảnh đính kèm \(có thể đọc sai dấu ở tên riêng, chữ hiếm\): vé số Đà Lạt 654321/.test(p.text!)),
       "mô tả phải kèm theo",
     );
   });

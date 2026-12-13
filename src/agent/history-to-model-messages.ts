@@ -140,7 +140,7 @@ export function historyToModelMessages(
       if (rendering) {
         const description = rendering.describe(relPath);
         if (description) {
-          parts.push({ type: "text", text: `[Mô tả ảnh đính kèm: ${description}]` });
+          parts.push({ type: "text", text: `[Máy đọc ảnh phụ mô tả ảnh đính kèm (có thể đọc sai dấu ở tên riêng, chữ hiếm): ${description}]` });
         }
         // describe (keepPixels=false): model chính mù, pixel là rác tốn token
         if (!rendering.keepPixels) continue;

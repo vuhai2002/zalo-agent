@@ -152,7 +152,7 @@ describe("buildCurrentTurnContent", () => {
     );
 
     assert.equal(parts.filter((p) => p.type === "file").length, 0);
-    assert.match(parts[0]!.text!, /Mô tả ảnh người dùng vừa gửi: vé số Đà Lạt 111222/);
+    assert.match(parts[0]!.text!, /Máy đọc ảnh phụ mô tả ảnh người dùng vừa gửi \(có thể đọc sai dấu ở tên riêng, chữ hiếm\): vé số Đà Lạt 111222/);
   });
 
   it("describe: sidecar không mô tả được -> note lỗi trung thực, không im lặng", async () => {
@@ -183,7 +183,7 @@ describe("buildCurrentTurnContent", () => {
 
     assert.equal(parts.filter((p) => p.type === "file").length, 1, "pixel phải còn");
     assert.ok(
-      parts.some((p) => p.type === "text" && /Mô tả ảnh người dùng vừa gửi: hóa đơn 500k/.test(p.text!)),
+      parts.some((p) => p.type === "text" && /Máy đọc ảnh phụ mô tả ảnh người dùng vừa gửi \(có thể đọc sai dấu ở tên riêng, chữ hiếm\): hóa đơn 500k/.test(p.text!)),
       "mô tả phải kèm theo",
     );
   });

@@ -8,6 +8,7 @@ import { createGetDatetimeTool } from "./get-datetime-tool.js";
 import { createGetGroupInfoTool } from "./get-group-info-tool.js";
 import { createKbSearchTool } from "./kb-search-tool.js";
 import { createReadImageTool } from "./read-image-tool.js";
+import { createChepChuAnhTool } from "./chep-chu-anh-tool.js";
 import type { ToolDefinition } from "./tool-catalog-types.js";
 import { createWebFetchTool } from "./web-fetch-tool.js";
 import { createWebSearchTool } from "./web-search-tool.js";
@@ -60,6 +61,18 @@ export const READ_TOOL_DEFINITIONS: ToolDefinition[] = [
     // Lượt theo lịch không có ảnh nào để mà nhìn kỹ lại
     runsInScheduledTurn: false,
     build: (ctx) => createReadImageTool(ctx),
+  },
+  {
+    key: "chep_chu_anh",
+    label: "Chép chữ trong ảnh",
+    description:
+      "Chép nguyên văn chữ trong ảnh để người dùng sao chép: hai model đọc độc lập rồi so từng chữ, chỗ lệch được đánh dấu cho người dùng kiểm",
+    group: "read",
+    // Dùng chung cấu hình đọc ảnh của "Nhìn kỹ ảnh" (model phụ) + model chính nếu nó đọc được ảnh
+    available: () => isSidecarConfigured(),
+    unavailableHint: "Cấu hình model sidecar đọc ảnh ở Settings của \"Nhìn kỹ ảnh\"",
+    runsInScheduledTurn: false,
+    build: (ctx) => createChepChuAnhTool(ctx),
   },
   {
     key: "doc_file",

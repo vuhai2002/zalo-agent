@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { EvalCase } from "./eval-case-type.js";
 
 /**
@@ -40,5 +42,29 @@ export async function gieoLichSu(accountId: string, threadId: string, lichSu: No
         : { dinhDang: t.duoi === "xlsx" ? "xlsx" : t.duoi === "docx" ? "docx" : "pdf", soTrang: 1, noiDung: [{ nhan: "Trang 1", chu: t.noiDung, nguon: "chu" }], trangDaOcr: [] },
       now,
     );
+  }
+}
+
+/**
+ * Thay `persistBatchImages` trong eval: chép ảnh fixture vào thư mục media của DB tạm và gắn `localPath`,
+ * thay vì tải từ CDN Zalo. Ảnh được ghi vào lịch sử y như lượt thật (`ganAnhVaoHistory` chạy sau đó).
+ */
+export function chepAnhGuiKem(
+  dataDir: string,
+  c: Pick<EvalCase, "ten" | "anhGuiKem">,
+  msgs: { images: { url: string; localPath?: string }[] }[],
+  /** `EVAL_ANH_THAY`: đo ẢNH THẬT trên máy mà không đưa nó vào repo - thay mọi ảnh của ca bằng tệp này */
+  anhThay?: string,
+): void {
+  const ds = anhThay ? (c.anhGuiKem ?? []).map(() => anhThay) : (c.anhGuiKem ?? []);
+  for (const m of msgs) {
+    m.images.forEach((anh, i) => {
+      const nguon = ds[i];
+      if (!nguon) return;
+      const rel = `media/eval/${c.ten}-${i}${path.extname(nguon)}`;
+      fs.mkdirSync(path.join(dataDir, "media/eval"), { recursive: true });
+      fs.copyFileSync(path.resolve(nguon), path.join(dataDir, rel));
+      anh.localPath = rel;
+    });
   }
 }

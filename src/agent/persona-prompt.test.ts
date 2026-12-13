@@ -424,3 +424,14 @@ describe("buildSystemPrompt - tin tới lúc hệ thống gián đoạn", () => 
     }
   });
 });
+
+describe("buildSystemPrompt - luật chép nguyên văn", () => {
+  it("prompt chung mang luật chép nguyên văn + giữ bản người dùng tự soạn, đứng sau luật tô màu", async () => {
+    const { KHOI_CHEP_NGUYEN_VAN } = await import("./persona-chep-nguyen-van.js");
+    const text = prompt.buildSystemPrompt(AGENT, MSG, undefined, account([]));
+    assert.ok(text.includes(KHOI_CHEP_NGUYEN_VAN), "thiếu khối chép nguyên văn");
+    assert.ok(text.indexOf(KHOI_CHEP_NGUYEN_VAN) > text.indexOf("Tô màu và gạch chân CHỈ khi"), "phải đứng sau luật trình bày để nói được 'luật ở trên KHÔNG áp'");
+    assert.match(KHOI_CHEP_NGUYEN_VAN, /chep_chu_anh/);
+    assert.match(KHOI_CHEP_NGUYEN_VAN, /bản TỰ SOẠN/);
+  });
+});

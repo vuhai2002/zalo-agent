@@ -6,7 +6,7 @@ import { inBang, type KetQuaCase } from "./eval-report.js";
 import { dungGocNhinDinhDang } from "./eval-formatting-view.js";
 import { chamCase, phatHienLuotHong } from "./eval-assert.js";
 import { chayLuotTheoLich, type KetQuaLuotTheoLich } from "./chay-luot-theo-lich.js";
-import { gieoLichSu } from "./gieo-lich-su-eval.js";
+import { chepAnhGuiKem, gieoLichSu } from "./gieo-lich-su-eval.js";
 
 /**
  * `pnpm eval` - chạy bộ case với MODEL THẬT.
@@ -94,6 +94,14 @@ async function main(): Promise<void> {
     }
   }
 
+  // `EVAL_SIDECAR_MODEL=cx/...`: bật model phụ đọc ảnh như production (chế độ ảnh "hybrid" với model
+  // combo) - không bật thì eval chỉ đo model chính tự nhìn ảnh, KHÁC đường production. Dùng chung router + khóa LLM.
+  if (process.env.EVAL_SIDECAR_MODEL && process.env.LLM_BASE_URL && process.env.LLM_API_KEY) {
+    const vision = await import("../src/config/runtime-vision-settings.js");
+    vision.updateVisionSettings({ sidecarBaseUrl: process.env.LLM_BASE_URL, sidecarApiKey: process.env.LLM_API_KEY, sidecarModel: process.env.EVAL_SIDECAR_MODEL });
+    console.log(`Model phụ đọc ảnh: ${process.env.EVAL_SIDECAR_MODEL}`);
+  }
+
   const accountStore = await import("../src/config/account-store.js");
   const agentStore = await import("../src/config/agent-store.js");
   const threadStore = await import("../src/conversation/thread-store.js");
@@ -179,7 +187,7 @@ async function main(): Promise<void> {
           senderId: "eval-user",
           senderName: "Người dùng eval",
           text: c.tinNhan,
-          images: [],
+          images: (c.anhGuiKem ?? []).map((_, i) => ({ url: `https://f.zdn.vn/eval/${c.ten}-${i}.png` })),
           msgId: `m-${c.ten}`,
           cliMsgId: `c-${c.ten}`,
           isSelf: false,
@@ -222,7 +230,9 @@ async function main(): Promise<void> {
         if (c.chayTheoLich) {
           theoLich = await chayLuotTheoLich({ account: config, api: fake.api, threadId, laNhom: Boolean(c.laNhom), payload: c.tinNhan });
         } else {
-          await processor.processBatch(config, kenhCaNhan(fake.api), batch as never);
+          await processor.processBatch(config, kenhCaNhan(fake.api), batch as never, {
+            persistImages: async (_acc, msgs) => chepAnhGuiKem(env.dataDir, c, msgs as never, process.env.EVAL_ANH_THAY),
+          });
         }
       } catch (err) {
         loiChay = err instanceof Error ? err.message : String(err);

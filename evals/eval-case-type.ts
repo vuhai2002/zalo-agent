@@ -84,6 +84,11 @@ export type EvalCase = {
   lyDo: string;
   /** Người dùng nhắn gì */
   tinNhan: string;
+  /**
+   * Ảnh gửi kèm tin hiện tại (đường dẫn tính từ gốc repo, dữ liệu TỰ CHẾ). Thay bước tải ảnh từ CDN Zalo
+   * bằng chép tệp vào thư mục media của DB tạm - phần còn lại đi đúng đường lượt thật.
+   */
+  anhGuiKem?: string[];
   /** Persona riêng cho case này; bỏ trống thì dùng persona rỗng (chỉ có BASE_PERSONA) */
   persona?: string;
   /** Tool TẮT cho agent của case này - dùng thử nhánh "agent hẹp tool" */

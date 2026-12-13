@@ -6656,3 +6656,16 @@ chờ chủ bot duyệt), lượt đầu tô màu mọi nhãn khi chính bot đ�
    kiểm trên trình duyệt.
 
 Còn để sau: sticker và cảm xúc chưa vào lịch sử; ô trích dẫn trên tin BOT trả lời trong nhóm.
+
+## V3.39 - Chép chữ trong ảnh nguyên văn + giữ bản người dùng tự soạn (2026-12-13)
+
+1. Ca thật (12/12): ảnh bảng danh sách + "note ra để tui copy" -> bot chèn emoji, đổi tiêu đề, viết hoa
+   chữ thường, chép "Tĩnh" thành "Tịnh". Truy trace: chế độ ảnh hybrid, model phụ đọc sai, model chính
+   chép theo. Eval cũ không bật model phụ nên đo SAI đường production - đã thêm `EVAL_SIDECAR_MODEL`.
+2. Luật chép nguyên văn (không trang trí, không sửa tên riêng) ăn ngay: emoji 0/5, giữ hoa thường 5/5.
+   Luật "đối chiếu rồi đánh dấu" bằng lời KHÔNG ăn (0/5) - thêm tool `chep_chu_anh` (hai model đọc,
+   máy so): ảnh thật 9/10 đúng hoặc đánh dấu, ảnh giả 5/5.
+3. Bản người dùng tự soạn: giữ lời lẽ + số điện thoại + tên hội 4/4, không emoji trong thư gửi Quý Thầy.
+4. Không hồi quy: 17/17 ca trình bày, tô màu, hỏi lại, tin trả lời.
+
+Còn: 1/10 lần vẫn chép trơn "Tịnh" - chưa rõ do cả hai model cùng đọc sai hay model chính bỏ dạng A/B (lần đó không in trace). Hướng tiếp: người đọc thứ ba để bỏ phiếu.

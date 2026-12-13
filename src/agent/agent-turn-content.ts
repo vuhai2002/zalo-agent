@@ -238,7 +238,7 @@ export async function buildCurrentTurnContent(
       if (imageMode === "describe" || imageMode === "hybrid") {
         const description = await describeImage({ ...downloaded, cacheKey: image.localPath });
         if (description) {
-          parts.push({ type: "text", text: `[Mô tả ảnh người dùng vừa gửi: ${description}]` });
+          parts.push({ type: "text", text: `[Máy đọc ảnh phụ mô tả ảnh người dùng vừa gửi (có thể đọc sai dấu ở tên riêng, chữ hiếm): ${description}]` });
         } else if (imageMode === "describe") {
           // describe mà không mô tả được = model chính hoàn toàn mù ảnh này
           parts.push({ type: "text", text: DESCRIBE_FAILED_NOTE });

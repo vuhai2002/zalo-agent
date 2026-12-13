@@ -52,6 +52,7 @@ export function inBang(kq: KetQuaCase[]): void {
     for (const l of r.lyDoHong) console.log(`  - ${l}`);
     // In cả câu trả lời: gần như lần nào cũng cần đọc nó để biết model đang
     // nghĩ gì, mà đi tìm trong log thì mất công
-    console.log(`  Bot trả lời: ${JSON.stringify(r.traLoi.slice(0, 300))}`);
+    // `EVAL_IN_TRA_LOI=day-du`: in đủ - ca chép nguyên văn phải đọc cả câu mới chấm được bằng mắt
+    console.log(`  Bot trả lời: ${JSON.stringify(process.env.EVAL_IN_TRA_LOI === "day-du" ? r.traLoi : r.traLoi.slice(0, 300))}`);
   }
 }

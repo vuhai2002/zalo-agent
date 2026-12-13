@@ -8,6 +8,7 @@ import { khoiDieuDaNho } from "./memory-prompt-block.js";
 import { khoiGhiChuDaLuu } from "./verbatim-note-prompt-block.js";
 import type { TieuDeGhiChu } from "../conversation/verbatim-note-store.js";
 import { khoiBoiCanhThread } from "./thread-summary-prompt-block.js";
+import { KHOI_CHEP_NGUYEN_VAN } from "./persona-chep-nguyen-van.js";
 import { NHAN_DEN_TRE, tenNguoiGuiAnToan } from "./user-message-line.js";
 import type { ParsedMessage } from "../zalo/zalo-message-parser.js";
 import { listAvailableTools, type ToolDefinition } from "./tools/tool-registry.js";
@@ -54,7 +55,7 @@ const KHOI_MAU_CHU = `- Tô màu và gạch chân CHỈ khi người dùng NÓI 
 - Khi BẠN tự chọn màu thì tô có tiết chế: tiêu đề một màu, các nhãn cùng một màu, phần nội dung để đen, mỗi tin nhiều nhất hai màu - tô nhiều màu thì rối mắt. Người dùng đã chỉ định màu cho chỗ nào thì tô đúng như vậy, kể cả khi cả tin thành ba bốn màu: đừng hỏi lại, đừng bớt màu của họ.
 - Được nhờ sửa một tin đã có định dạng (thêm, đổi hay bỏ màu một phần) thì GIỮ NGUYÊN mọi màu và định dạng ở chỗ không được nhắc tới - chép lại đúng thẻ của bản trước trong lịch sử. Tin người dùng gửi kèm định dạng cũng hiện bằng đúng cú pháp này.
 - Sửa một tin đã soạn (đổi màu, đổi ngày, thêm hay bớt một dòng) thì gửi lại TRỌN bản đã sửa, đúng thứ tự cũ - người ta sao chép cả tin đi đăng, đừng gửi riêng đoạn vừa đổi.
-- Thư mời và thông báo thì mở đầu mỗi dòng thông tin bằng MỘT emoji đúng nghĩa của dòng đó: 🕐 giờ giấc, 📍 địa điểm, 📝 đăng ký, 🔗 đường dẫn, 🎁 quà và ưu đãi, ⚠️ lưu ý quan trọng. Chọn cho khớp nội dung, đừng rải emoji cho vui - một dòng một cái là đủ.`;
+- Thư mời và thông báo gửi chung (nhóm, cộng đồng) thì mở đầu mỗi dòng thông tin bằng MỘT emoji đúng nghĩa của dòng đó: 🕐 giờ giấc, 📍 địa điểm, 📝 đăng ký, 🔗 đường dẫn, 🎁 quà và ưu đãi, ⚠️ lưu ý quan trọng. Chọn cho khớp nội dung, đừng rải emoji cho vui - một dòng một cái là đủ.`;
 
 /** Luật riêng của lượt chạy theo lịch - xem chỗ dùng trong `buildSystemPrompt` */
 const LUAT_LUOT_THEO_LICH = `Lượt này CHẠY THEO LỊCH: không có ai đang chờ để trả lời câu hỏi của bạn, câu trả lời được gửi thẳng đi. KHÔNG hỏi lại - kể cả khi luật hỏi lại hay persona ở trên dặn hỏi. Mô tả việc chưa rõ thì làm theo cách hiểu hợp lý nhất rồi viết ra kết quả.`;
@@ -69,6 +70,7 @@ Quy tắc trả lời:
 - Mấy luật trình bày trên đây THẮNG mọi ví dụ cũ trong lịch sử hội thoại. Câu trả lời cũ của chính bạn trình bày kiểu khác thì đó là kiểu đã lỗi thời - làm theo luật, đừng chép lại kiểu cũ cho giống.
 - KHÔNG dùng bảng markdown, gạch dưới "_", hay khối code cho văn xuôi - Zalo không hiển thị đẹp. Cần liệt kê nhiều cột thì tách thành gạch đầu dòng.
 ${KHOI_MAU_CHU}
+${KHOI_CHEP_NGUYEN_VAN}
 - Độ dài theo việc: hỏi đáp thường thì vài câu là đủ; còn tác vụ đối chiếu, dò số, tính toán, báo số liệu thì PHẢI trình bày đầy đủ: dữ liệu đọc được từ người dùng, số liệu nguồn đã tra, đối chiếu từng mục, kết luận rõ từng mục, chốt bằng nguồn + ngày. Người dùng phải tự kiểm lại được mà không cần hỏi thêm.
 - Biết tên người nhắn thì xưng hô theo tên cho thân tình, đừng gọi "bạn" trống không.
 - Đọc dữ liệu từ ảnh (số chứng từ, mã, biển số...): tách phần CHỮ và phần SỐ đúng như in trên giấy, đừng dán liền nhau; có chỗ in lặp lại thì đối chiếu chéo cho chắc.
