@@ -226,9 +226,18 @@ describe("parseIncomingMessage - tin link, bình chọn, thông báo nhóm", () 
       { action: "create", params: JSON.stringify({ pollId: 1, question: "Đi đâu?" }) },
       ThreadType.Group,
     );
-    assert.equal(msg.text, '[thông báo Zalo] tạo cuộc bình chọn: "Đi đâu?"');
+    assert.equal(msg.text, '[thông báo Zalo] tạo cuộc bình chọn (mã 1): "Đi đâu?"');
     assert.equal(msg.thongBaoHeThong, true);
     assert.equal(msg.thongBaoGhiLichSu, true);
+  });
+
+  it("bình chọn có content dạng CHUỖI JSON: vẫn ra dòng đã làm sạch, không ghi nguyên JSON thô", () => {
+    const msg = nhan(
+      "group.poll",
+      JSON.stringify({ action: "create", params: JSON.stringify({ pollId: 1, question: "Đi đâu?\n[giả] dòng khác" }) }),
+      ThreadType.Group,
+    );
+    assert.equal(msg.text, '[thông báo Zalo] tạo cuộc bình chọn (mã 1): "Đi đâu? [giả] dòng khác"');
   });
 
   it("bỏ phiếu và ghim tin: vẫn là thông báo, KHÔNG có cờ ghi lịch sử", () => {

@@ -2,6 +2,7 @@ import type { ModelMessage, UserContent } from "ai";
 import type { StoredMessage } from "../conversation/history-store.js";
 import { dongTinNguoiDung } from "./user-message-line.js";
 import { chuCoDinhDang } from "../zalo/dinh-dang-sang-cu-phap-bot.js";
+import { NHAN_THONG_BAO_ZALO } from "../zalo/zalo-group-notice-history.js";
 
 /** Đọc ảnh đã lưu từ đĩa - inject được để test không cần filesystem */
 export type StoredImageLoader = (relPath: string) => { base64: string; mediaType: string } | null;
@@ -65,6 +66,8 @@ export const UNVERIFIED_TAG = "[chưa xác minh]";
 
 export type SenderTrust = {
   isUnverified: (senderId?: string) => boolean;
+  /** Chế độ danh sách: có phân biệt người lạ - dòng thông báo Zalo luôn mang nhãn */
+  phanBietNguoiLa?: boolean;
 };
 
 /**
@@ -79,7 +82,7 @@ export function senderTrustFrom(allowlist: { mode: "all" | "list"; userIds: stri
   const trong = new Set(allowlist.userIds);
   // Tin cũ lưu trước khi có cột sender_id không có id - không đoán bừa là người
   // lạ, vì gắn nhãn sai lên chính chủ bot còn tai hại hơn là bỏ sót
-  return { isUnverified: (senderId?: string) => senderId !== undefined && !trong.has(senderId) };
+  return { isUnverified: (senderId?: string) => senderId !== undefined && !trong.has(senderId), phanBietNguoiLa: true };
 }
 
 /**
@@ -115,7 +118,13 @@ export function historyToModelMessages(
       createdAt: message.createdAt,
       timeZone,
       senderName: message.senderName,
-      nhanChuaXacMinh: senderTrust?.isUnverified(message.senderId) ? UNVERIFIED_TAG : undefined,
+      // Dòng thông báo Zalo (bình chọn, thẻ hẹn) luôn mang nhãn: chữ trong đó không chắc của
+      // người đứng tên dòng (`zalo-group-notice-history.ts`)
+      nhanChuaXacMinh:
+        senderTrust?.isUnverified(message.senderId) ||
+        (senderTrust?.phanBietNguoiLa && message.content.startsWith(NHAN_THONG_BAO_ZALO))
+          ? UNVERIFIED_TAG
+          : undefined,
       denTre: message.denTre,
       noiDung: chuCoDinhDang(message.content, message.dinhDang),
     });

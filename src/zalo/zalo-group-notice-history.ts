@@ -24,7 +24,14 @@ import { locKyTuAn } from "../agent/tools/tag-ky-tu-an.js";
  * Module THUẦN.
  */
 
-const NHAN = "[thông báo Zalo]";
+/**
+ * Tiền tố của mọi dòng thông báo ghi lịch sử. `history-to-model-messages.ts` dựa vào nó để gắn
+ * nhãn `[chưa xác minh]` cho dòng thông báo (chế độ allowlist danh sách): chữ trong thông báo
+ * KHÔNG chắc của người đứng tên dòng - người khóa bình chọn không phải người viết câu hỏi, tên
+ * hẹn có thể do người khác sửa. Người tin cậy gõ đúng tiền tố này chỉ bị gắn nhãn thừa - vô hại.
+ */
+export const NHAN_THONG_BAO_ZALO = "[thông báo Zalo]";
+const NHAN = NHAN_THONG_BAO_ZALO;
 
 function docObject(v: unknown): Record<string, unknown> | null {
   if (v && typeof v === "object" && !Array.isArray(v)) return v as Record<string, unknown>;
@@ -42,7 +49,8 @@ const TRAN_KY_TU = 300;
 function sach(v: unknown): string {
   if (typeof v !== "string" && typeof v !== "number") return "";
   // Gom mọi khoảng trắng + ký tự điều khiển thành MỘT dấu cách: không còn cách nào sang dòng mới
-  const motDong = locKyTuAn(String(v)).replace(/[\p{Cc}\s]+/gu, " ").trim();
+  // Ngoặc kép đổi thành nháy đơn: chuỗi nằm trong cặp "..." của dòng, không được tự đóng nó
+  const motDong = locKyTuAn(String(v)).replace(/[\p{Cc}\s]+/gu, " ").replace(/"/g, "'").trim();
   const kyTu = Array.from(motDong);
   return kyTu.length <= TRAN_KY_TU ? motDong : `${kyTu.slice(0, TRAN_KY_TU).join("").trimEnd()}...`;
 }
@@ -60,8 +68,14 @@ export function dongThongBaoNhom(msgType: string, content: unknown): string | nu
   if (msgType === "group.poll") {
     const hanhDong = HANH_DONG_BINH_CHON[typeof c.action === "string" ? c.action : ""];
     if (!hanhDong) return null;
-    const cauHoi = sach(docObject(c.params)?.question);
-    return cauHoi ? `${NHAN} ${hanhDong}: "${cauHoi}"` : `${NHAN} ${hanhDong}`;
+    const params = docObject(c.params);
+    // Mã ngắn (đuôi pollId do máy chủ cấp) để nối dòng khóa với dòng tạo
+    const ma = String(params?.pollId ?? "").replace(/\D/g, "").slice(-6);
+    const tieuDe = `${NHAN} ${hanhDong}${ma ? ` (mã ${ma})` : ""}`;
+    // Dòng KHÓA không chép câu hỏi: dòng đứng tên người KHÓA, còn câu hỏi là chữ của người TẠO -
+    // chép sang là đưa chữ của người lạ vào lịch sử dưới tên admin (rà soát tái hiện)
+    const cauHoi = c.action === "create" ? sach(params?.question) : "";
+    return cauHoi ? `${tieuDe}: "${cauHoi}"` : tieuDe;
   }
 
   if (msgType === "chat.ecard") {

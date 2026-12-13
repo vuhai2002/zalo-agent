@@ -164,11 +164,13 @@ export function parseIncomingMessage(
   const laThongBao = laThongBaoHeThong(msgType, content);
   const dongThongBao = laThongBao ? dongThongBaoNhom(msgType, content) : null;
 
-  if (typeof content === "string") {
-    text = content;
-  } else if (dongThongBao) {
-    // Bình chọn / giờ hẹn của nhóm: dòng có nhãn để GHI lịch sử (allowlist không cho trả lời)
+  if (dongThongBao) {
+    // Bình chọn / giờ hẹn của nhóm: dòng có nhãn để GHI lịch sử (allowlist không cho trả lời).
+    // Đứng TRƯỚC nhánh chuỗi: content dạng chuỗi JSON thì `dongThongBaoNhom` vẫn đọc được, mà
+    // nhánh chuỗi sẽ ghi nguyên JSON thô, bỏ qua làm sạch và trần độ dài
     text = dongThongBao;
+  } else if (typeof content === "string") {
+    text = content;
   } else if (tinLink) {
     // Tin link: `title ?? description` của nhánh chung ra RỖNG khi title là "" - xem module
     text = tinLink;

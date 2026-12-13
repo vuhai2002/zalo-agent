@@ -237,6 +237,30 @@ describe("đánh dấu người ngoài allowlist", () => {
     assert.match(String(ra[0]!.content), /\[chưa xác minh\]/);
   });
 
+  it("dòng thông báo Zalo luôn mang nhãn, kể cả khi người đứng tên dòng ở trong danh sách", () => {
+    // Người khóa bình chọn / người gửi thẻ hẹn không chắc là người viết chữ trong đó
+    const trust = senderTrustFrom({ mode: "list", userIds: ["chu-bot"] });
+    const ra = historyToModelMessages(
+      [{ role: "user", content: '[thông báo Zalo] tới giờ hẹn của nhóm: "Họp"', senderName: "Hải", senderId: "chu-bot" }],
+      0,
+      khongAnh,
+      TZ,
+      undefined,
+      trust,
+    );
+    assert.match(String(ra[0]!.content), /\[chưa xác minh\] Hải/);
+    // Chế độ "all": không gắn nhãn ai, kể cả dòng thông báo
+    const tatCa = historyToModelMessages(
+      [{ role: "user", content: '[thông báo Zalo] tới giờ hẹn của nhóm: "Họp"', senderName: "Hải", senderId: "chu-bot" }],
+      0,
+      khongAnh,
+      TZ,
+      undefined,
+      senderTrustFrom({ mode: "all", userIds: [] }),
+    );
+    assert.doesNotMatch(String(tatCa[0]!.content), /chưa xác minh/);
+  });
+
   it("người TRONG danh sách không bị gắn nhãn", () => {
     const trust = senderTrustFrom({ mode: "list", userIds: ["chu-bot"] });
     const ra = historyToModelMessages(
