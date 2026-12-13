@@ -93,6 +93,11 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   markdown khớp luôn dòng chỉ có dấu gạch, nên mọi bản bot gửi đều mất đường kẻ người dùng
   đặt, kể cả khi họ nhắc rõ. Nay chỉ bỏ dòng có dấu `|`. Regex cũ còn chạy bậc hai (dòng
   25.600 dấu gạch mất 2 giây) - viết lại cho tuyến tính.
+- **Quá tải / tràn ngữ cảnh sau khi tool đã chạy không còn chạy lại cả lượt.** Trước đây hai
+  nhánh chữa lỗi này gọi lại lượt từ đầu kể cả khi các bước trước đã gửi file, vẽ ảnh hay đặt
+  lịch - người dùng có thể nhận hai lần. Nay dựng câu trả lời từ các bước đã xong rồi chạy lượt
+  chốt không cấp công cụ (như nhánh hết giờ vẫn làm); tràn ngữ cảnh thì lượt chốt cắt còn nửa
+  ngân sách. Chưa xong bước nào thì vẫn thử lại một lần như cũ.
 - **Luật prompt sau đợt chạy lại hội thoại thật.** Màu người dùng chỉ định thắng luật "mỗi
   tin nhiều nhất hai màu" (luật đó giờ chỉ áp khi bot tự chọn màu - trước bot hỏi lại hoặc bỏ
   màu thứ ba người dùng đã nói rõ). Sửa một tin đã soạn thì gửi lại trọn bản, không gửi riêng

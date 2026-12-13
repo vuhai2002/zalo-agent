@@ -378,6 +378,12 @@ export async function runAgentTurn({
   // Số step ĐÃ XONG của lần `runOnce` gần nhất - nhánh "stream thiếu finish"
   // chỉ được chạy lại khi bằng 0 (xem chỗ dùng).
   let soStepXongLanCuoi = 0;
+  // Chính các step đó - nhánh chữa quá tải / tràn ngữ cảnh cứu bằng chúng thay vì
+  // chạy lại cả lượt khi tool ĐÃ chạy (xem `chuaLoiProvider`).
+  let stepsLanCuoi: StepResult<ReturnType<typeof buildAgentTools>>[] = [];
+  // Lượt chốt sau khi provider báo tràn ngữ cảnh phải cắt sâu hơn ngân sách thường:
+  // ước lượng của mình vừa được chứng minh là lạc quan, cắt theo mức cũ là chốt cũng 400.
+  let chiaNganSachChot = 1;
 
   // `streamText` chứ không phải `generateText`: request non-stream buộc router
   // gom trọn câu trả lời rồi mới gửi byte đầu, mà Cloudflare trước 9Router cắt
@@ -405,6 +411,7 @@ export async function runAgentTurn({
     // (xem `stream-cut-recovery.ts`). Dựng mới mỗi lần chạy như bộ bắt lỗi.
     const stepsXong: StepResult<typeof toolSet>[] = [];
     soStepXongLanCuoi = 0;
+    stepsLanCuoi = stepsXong;
     return chayStream(
       (onError) =>
         streamText({
@@ -543,7 +550,7 @@ export async function runAgentTurn({
     const { tinNhan: phanCatDuoc, daCat: daCatChot } = catNguCanhTheoNganSach({
       tinNhan: [...truocCauHoi, ...daLam],
       // Chừa sẵn chỗ cho phần đuôi không bao giờ bị cắt
-      tranToken: Math.max(0, nganSachAnToan(tranToken) - chuaChoSan),
+      tranToken: Math.max(0, Math.floor(nganSachAnToan(tranToken) / chiaNganSachChot) - chuaChoSan),
       soTinBaoVeCuoi: 1,
       coAnh: getTuning("ZALO_IMAGE_QUALITY"),
     });
@@ -629,6 +636,21 @@ export async function runAgentTurn({
       // gấp ba rồi vẫn hỏng. Ném ra để caller trả câu nói rõ đây là chuyện cấu
       // hình, không phải trục trặc thoáng qua.
       throw err;
+    }
+
+    // Quá tải / tràn ngữ cảnh khi lượt hỏng ĐÃ xong step: tool của các step đó đã chạy
+    // (có khi đã gửi file, vẽ ảnh, đặt lịch). Chạy lại cả lượt là làm lại tác dụng phụ -
+    // người dùng nhận hai lần. Cứu như nhánh hết giờ: dựng kết quả từ step đã xong rồi
+    // vào lượt chốt không cấp tool. Chưa xong step nào thì giữ cách cũ bên dưới.
+    if ((loai === "rate_limit" || loai === "context_overflow") && stepsLanCuoi.length > 0) {
+      if (loai === "rate_limit") {
+        const cho = giayChoLai(err) ?? 5;
+        await new Promise((r) => setTimeout(r, cho * 1000));
+      } else {
+        chiaNganSachChot = 2;
+      }
+      log.warn({ loai, steps: stepsLanCuoi.length }, "Lỗi provider sau khi tool đã chạy - chốt bằng các step đã xong");
+      return ketQuaTuStepDaXong(stepsLanCuoi);
     }
 
     if (loai === "rate_limit") {

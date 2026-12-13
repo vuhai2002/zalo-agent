@@ -321,6 +321,86 @@ describe("runAgentTurn - chữa theo loại lỗi provider", () => {
     }
   });
 
+  it("tràn ngữ cảnh SAU khi tool đã chạy: KHÔNG chạy lại cả lượt, cứu bằng step đã xong rồi chốt", async () => {
+    // Bản cũ gọi lại runOnce từ đầu: tool của step 1 (gửi file, vẽ ảnh...) chạy LẠI lần
+    // nữa và người dùng nhận hai lần. Đúng: dựng kết quả từ step đã xong, vào lượt chốt.
+    let lan = 0;
+    const { ket, calls } = await chayLuot([
+      () => {
+        lan++;
+        if (lan === 1) return goiTool();
+        if (lan === 2) return loiApi(400, "prompt is too long: 210000 tokens");
+        return traLoi("Chốt từ những gì đã tra được.");
+      },
+    ]);
+    assert.equal(calls.length, 3, "1 step xong + 1 lần tràn + 1 lượt chốt");
+    assert.equal(calls[2]!.tools?.length ?? 0, 0, "lần gọi sau lỗi phải là LƯỢT CHỐT không tool, không phải chạy lại cả lượt");
+    assert.match(promptText(calls[2]!), /hết lượt gọi công cụ/);
+    assert.equal(ket.text, "Chốt từ những gì đã tra được.");
+  });
+
+  it("lượt chốt sau tràn ngữ cảnh cắt SÂU hơn lần gọi đầu (nửa ngân sách)", async () => {
+    // Provider vừa nói thẳng là quá dài: chốt theo ngân sách cũ là gửi lại đúng cỡ vừa bị
+    // từ chối (cộng thêm phần tool) và lại 400 - mất trắng câu trả lời.
+    const threadId = "thread-tran-sau-tool";
+    for (let i = 0; i < 12; i++) {
+      history.appendMessage(account.id, threadId, {
+        role: "user",
+        content: `tin dài số ${i} `.repeat(200),
+        senderName: "Hải",
+        senderId: "user-1",
+      });
+    }
+    tuning.setTuning("LLM_CONTEXT_WINDOW", 20_000);
+    try {
+      let lan = 0;
+      const { calls } = await chayLuot(
+        [
+          () => {
+            lan++;
+            if (lan === 1) return goiTool();
+            if (lan === 2) return loiApi(400, "prompt is too long: 210000 tokens");
+            return traLoi("chốt");
+          },
+        ],
+        [{ ...tinNhan(), threadId }],
+      );
+      assert.equal(calls.length, 3);
+      assert.ok(
+        calls[2]!.prompt.length < calls[0]!.prompt.length,
+        `lượt chốt phải gửi ít tin hơn lần đầu: ${calls[0]!.prompt.length} -> ${calls[2]!.prompt.length}`,
+      );
+    } finally {
+      tuning.setTuning("LLM_CONTEXT_WINDOW", null);
+    }
+  });
+
+  it("quá tải SAU khi tool đã chạy: chờ rồi chốt bằng step đã xong, không chạy lại tool", async () => {
+    let lan = 0;
+    const loi429 = () =>
+      new APICallError({
+        message: "Rate limit exceeded",
+        url: "https://router.test/v1/chat/completions",
+        requestBodyValues: {},
+        statusCode: 429,
+        responseHeaders: { "retry-after": "0" },
+        responseBody: "Rate limit exceeded",
+      });
+    const { ket, calls } = await chayLuot([
+      () => {
+        lan++;
+        if (lan === 1) return goiTool();
+        // SDK tự thử 3 lần (maxRetries 2) rồi mới tới nhánh chữa
+        if (lan <= 4) return loi429();
+        return traLoi("Chốt sau khi hết quá tải.");
+      },
+    ]);
+    const sauLoi = calls.slice(4);
+    assert.equal(sauLoi.length, 1, `sau lỗi chỉ được một lượt chốt, nhận ${sauLoi.length} lần gọi`);
+    assert.equal(sauLoi[0]!.tools?.length ?? 0, 0, "phải là lượt chốt không tool");
+    assert.equal(ket.text, "Chốt sau khi hết quá tải.");
+  });
+
   it("5xx vẫn ném ra ngoài cho caller báo người dùng, không nuốt", async () => {
     await assert.rejects(chayLuot([() => loiApi(503, "Upstream unavailable")]));
   });
@@ -531,21 +611,40 @@ describe("runAgentTurn - chạm trần step", () => {
       warnings: [],
     });
 
+    // Đường dựng lại SAU khi đã xong step: provider từ chối lượt có ảnh -> dựng lại không
+    // pixel. (Tràn ngữ cảnh / quá tải sau khi đã xong step nay KHÔNG chạy lại mà chốt bằng
+    // step đã xong - xem nhóm "chữa theo loại lỗi provider".)
+    const relPath = path.join("media", account.id, "thread-1", "anh-guard.jpg");
+    fs.mkdirSync(path.dirname(path.join(dataDir, relPath)), { recursive: true });
+    fs.writeFileSync(path.join(dataDir, relPath), Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]));
+    const batch = [{ ...tinNhan(), images: [{ url: "https://zalo/g.jpg", localPath: relPath }] }];
+    const tuChoiAnh = () =>
+      new APICallError({
+        message: "model không nhận ảnh",
+        url: "https://router/v1/chat",
+        requestBodyValues: {},
+        statusCode: 400,
+        isRetryable: false,
+      });
+
     tuning.setTuning("LLM_MAX_STEPS", 8);
     tuning.setTuning("TOOL_LOOP_SAME_ARGS_BLOCK", 2);
     try {
       let lan = 0;
-      const { calls } = await chayLuot([
-        () => {
-          lan++;
-          if (lan === 1) return goiSendFile(); // lần chạy 1: hỏng lần thứ nhất
-          if (lan === 2) return loiApi(400, "prompt is too long: 210000 tokens"); // -> dựng lại
-          if (lan === 3) return goiSendFile(); // lần chạy 2: lại hỏng, nhưng phải tính là LẦN ĐẦU
-          return traLoi("Không gửi được file, em nói thật với anh.");
-        },
-      ]);
+      const { calls } = await chayLuot(
+        [
+          () => {
+            lan++;
+            if (lan === 1) return goiSendFile(); // lần chạy 1: hỏng lần thứ nhất
+            if (lan === 2) return tuChoiAnh(); // -> dựng lại không pixel
+            if (lan === 3) return goiSendFile(); // lần chạy 2: lại hỏng, nhưng phải tính là LẦN ĐẦU
+            return traLoi("Không gửi được file, em nói thật với anh.");
+          },
+        ],
+        batch,
+      );
 
-      assert.equal(calls.length, 4, "1 step + lỗi tràn + 1 step của lần chạy mới + câu trả lời");
+      assert.equal(calls.length, 4, "1 step + lỗi từ chối ảnh + 1 step của lần chạy mới + câu trả lời");
       // Đây là chỗ phân biệt. Còn bộ đếm cũ thì lần hỏng ở call 3 là lần thứ
       // HAI -> chạm ngưỡng 2 -> guard chặn -> call 4 thành LƯỢT CHỐT (không
       // tool). Đã xóa đúng thì call 4 là lượt thường, vẫn được cấp tool.
