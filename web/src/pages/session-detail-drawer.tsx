@@ -3,8 +3,13 @@ import type { MessageItem, ThreadItem } from "../dashboard-api-client";
 import { api } from "../dashboard-api-client";
 import { useChotNen } from "../shared/backdrop-close-guard";
 import { useConfirmDialog } from "../shared/confirm-dialog";
-import { formatTime } from "../shared/ui-bits";
 import { SessionTraceView } from "./session-trace-view";
+import { SessionMessageBubble } from "./session-message/session-message-bubble";
+import { gopAlbumAnh } from "./session-message/gop-album-anh";
+import { chuHienThiCuaTin } from "./session-message/chu-hien-thi-cua-tin";
+
+/** Tin ảnh không chú thích - mới gộp được vào lưới album */
+const laTinChiCoAnh = (m: MessageItem) => Boolean(m.hienThi?.anh?.length) && !chuHienThiCuaTin(m).chu;
 
 /**
  * Drawer trượt từ phải: xem hội thoại của 1 thread, nút tải thêm tin cũ hơn.
@@ -216,7 +221,7 @@ export function SessionDetailDrawer({
 
         <div
           ref={khungCuon}
-          className={`flex-1 space-y-3 overflow-y-auto bg-canvas px-5 py-4 ${tab === "chat" ? "" : "hidden"}`}
+          className={`flex-1 space-y-2.5 overflow-y-auto bg-chat px-4 py-4 ${tab === "chat" ? "" : "hidden"}`}
         >
           {hasOlder && (
             <button
@@ -226,28 +231,8 @@ export function SessionDetailDrawer({
               Tải tin cũ hơn
             </button>
           )}
-          {messages.map((m) => (
-            <div key={m.id} className={m.role === "assistant" ? "flex justify-end" : "flex"}>
-              <div
-                className={`max-w-[80%] rounded-2xl px-4 py-2 text-[14px] ${
-                  m.role === "assistant"
-                    ? "rounded-br-md bg-zalo-500 text-white"
-                    : "rounded-bl-md border border-line bg-surface text-ink"
-                }`}
-              >
-                {m.role === "user" && m.senderName && (
-                  <div className="mb-0.5 text-[12px] font-medium text-zalo-600">{m.senderName}</div>
-                )}
-                <div className="whitespace-pre-wrap break-words">{m.content}</div>
-                <div
-                  className={`mt-1 text-right text-[10px] ${
-                    m.role === "assistant" ? "text-white/70" : "text-ink-soft/60"
-                  }`}
-                >
-                  {formatTime(m.createdAt)}
-                </div>
-              </div>
-            </div>
+          {gopAlbumAnh(messages, laTinChiCoAnh).map((k) => (
+            <SessionMessageBubble key={k.loai === "tin" ? k.tin.id : k.tin[0]!.id} tin={k.loai === "tin" ? [k.tin] : k.tin} />
           ))}
           {messages.length === 0 && (
             <p className="py-10 text-center text-[14px] text-ink-soft/60">Chưa có tin nhắn</p>

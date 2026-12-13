@@ -22,6 +22,11 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   Mọi trường của khối trích dẫn do client người trả lời tự khai, nên tin gốc có trong lịch sử thì
   người viết, giờ, nội dung lấy từ lịch sử; giờ khai vô lý bị bỏ.
 
+- **Trang Sessions hiện hội thoại như Zalo**: tin người khác bên trái nền trắng kèm tên, tin bot
+  bên phải nền xanh nhạt; ô trích dẫn cho tin trả lời (kèm nhãn chưa xác minh); ảnh giữ tỉ lệ, album
+  gộp lưới; thẻ tệp theo màu loại (PDF, Word, Excel...) kèm cỡ; ô video có ảnh bìa và thời lượng;
+  tin thoại kèm lời bot đã chép; thẻ link, danh thiếp; chữ giữ màu, đậm, cỡ, danh sách. Link ảnh hết
+  hạn hiện "Ảnh đã hết hạn" như Zalo. Tin cũ ghi trước bản này vẫn hiện chữ như trước.
 - **Lưu dữ liệu hiển thị của từng tin** (cột mới `messages.hien_thi`): ảnh kèm cỡ khung và album,
   thẻ tệp (tên, cỡ), video (thời lượng, khung, ảnh bìa), tin thoại, thẻ link (tên trang, mô tả,
   ảnh xem trước), danh thiếp. Chỉ trang Sessions đọc, model không thấy cột này. Link ảnh chỉ giữ khi

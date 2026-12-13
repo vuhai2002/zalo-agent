@@ -103,12 +103,32 @@ export type ThreadItem = {
   summary: string;
 };
 
+/** Dữ liệu hiển thị của tin đến - khớp `HienThiTin` (src/zalo/hien-thi-tin-den.ts) */
+export type HienThiTin = {
+  anh?: { url: string; rong: number | null; cao: number | null }[];
+  album?: { id: string; viTri: number; tong: number };
+  tep?: { ten: string; duoi: string; coByte: number | null }[];
+  video?: { thoiLuongMs: number | null; rong: number | null; cao: number | null; anhBia: string | null };
+  thoai?: { thoiLuongMs: number | null };
+  link?: { url: string; tieuDe: string | null; moTa: string | null; tenMien: string; anh: string | null };
+  danhThiep?: { ten: string; anh: string | null; sdt: string | null };
+};
+
 export type MessageItem = {
   id: number;
   role: "user" | "assistant";
   senderName?: string;
   content: string;
   createdAt: string;
+  /** Ảnh đã lưu trong data/media - tin cũ chưa có `hienThi` dùng để đếm ảnh */
+  images?: string[];
+  /** Định dạng chữ kiểu Zalo trên đúng `content` (mã `st`: b, i, c_xxxxxx, f_18, lst_1...) */
+  dinhDang?: { start: number; len: number; st: string }[];
+  /** Tin trả lời: tin gốc để vẽ ô trích dẫn */
+  trichDan?: { ten: string; chu: string; laBot: boolean; chuaXacMinh?: boolean };
+  hienThi?: HienThiTin;
+  /** Tin tới lúc hệ thống bot gián đoạn (lấy bù) */
+  denTre?: boolean;
 };
 
 // ===== Kho tri thức (KB) =====

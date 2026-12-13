@@ -29,6 +29,15 @@
   --color-ink-soft: #67748b;    /* chữ phụ */
   --color-line: #e4e8ef;        /* border card */
   --color-tile: #eef1f6;        /* nền tile/hover */
+
+  /* Khung chat trang Sessions theo bảng màu Zalo (cùng bộ với kho lưu trữ tin Zalo): nền xám nhạt,
+     tin người khác nền trắng, tin của bot (tài khoản mình) xanh nhạt */
+  --color-chat: #ebecf0;
+  --color-bubble: #ffffff;
+  --color-bubble-self: #e5efff;
+  --color-bubble-self-line: #c7dcfa;
+  --color-chat-ink: #081c36;
+  --color-chat-time: #7589a3;
 }
 
 /*
@@ -54,6 +63,13 @@
   --color-ink-soft: #94a3b8;
   --color-line: #1f2c47;
   --color-tile: #18243c;
+
+  --color-chat: #0c1322;
+  --color-bubble: #18243c;
+  --color-bubble-self: #1b3358;
+  --color-bubble-self-line: #26467a;
+  --color-chat-ink: #e8edf5;
+  --color-chat-time: #8da2c0;
 }
 
 body {
