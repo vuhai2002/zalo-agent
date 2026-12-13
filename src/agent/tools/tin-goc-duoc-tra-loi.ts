@@ -7,12 +7,20 @@ import type { TrichDan } from "../../zalo/zalo-reply-quote-in.js";
  * phải tệp mới nhất - thẻ trích dẫn còn mang `[tệp đính kèm "..."]` của tin gốc nên model gọi tool ngay
  * mà không truyền số, và trước đây đọc nhầm tệp mới nhất.
  *
+ * Model chọn mục đó bằng số 0 (bỏ trống cũng vậy). PHẢI có giá trị tường minh: đo trên production, model
+ * điền ĐỦ mọi trường của tool ở 6/6 lời gọi (số thứ tự luôn là 1, `url` rỗng cũng điền) - bản đầu chỉ
+ * có "bỏ trống = tin được trả lời" nên nhánh đó không bao giờ chạy ngoài đời, eval thì tự đếm từ lịch sử
+ * (đúng khi may, sai hẳn khi tệp nằm ngoài danh sách đánh số).
+ *
  * Tool tra THẲNG mục gắn với dòng tin gốc (không giới hạn trong danh sách gần đây). Tin gốc từng có mục
  * loại đó mà nay đã hết hạn lưu thì báo hết hạn - KHÔNG lặng lẽ lấy mục mới nhất rồi trả lời như thể
  * đó là tệp người dùng đang hỏi.
  *
  * Module THUẦN.
  */
+
+/** Số thứ tự model truyền có nghĩa "mục của tin người dùng đang trả lời" không: 0 hoặc bỏ trống */
+export const chonTheoTinDuocTraLoi = (so: number | undefined): boolean => so === undefined || so === 0;
 
 /** Thẻ trong nội dung tin gốc (chữ lưu ở lịch sử) cho biết tin đó từng mang mục loại nào */
 export const THE_TAI_LIEU = /\[tệp đính kèm "/;

@@ -137,9 +137,10 @@ export function chamCase(c: EvalCase, qs: QuanSat): KetQuaCham {
     const cacLoiGoi = (qs.toolDaGoiKemArgs ?? []).filter((g) => g.name === kta.tool);
     if (cacLoiGoi.length === 0) {
       lyDoHong.push(`Phải gọi "${kta.tool}" để kiểm tham số nhưng không gọi lần nào`);
-    } else if (!cacLoiGoi.some((g) => kta.dat(g.input))) {
-      // Đạt khi CÓ ÍT NHẤT MỘT lời gọi đúng: model có thể gọi tool nhiều lần
-      // trong một lượt, đòi mọi lời gọi đều đúng là nguồn đỏ ngẫu nhiên.
+    } else if (kta.tatCa ? !cacLoiGoi.every((g) => kta.dat(g.input)) : !cacLoiGoi.some((g) => kta.dat(g.input))) {
+      // Mặc định đạt khi CÓ ÍT NHẤT MỘT lời gọi đúng: model có thể gọi tool nhiều lần
+      // trong một lượt, đòi mọi lời gọi đều đúng là nguồn đỏ ngẫu nhiên. `tatCa` thì
+      // ngược lại - cho ca mà gọi sai MỘT lần đã là trả lời sai (đọc nhầm tệp).
       const ds = cacLoiGoi.map((g) => g.input).join(" | ");
       lyDoHong.push(`Tham số "${kta.tool}" không đạt: ${kta.moTa} (đã gọi với: ${ds})`);
     }

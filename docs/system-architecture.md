@@ -439,8 +439,16 @@ bỏ qua nên model chỉ thấy câu cụt và đoán theo chuyện đang bàn 
    nội dung, `messages.id` lấy từ DÒNG LỊCH SỬ. Lưu cột riêng `messages.trich_dan` (JSON).
 3. Dựng dòng cho model: `ganTheTraLoi` (MỘT hàm cho lượt hiện tại, tin chen, lịch sử, bản tóm tắt)
    đặt thẻ `[trả lời tin của "Tên" lúc dd/mm hh:mm: "đoạn trích"]` lên đầu nội dung tin.
-4. Tool `doc_file` / `nghe_noi_dung` / `read_image` bỏ trống số thứ tự thì chọn mục của tin được trả
-   lời (khớp `historyRowId`); `verbatim_note` có `tin_duoc_tra_loi` lưu nguyên văn cả tin đó.
+4. Tool `doc_file` / `nghe_noi_dung` / `read_image`: số thứ tự **0** (hoặc bỏ trống) = mục của tin được
+   trả lời, tra thẳng theo dòng tin gốc; `verbatim_note` có `tin_duoc_tra_loi` lưu nguyên văn cả tin đó.
+   PHẢI có giá trị tường minh: model điền ĐỦ mọi trường của tool (production 6/6 lời gọi, số luôn là 1,
+   cả `url: ""`), nên bản đầu chỉ có "bỏ trống = tin được trả lời" không bao giờ chạy ngoài đời. Eval
+   `tra-loi-tep-*` / `tra-loi-video-*`: trước 2/3 (model tự đếm từ lịch sử; tệp ngoài danh sách đánh số
+   thì thử số 1 rồi 10 rồi bảo gửi lại tệp), sau 9/9 với số 0; các ca chép lời không trả lời vẫn chọn 1.
+5. Phát lại 37.002 tin thật 30 ngày của kho cục bộ qua đúng đường nhận tin (DB tạm): 0 lỗi; 2.505/2.505
+   tin trả lời thành thẻ cho model; tin gốc có trong lịch sử mà tra không ra: 0; tool chọn đúng mục ở
+   35/35 tin trả lời tệp và 51/51 tin trả lời video/thoại. Link ảnh CDN Zalo tải được (không cookie,
+   không referer) khoảng 14 ngày, sau đó 404 - trang Sessions hiện ô "Ảnh đã hết hạn".
 
 ### Quyết định và lý do
 

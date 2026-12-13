@@ -15,7 +15,7 @@ export const MO_TA_NGHE_NOI_DUNG =
   "Mọi cách nói lấy text / lấy chữ / lấy nội dung, transcript, script, sub, phụ đề, gỡ băng, lời thoại, dịch lời của video hay ghi âm " +
   "đều là xin LỜI NÓI: gọi tool này (xin dịch thì chép xong rồi dịch). Bạn không xem được hình nên đừng hiểu 'text trong video' là chữ trên màn hình, " +
   "trừ khi họ nói rõ chữ trên màn hình / trên hình - khi đó nói ngắn là chưa đọc được hình và vẫn đưa lời thoại. " +
-  "Video/tệp VỪA gửi thì chép đúng tệp đó (mucSo=1), kể cả khi vừa chép một video khác. Video đã chép rồi thì đừng chép lại hay mở lại link của nó; " +
+  "Video/tệp VỪA gửi thì chép đúng tệp đó (mucSo=1), kể cả khi vừa chép một video khác. Người dùng bấm Trả lời một tin thoại/video/ghi âm (thẻ [trả lời tin ...]) thì mucSo=0: máy chủ lấy đúng mục của tin đó, kể cả mục cũ - đừng tự đếm số. Video đã chép rồi thì đừng chép lại hay mở lại link của nó; " +
   "người dùng nhắc 'video này' mà chưa thấy video mới thì video đang được tải lên - nói ngắn là sẽ chép khi video tới, đừng tra web. " +
   "Tin nhắn thoại mới của người đang chat đã tự có lời trong tin " +
   "([tin nhắn thoại ..., máy chép lời]) - không cần gọi lại. Kết quả dài thì đọc tiếp bằng tuKyTu.";

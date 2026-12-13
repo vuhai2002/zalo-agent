@@ -187,6 +187,10 @@ describe("read_image tool", () => {
     /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
     await (instance as any).execute({ question: "ảnh mới nhất", imageIndex: 1 }, {});
     assert.equal(base64, PNG_BYTES.toString("base64"), "model truyền số thì theo số");
+    // imageIndex=0: model thật luôn điền đủ trường, 0 là cách nó chọn "ảnh của tin đang trả lời"
+    /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+    await (instance as any).execute({ question: "ảnh này giá bao nhiêu", imageIndex: 0 }, {});
+    assert.equal(base64, Buffer.concat([PNG_BYTES, Buffer.from([1])]).toString("base64"), "imageIndex=0 = ảnh của tin được trả lời");
   });
 
   it("ảnh của tin được trả lời đã bị dọn -> báo hết hạn, KHÔNG xem ảnh mới nhất thay vào (ca rà soát tái hiện)", async () => {

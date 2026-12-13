@@ -147,7 +147,7 @@ export function dungKetQuaDocTep(d: DuLieuDocTep): string {
   if (d.tuKyTu > 0 && d.tuKyTu >= toanVan.length) {
     dau.push(`Đã hết nội dung (phần này có ${toanVan.length} ký tự) - không còn gì để đọc tiếp.`);
   } else if (ketThuc < toanVan.length) {
-    dau.push(`Đang hiện ký tự ${d.tuKyTu}-${ketThuc}/${toanVan.length}. Đọc tiếp: gọi lại doc_file với ${d.tepSo === null ? "" : `tepSo=${d.tepSo}, `}tuKyTu=${ketThuc}${daiTrang ? ` và cùng trang` : ""}.`);
+    dau.push(`Đang hiện ký tự ${d.tuKyTu}-${ketThuc}/${toanVan.length}. Đọc tiếp: gọi lại doc_file với tepSo=${d.tepSo ?? 0}, tuKyTu=${ketThuc}${daiTrang ? ` và cùng trang` : ""}.`);
   }
   const khoi = `Tên tệp: ${JSON.stringify(d.ten)}\n\n${doan || "(không có chữ trong phần này)"}`;
   return `${dau.join("\n")}\n\n${wrapUntrustedContent(khoi, "tệp đính kèm")}`;

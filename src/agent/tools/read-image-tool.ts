@@ -5,7 +5,7 @@ import { loadStoredImage } from "../../conversation/media-store.js";
 import { askAboutImage } from "../vision-sidecar.js";
 import type { ToolContext } from "./index.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
-import { chonMucCuaTinDuocTraLoi, THE_ANH, tinGocDuocTraLoi } from "./tin-goc-duoc-tra-loi.js";
+import { chonMucCuaTinDuocTraLoi, chonTheoTinDuocTraLoi, THE_ANH, tinGocDuocTraLoi } from "./tin-goc-duoc-tra-loi.js";
 
 /**
  * Tool "nhìn kỹ lại" ảnh - mảnh cuối của hệ vision (pattern read_image của
@@ -55,7 +55,8 @@ export function createReadImageTool(ctx: ToolContext, ask = askAboutImage) {
     description:
       "Nhìn kỹ lại ảnh đã nhận trong hội thoại bằng model đọc ảnh, với một câu hỏi cụ thể " +
       "(đếm số lượng, đọc chữ nhỏ, xác định chi tiết, so sánh màu sắc). " +
-      "Dùng khi mô tả ảnh sẵn có trong hội thoại không đủ chi tiết để trả lời người dùng.",
+      "Dùng khi mô tả ảnh sẵn có trong hội thoại không đủ chi tiết để trả lời người dùng. " +
+      "Người dùng bấm Trả lời một ảnh (thẻ [trả lời tin ...]) thì imageIndex=0: máy chủ lấy đúng ảnh đó - đừng tự đếm số.",
     inputSchema: z.object({
       question: z
         .string()
@@ -64,21 +65,21 @@ export function createReadImageTool(ctx: ToolContext, ask = askAboutImage) {
       imageIndex: z.coerce
         .number()
         .int()
-        .min(1)
+        .min(0)
         .max(RECENT_IMAGE_LIMIT)
         .optional()
-        .describe("Ảnh thứ mấy tính từ MỚI NHẤT (1 = mới nhất). Bỏ trống = ảnh của tin người dùng đang trả lời, không có thì ảnh mới nhất"),
+        .describe("0 = ảnh của tin người dùng đang bấm Trả lời (máy chủ tự lấy, kể cả ảnh cũ); 1 = ảnh mới nhất, 2 = ảnh trước đó..."),
     }),
     execute: async ({ question, imageIndex: imageIndexTruyen }) => {
       // Người dùng bấm Trả lời một ảnh cũ: mặc định là ảnh ĐÓ (tra thẳng dòng tin gốc, kể cả ngoài cửa
       // sổ lịch sử), không phải ảnh mới nhất. Ảnh đó đã bị dọn thì báo - không xem ảnh khác thay vào.
-      const goc = imageIndexTruyen ? undefined : tinGocDuocTraLoi(ctx.batch);
+      const goc = chonTheoTinDuocTraLoi(imageIndexTruyen) ? tinGocDuocTraLoi(ctx.batch) : undefined;
       const chon = chonMucCuaTinDuocTraLoi(goc, goc ? (docTinTheoId(ctx.account.id, ctx.message.threadId, goc.idTinGoc)?.images ?? []) : [], THE_ANH);
       if (chon.loai === "het-han") {
         return ketQuaLoi("Ảnh của tin người dùng đang trả lời đã bị dọn khỏi bộ nhớ (quá hạn lưu), không xem lại được. Nhờ người dùng gửi lại ảnh - đừng xem ảnh khác thay vào.");
       }
       const paths = chon.loai === "muc" ? [chon.muc] : collectRecentImagePaths(ctx);
-      const imageIndex = chon.loai === "muc" ? 1 : (imageIndexTruyen ?? 1);
+      const imageIndex = chon.loai === "muc" ? 1 : imageIndexTruyen || 1;
       if (paths.length === 0) {
         return ketQuaLoi("Không có ảnh nào trong hội thoại gần đây để xem.");
       }

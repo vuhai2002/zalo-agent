@@ -6646,6 +6646,9 @@ chờ chủ bot duyệt), lượt đầu tô màu mọi nhãn khi chính bot đ�
    mới 6/6. Rà soát tái hiện 6 lỗi và đã chữa: giờ khai vô lý làm thẻ NÉM, tên hiển thị đóng thẻ sớm
    để giả thẻ không nhãn, người viết lấy theo lời khai thay vì lịch sử, nhãn chốt lúc ghi, tool đọc
    nhầm tệp mới nhất khi người dùng trả lời tệp cũ, `verbatim_note` không lưu được tin được trả lời.
+   Đo thêm: model LUÔN điền số thứ tự tool (production 6/6) nên "bỏ trống = tin được trả lời" không
+   bao giờ chạy; thêm số 0 tường minh - eval trả lời tệp/video cũ 2/3 -> 9/9. Phát lại 37.002 tin thật
+   qua đường nhận tin: 0 lỗi, 2.505/2.505 tin trả lời thành thẻ, tool chọn đúng mục 86/86.
 2. Dữ liệu hiển thị từng tin (`messages.hien_thi`): ảnh + album, tệp, video, thoại, link, danh
    thiếp; link ảnh chỉ giữ khi trỏ CDN Zalo; model không đọc.
 3. Trang Sessions dựng hội thoại như Zalo: bong bóng hai phía, ô trích dẫn, ảnh/album, thẻ tệp,

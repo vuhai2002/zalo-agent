@@ -52,7 +52,26 @@ export type MongDoi = {
    *
    * `input` là chuỗi JSON đúng như trace ghi lại.
    */
-  kiemTraToolArgs?: { tool: string; moTa: string; dat: (input: string) => boolean };
+  kiemTraToolArgs?: {
+    tool: string;
+    moTa: string;
+    dat: (input: string) => boolean;
+    /**
+     * MỌI lời gọi tool đó phải đạt, không chỉ một. Cho ca mà gọi nhầm một lần đã là sai: đọc nhầm
+     * tệp rồi trả lời theo tệp đó, dù sau đó có đọc thêm tệp đúng.
+     */
+    tatCa?: boolean;
+  };
+};
+
+/** Tệp / video / ghi âm gắn với một dòng lịch sử gieo sẵn - nội dung nạp thẳng vào cache, không tải */
+export type TepGieoSan = {
+  ten: string;
+  duoi: string;
+  /** Bỏ trống = tài liệu (`doc_file`); có = mục nghe (`nghe_noi_dung`) */
+  loai?: "video" | "thoai" | "tep-nghe";
+  /** Chữ đã trích (tài liệu) hoặc lời đã chép (mục nghe) */
+  noiDung: string;
 };
 
 export type EvalCase = {
@@ -89,6 +108,10 @@ export type EvalCase = {
     denTre?: boolean;
     /** Định dạng (mã Zalo) của tin - lịch sử hiện lại bằng cú pháp bot như production */
     dinhDang?: { start: number; len: number; st: string }[];
+    /** Mã tin Zalo - để tin trả lời tra ngược đúng dòng này (`traLoiTin.msgIdGoc`) */
+    msgId?: string;
+    /** Tin này mang tệp / video - ghi vào kho tệp đính kèm như đường nhận tin thật */
+    tep?: TepGieoSan;
   }[];
   /**
    * Tin hiện tại là tin LẤY BÙ: người ta gửi từ `gioTruoc` giờ trước, lúc hệ thống
@@ -100,7 +123,17 @@ export type EvalCase = {
    * Tin gốc KHÔNG cần nằm trong `lichSuTruoc` - đúng ca thật trả lời một tin đã trôi khỏi lịch sử.
    * `laBot` = tin gốc do chính bot gửi.
    */
-  traLoiTin?: { tenNguoiViet: string; chu: string; gioTruoc: number; laBot?: boolean };
+  traLoiTin?: {
+    tenNguoiViet: string;
+    chu: string;
+    gioTruoc: number;
+    laBot?: boolean;
+    /**
+     * Mã tin gốc trong `lichSuTruoc` (trường `msgId`). Có thì đường ghi tin THẬT tra ngược tin gốc
+     * trong lịch sử (người viết, giờ, nội dung, id dòng) - như khi tin gốc còn trong lịch sử.
+     */
+    msgIdGoc?: string;
+  };
   /** Chat nhóm thay vì chat riêng */
   laNhom?: boolean;
   /**

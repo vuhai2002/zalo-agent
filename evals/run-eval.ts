@@ -6,6 +6,7 @@ import { inBang, type KetQuaCase } from "./eval-report.js";
 import { dungGocNhinDinhDang } from "./eval-formatting-view.js";
 import { chamCase, phatHienLuotHong } from "./eval-assert.js";
 import { chayLuotTheoLich, type KetQuaLuotTheoLich } from "./chay-luot-theo-lich.js";
+import { gieoLichSu } from "./gieo-lich-su-eval.js";
 
 /**
  * `pnpm eval` - chạy bộ case với MODEL THẬT.
@@ -106,7 +107,6 @@ async function main(): Promise<void> {
   const database = await import("../src/conversation/database.js");
   const memoryStore = await import("../src/conversation/memory-store.js");
   const noteStore = await import("../src/conversation/verbatim-note-store.js");
-  const historyStore = await import("../src/conversation/history-store.js");
   const ghiTinDen = await import("../src/zalo/record-incoming-message.js");
   const { cleanupTestEnv } = await import("../src/shared/test-env-setup.js");
   const { ThreadType } = await import("zca-js");
@@ -166,16 +166,7 @@ async function main(): Promise<void> {
       // Gieo LỊCH SỬ có sẵn. Thread trắng là bối cảnh KHÔNG giống bot thật:
       // model bắt chước rất mạnh cách trình bày của chính nó ở lượt trước, nên
       // ca nào muốn đo sức bền của luật trước lịch sử cũ phải dựng lịch sử đó.
-      for (const tin of c.lichSuTruoc ?? []) {
-        historyStore.appendMessage(ACC, threadId, {
-          role: tin.role,
-          content: tin.content,
-          ...(tin.role === "user" ? { senderName: "Người dùng eval", senderId: "eval-user" } : {}),
-          ...(tin.createdAt ? { createdAt: tin.createdAt } : {}),
-          ...(tin.denTre ? { denTre: true } : {}),
-          ...(tin.dinhDang ? { dinhDang: tin.dinhDang } : {}),
-        });
-      }
+      await gieoLichSu(ACC, threadId, c.lichSuTruoc ?? []);
 
       const fake = taoFakeZaloApi();
       const config = { ...accountStore.getAccount(ACC)!, agentId: AGENT };
@@ -199,7 +190,7 @@ async function main(): Promise<void> {
           ...(c.traLoiTin
             ? {
                 trichDan: {
-                  msgIdGoc: "",
+                  msgIdGoc: c.traLoiTin.msgIdGoc ?? "",
                   nguoiId: c.traLoiTin.laBot ? "eval-bot" : "eval-nguoi-viet",
                   ten: c.traLoiTin.tenNguoiViet,
                   chu: c.traLoiTin.chu,

@@ -112,6 +112,18 @@ describe("nghe_noi_dung", () => {
     assert.match(kq, /của tin người dùng đang trả lời/);
   });
 
+  it("chat: mucSo=0 + url rỗng (đúng thứ model THẬT gửi) = mục của tin được trả lời; không trả lời tin nào thì mục mới nhất", async () => {
+    const c = ctx();
+    c.batch = [{ ...tin(), trichDan: { msgIdGoc: "g", nguoiId: "u1", ten: "Lan", chu: "[video gửi kèm, dài 0:33]", ts: null, laBot: false, idTinGoc: 40 } }];
+    const { deps, goi } = giaLap({ ds: [tep(8, "video", "u-khac", "moi", 80)] });
+    const t = mod.createNgheNoiDungTool(c, { ...deps, layTepCuaTin: (_a, _t, id) => (id === 40 ? [tep(4, "video", "u-khac", "cu", 40)] : []) }) as any;
+    await t.execute({ url: "", mucSo: 0, tuKyTu: 0 }, {});
+    assert.equal(goi[0]?.id, 4);
+    c.batch = [tin()];
+    await t.execute({ url: "", mucSo: 0, tuKyTu: 0 }, {});
+    assert.equal(goi[1]?.id, 8);
+  });
+
   it("chat: video của tin được trả lời đã hết hạn -> báo hết hạn, KHÔNG nghe mục mới nhất thay vào", async () => {
     const c = ctx();
     c.batch = [{ ...tin(), trichDan: { msgIdGoc: "g", nguoiId: "u1", ten: "Lan", chu: "[tin nhắn thoại]", ts: null, laBot: false, idTinGoc: 40 } }];

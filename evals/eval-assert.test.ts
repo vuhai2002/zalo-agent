@@ -165,6 +165,24 @@ describe("phatHienLuotHong - lỗi bắt được ở LẦN CHẠY THẬT ĐẦU
   });
 });
 
+describe("chamCase - kiemTraToolArgs", () => {
+  const mongDoi = (tatCa?: boolean): EvalCase["mongDoi"] => ({
+    kiemTraToolArgs: { tool: "doc_file", moTa: "đọc tệp số 3", dat: (i) => !i.includes("tepSo") || i.includes('"tepSo":3'), ...(tatCa ? { tatCa } : {}) },
+  });
+  const goi = (...input: string[]) => qs({ toolDaGoi: input.map(() => "doc_file"), toolDaGoiKemArgs: input.map((i) => ({ name: "doc_file", input: i })) });
+
+  it("mặc định: một lời gọi đúng là đạt dù có lời gọi sai", () => {
+    assert.equal(chamCase(caseGoc(mongDoi()), goi('{"tepSo":1}', '{"tepSo":3}')).dat, true);
+  });
+
+  it("tatCa: MỘT lời gọi sai là hỏng (đọc nhầm tệp rồi mới đọc tệp đúng), mọi lời gọi đúng thì đạt", () => {
+    const sai = chamCase(caseGoc(mongDoi(true)), goi('{"tepSo":1}', '{"tepSo":3}'));
+    assert.equal(sai.dat, false);
+    assert.match(sai.lyDoHong[0]!, /tepSo/);
+    assert.equal(chamCase(caseGoc(mongDoi(true)), goi("{}", '{"tepSo":3}')).dat, true);
+  });
+});
+
 describe("chamCase - case rỗng mong đợi", () => {
   it("case không khai mong đợi nào bị coi là HỎNG, không phải đạt", () => {
     // Case luôn xanh chỉ làm bảng kết quả trông đầy đặn hơn thực chất

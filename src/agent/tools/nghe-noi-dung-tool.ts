@@ -11,7 +11,7 @@ import { dungKetQuaNghe } from "./dung-ket-qua-nghe.js";
 import type { ToolContext } from "./index.js";
 import { MO_TA_NGHE_NOI_DUNG } from "./nghe-noi-dung-tool-description.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
-import { chonMucCuaTinDuocTraLoi, THE_NGHE, tinGocDuocTraLoi } from "./tin-goc-duoc-tra-loi.js";
+import { chonMucCuaTinDuocTraLoi, chonTheoTinDuocTraLoi, THE_NGHE, tinGocDuocTraLoi } from "./tin-goc-duoc-tra-loi.js";
 
 /**
  * Tool `nghe_noi_dung`: chép lời tin thoại / video / ghi âm trong thread, hoặc
@@ -58,10 +58,10 @@ export function createNgheNoiDungTool(ctx: ToolContext, deps: PhuThuocNghe = phu
       mucSo: z.coerce
         .number()
         .int()
-        .min(1)
+        .min(0)
         .max(SO_MUC_GAN_DAY)
         .optional()
-        .describe("Mục thứ mấy tính từ MỚI NHẤT trong các tin thoại/video/tệp âm thanh của cuộc trò chuyện (1 = mới nhất). Bỏ trống = mục của tin người dùng đang trả lời, không có thì mới nhất"),
+        .describe("0 = tin thoại/video/tệp âm thanh của tin người dùng đang bấm Trả lời (máy chủ tự lấy, kể cả mục cũ không còn số); 1 = mục mới nhất, 2 = mục trước đó..."),
       tuKyTu: z.coerce.number().int().min(0).default(0).describe("Đọc tiếp từ ký tự thứ mấy (kết quả trước sẽ chỉ số này)"),
     }),
     // `abortSignal` của lượt: lượt hết giờ thì dừng tải + chép, hoàn suất - không
@@ -81,7 +81,7 @@ export function createNgheNoiDungTool(ctx: ToolContext, deps: PhuThuocNghe = phu
 
         const ds = deps.layTepGanDay(ctx.account.id, ctx.message.threadId, now);
         // Bỏ trống mucSo: mục của tin người dùng đang bấm Trả lời (tra thẳng, kể cả ngoài danh sách gần đây)
-        const goc = mucSoTruyen ? undefined : tinGocDuocTraLoi(ctx.batch);
+        const goc = chonTheoTinDuocTraLoi(mucSoTruyen) ? tinGocDuocTraLoi(ctx.batch) : undefined;
         const chon = chonMucCuaTinDuocTraLoi(goc, goc && deps.layTepCuaTin ? deps.layTepCuaTin(ctx.account.id, ctx.message.threadId, goc.idTinGoc, now) : [], THE_NGHE);
         if (chon.loai === "het-han") {
           return ketQuaLoi(`Tin thoại / video / tệp ghi âm của tin người dùng đang trả lời đã quá hạn lưu (${getTuning("ATTACHMENT_RETENTION_DAYS")} ngày) nên không nghe lại được. Nhờ người dùng gửi lại - đừng nghe mục khác thay vào.`);
@@ -91,7 +91,7 @@ export function createNgheNoiDungTool(ctx: ToolContext, deps: PhuThuocNghe = phu
             `Không có tin nhắn thoại, video hay tệp ghi âm nào trong cuộc trò chuyện gần đây (giữ ${getTuning("ATTACHMENT_RETENTION_DAYS")} ngày). Nếu người dùng gửi link video thì truyền url.`,
           );
         }
-        const tep = chon.loai === "muc" ? chon.muc : ds[(mucSoTruyen ?? 1) - 1];
+        const tep = chon.loai === "muc" ? chon.muc : ds[(mucSoTruyen || 1) - 1];
         if (!tep) return ketQuaLoi(`Cuộc trò chuyện chỉ có ${ds.length} mục nghe được gần đây - mucSo ${mucSoTruyen} vượt quá.`);
         const viTri = ds.findIndex((t) => t.id === tep.id);
 

@@ -122,6 +122,30 @@ describe("doc_file", () => {
       assert.equal(docTep, 9, "không trả lời tệp nào -> tệp mới nhất như trước");
     });
 
+    it("tepSo=0 (thứ model THẬT gửi - nó luôn điền đủ mọi trường) = tệp của tin được trả lời; không trả lời tin nào thì tệp mới nhất", async () => {
+      let docTep = 0;
+      const c = ctx();
+      c.batch = [traLoi('[tệp đính kèm "cu.pdf"]')];
+      const t = dung(c, [tep(5, "cu.pdf", 50)], (id) => (docTep = id));
+      await (t as any).execute({ tepSo: 0, trang: "1", tuKyTu: 0 }, {});
+      assert.equal(docTep, 5);
+      c.batch = [tin];
+      await (t as any).execute({ tepSo: 0, tuKyTu: 0 }, {});
+      assert.equal(docTep, 9);
+    });
+
+    it("đọc tiếp tệp nằm ngoài danh sách: lời dặn chỉ tepSo=0 (model điền số nào khác là đọc nhầm tệp)", async () => {
+      const c = ctx();
+      c.batch = [traLoi('[tệp đính kèm "rat-cu.pdf"]')];
+      const dai = { ...thanhCong(tep(1, "rat-cu.pdf", 50)) };
+      const t = mod.createDocFileTool(c, {
+        layTepGanDay: () => [tep(9, "moi.pdf", 90)],
+        layNoiDungTep: async () => ({ ...dai, noiDung: [{ nhan: "Trang 1", chu: "x".repeat(50_000), nguon: "chu" as const }] }),
+        layTepCuaTin: () => [tep(1, "rat-cu.pdf", 50)],
+      });
+      assert.match(String(await (t as any).execute({ tepSo: 0, tuKyTu: 0 }, {})), /gọi lại doc_file với tepSo=0, tuKyTu=/);
+    });
+
     it("tệp cũ nằm NGOÀI 10 tệp gần đây vẫn đọc đúng (ca rà soát tái hiện)", async () => {
       let docTep = 0;
       const c = ctx();

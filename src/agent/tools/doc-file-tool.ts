@@ -8,7 +8,7 @@ import { MO_TA_DOC_FILE } from "./doc-file-tool-description.js";
 import { dungKetQuaDocTep } from "./dung-ket-qua-doc-tep.js";
 import type { ToolContext } from "./index.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
-import { chonMucCuaTinDuocTraLoi, THE_TAI_LIEU, tinGocDuocTraLoi } from "./tin-goc-duoc-tra-loi.js";
+import { chonMucCuaTinDuocTraLoi, chonTheoTinDuocTraLoi, THE_TAI_LIEU, tinGocDuocTraLoi } from "./tin-goc-duoc-tra-loi.js";
 
 /**
  * Tool `doc_file`: đọc tệp người dùng gửi trong thread (pdf, docx, doc, xlsx,
@@ -74,10 +74,10 @@ export function createDocFileTool(ctx: ToolContext, deps: PhuThuocDocFile = phuT
       tepSo: z.coerce
         .number()
         .int()
-        .min(1)
+        .min(0)
         .max(SO_TEP_GAN_DAY)
         .optional()
-        .describe("Tệp thứ mấy tính từ MỚI NHẤT (1 = mới nhất). Bỏ trống = tệp của tin người dùng đang trả lời, không có thì tệp mới nhất"),
+        .describe("0 = tệp của tin người dùng đang bấm Trả lời (máy chủ tự lấy, kể cả tệp cũ không còn số); 1 = tệp mới nhất, 2 = tệp trước đó..."),
       trang: z
         .string()
         .regex(/^\d{1,4}(-\d{1,4})?$/)
@@ -91,7 +91,7 @@ export function createDocFileTool(ctx: ToolContext, deps: PhuThuocDocFile = phuT
         const ngayGiu = getTuning("ATTACHMENT_RETENTION_DAYS");
         const ds = deps.layTepGanDay(ctx.account.id, ctx.message.threadId, now, SO_TEP_GAN_DAY);
         // Bỏ trống tepSo: tệp của tin người dùng đang bấm Trả lời (tra thẳng, kể cả ngoài 10 tệp gần đây)
-        const goc = tepSoTruyen ? undefined : tinGocDuocTraLoi(ctx.batch);
+        const goc = chonTheoTinDuocTraLoi(tepSoTruyen) ? tinGocDuocTraLoi(ctx.batch) : undefined;
         const chon = chonMucCuaTinDuocTraLoi(goc, goc && deps.layTepCuaTin ? deps.layTepCuaTin(ctx.account.id, ctx.message.threadId, goc.idTinGoc, now) : [], THE_TAI_LIEU);
         if (chon.loai === "het-han") {
           return ketQuaLoi(`Tệp của tin người dùng đang trả lời đã quá hạn lưu (${ngayGiu} ngày) nên không đọc lại được. Nhờ người dùng gửi lại tệp - đừng đọc tệp khác thay vào.`);
@@ -99,7 +99,7 @@ export function createDocFileTool(ctx: ToolContext, deps: PhuThuocDocFile = phuT
         if (chon.loai !== "muc" && ds.length === 0) {
           return ketQuaLoi(`Không có tệp nào trong cuộc trò chuyện gần đây (tệp được giữ ${ngayGiu} ngày). Nhờ người dùng gửi tệp.`);
         }
-        const tep = chon.loai === "muc" ? chon.muc : ds[(tepSoTruyen ?? 1) - 1];
+        const tep = chon.loai === "muc" ? chon.muc : ds[(tepSoTruyen || 1) - 1];
         if (!tep) return ketQuaLoi(`Cuộc trò chuyện chỉ có ${ds.length} tệp gần đây - tepSo ${tepSoTruyen} vượt quá.`);
         // Số thứ tự hiện trong kết quả: tệp nằm ngoài danh sách gần đây thì không có số (null)
         const viTri = ds.findIndex((t) => t.id === tep.id);

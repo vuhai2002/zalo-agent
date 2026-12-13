@@ -20,7 +20,8 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   thì `doc_file`, `read_image`, `nghe_noi_dung` mặc định chọn đúng mục của tin được trả lời thay vì
   mục mới nhất; `verbatim_note` lưu được nguyên văn cả tin đang được trả lời (`tin_duoc_tra_loi`).
   Mọi trường của khối trích dẫn do client người trả lời tự khai, nên tin gốc có trong lịch sử thì
-  người viết, giờ, nội dung lấy từ lịch sử; giờ khai vô lý bị bỏ. Tool tra THẲNG tệp/ảnh của tin
+  người viết, giờ, nội dung lấy từ lịch sử; giờ khai vô lý bị bỏ. Tool đọc tệp / nghe / xem ảnh chọn
+  mục của tin được trả lời bằng số 0 (model luôn điền số nên phải có giá trị tường minh), tra THẲNG tệp/ảnh của tin
   được trả lời (kể cả ngoài danh sách gần đây); tệp đó đã hết hạn lưu thì báo hết hạn chứ không đọc tệp
   mới nhất thay vào. `verbatim_note` bóc thẻ đính kèm khi lưu tin được trả lời, lưu được cả tin của
   chính bot (đối chiếu nguyên văn với lịch sử).
