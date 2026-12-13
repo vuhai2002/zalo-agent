@@ -19,7 +19,7 @@ thoại, link, danh thiếp, định dạng màu. User duyệt 2026-12-13: "làm
 | 01 | [Bot thấy tin trả lời (quote)](phase-01-bot-thay-tin-tra-loi.md) | Xong (17c5fdc, sửa rà soát 89f4a3c) |
 | 02 | Lưu dữ liệu hiển thị từng tin + API | Xong (9f70f28) |
 | 03 | Trang Sessions kiểu Zalo | Xong (3f2f38e) |
-| 04 | Rà soát toàn cục, eval, full suite một lần, tài liệu, hỏi deploy | Đang làm |
+| 04 | Rà soát toàn cục (2 vòng, sửa 4971837), eval 6/6, full suite 3616/3616 | Xong, chờ duyệt deploy |
 
 Mỗi phase: test + phép phá -> typecheck -> CHANGELOG -> commit -> subagent rà soát -> sửa.
 
