@@ -12,7 +12,8 @@
 ## Requirements
 - Sau bước cuối, trước khi gửi: kiểm hàng chờ của đúng người gửi; cụm tin đang gõ dở thì chờ nốt (tối đa một nhịp gộp + 0,5 giây).
 - Có tin mới: chưa gửi bản nháp; đưa bản nháp vào ngữ cảnh như câu trả lời dở của chính mình, chạy thêm một lần (qua đủ mọi nhánh chữa lỗi, lượt chốt) với tin mới mang nhãn tin chen.
-- Trần 2 lần nối. Lần nối hỏng / ra câu dự phòng thì gửi bản nháp - tệ nhất cũng như cũ.
+- Trần 2 lần nối. Lần nối hỏng / ra câu dự phòng thì gửi bản nháp VÀ trả tin mới về hàng chờ (`layTinDangDoKemTraLai`) để nó thành lượt riêng - tệ nhất cũng như cũ. Lần nối ra chữ rỗng (chỉ thả cảm xúc) thì gửi bản nháp.
+- Lần nối mang nhãn "bản nháp ngay trên CHƯA được gửi" (`NHAN_BAN_NHAP_CHUA_GUI`) - rà soát tái hiện: thiếu nhãn thì tin mới kiểu "cảm ơn" làm mất nội dung bản nháp.
 - Lượt theo lịch không có hàng chờ - không kiểm.
 - Không quay lại xếp hàng batch (quyết định đã chốt).
 

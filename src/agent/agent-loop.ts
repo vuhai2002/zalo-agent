@@ -34,7 +34,7 @@ import { chayStream } from "./stream-text-result.js";
 import { tachLoiRouterDoiLotChu } from "./router-error-disguised-as-text.js";
 import { boCauTuThuatDau } from "./cau-tu-thuat-dau-tra-loi.js";
 import { ketQuaTuStepDaXong, laLoiHetGio, laStreamThieuFinish } from "./stream-cut-recovery.js";
-import { dungTinChenTrongNganSach, taoBoChenTin } from "./mid-turn-injection.js";
+import { dungTinChenTrongNganSach, ganNhanBanNhapChuaGui, taoBoChenTin } from "./mid-turn-injection.js";
 import {
   canLuotChot,
   hitStepLimit,
@@ -146,6 +146,11 @@ export type AgentTurnParams = {
    */
   layTinChen?: (tuyChon?: { choGoXong?: boolean }) => ParsedMessage[] | Promise<ParsedMessage[]>;
   /**
+   * Trả tin của lần kiểm sau bước cuối GẦN NHẤT về hàng chờ - gọi khi lần nối hỏng, để tin đó
+   * thành lượt riêng như trước kia thay vì mất lặng lẽ (đã rút khỏi hàng chờ lúc lấy).
+   */
+  traLaiTinChenCuoi?: () => void;
+  /**
    * id các dòng lịch sử của tin ĐANG CHỜ trong hàng gộp, để loại khỏi phần lịch
    * sử của lượt này.
    *
@@ -201,6 +206,7 @@ export async function runAgentTurn({
   resolveModel = resolveLanguageModel,
   isolated = false,
   layTinChen,
+  traLaiTinChenCuoi,
   layIdDangCho,
   ghiNhanDaGui,
 }: AgentTurnParams): Promise<AgentTurnResult> {
@@ -384,10 +390,12 @@ export async function runAgentTurn({
    * nhánh chữa TRÀN NGỮ CẢNH lại nhét nguyên 8 khối ảnh base64 trở vào, đúng
    * lượt vừa bị provider từ chối vì quá dài.
    */
-  const ganTinChenVao = async (goc: ModelMessage[]): Promise<ModelMessage[]> =>
-    tinChenDaKeo.length === 0
-      ? [...goc, ...daLamTruoc]
-      : [...goc, ...daLamTruoc, await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken)];
+  const ganTinChenVao = async (goc: ModelMessage[]): Promise<ModelMessage[]> => {
+    if (tinChenDaKeo.length === 0) return [...goc, ...daLamTruoc];
+    const tinChen = await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken);
+    // Lần nối: bản nháp ngay trên CHƯA gửi - nói rõ, không thì model coi nó là câu đã gửi
+    return [...goc, ...daLamTruoc, daLamTruoc.length > 0 ? ganNhanBanNhapChuaGui(tinChen) : tinChen];
+  };
 
   // System prompt + tools ĐÃ GỬI ở lần gọi chính, bắt lại để đo ký-tự/token cuối
   // lượt (đường hiệu chỉnh `KY_TU_MOI_TOKEN` - xem `token-estimate.ts`).
@@ -963,19 +971,27 @@ export async function runAgentTurn({
     const moi = await layTinChenSauBuocCuoi();
     if (moi.length === 0) break;
     log.info({ soTin: moi.length, lanNoi: lanNoi + 1 }, "Người dùng nhắn thêm lúc bot vừa viết xong - chưa gửi, trả lời gộp cả tin mới");
-    daLamTruoc.push({ role: "assistant", content: ketQua.text });
-    lanChay++;
+    // Bản nháp RỖNG (lượt chỉ thả cảm xúc) không đưa vào: khối chữ rỗng có provider từ chối
+    if (ketQua.text.trim()) daLamTruoc.push({ role: "assistant", content: ketQua.text });
+    // +2: lượt chốt của lần trước (nếu có) đã ghi trace với lanChay + 1 - không dùng trùng số
+    lanChay += 2;
     guard.datLai();
     const noi = await hoanThanhMotLan().catch((err: unknown) => {
-      log.error({ err: forLog(err, 300) }, "Lần nối sau tin mới lỗi - gửi bản nháp đã có");
+      log.error({ err: forLog(err, 300) }, "Lần nối sau tin mới lỗi - gửi bản nháp, trả tin mới về hàng chờ");
       return null;
     });
-    if (!noi || noi.duPhong) break;
-    ketQua = noi;
+    if (!noi || noi.duPhong) {
+      // Hỏng: gửi bản nháp, tin mới về hàng chờ thành lượt riêng - đúng như khi chưa có lần kiểm này
+      traLaiTinChenCuoi?.();
+      break;
+    }
     usageCongDon.inputTokens += noi.usage.inputTokens;
     usageCongDon.outputTokens += noi.usage.outputTokens;
     usageCongDon.totalTokens += noi.usage.totalTokens;
     usageCongDon.steps += noi.usage.steps;
+    // Lần nối chỉ thả cảm xúc (tin mới kiểu "cảm ơn"): vẫn gửi bản nháp - nội dung thật nằm ở đó
+    if (!noi.text.trim()) break;
+    ketQua = noi;
   }
   return { ...ketQua, usage: usageCongDon };
 }

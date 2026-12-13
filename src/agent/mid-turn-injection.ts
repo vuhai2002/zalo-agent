@@ -58,6 +58,25 @@ export const NHAN_TIN_CHEN =
   "đầu lại từ đầu, và đừng làm lại thứ đã xong.]";
 
 /**
+ * Nhãn cho LẦN NỐI sau bước cuối (`agent-loop.ts`): bản nháp ngay trên CHƯA tới người dùng.
+ *
+ * Thiếu câu này thì bản nháp trông như câu đã gửi, nhãn tin chen lại dặn "đừng làm lại thứ đã
+ * xong" - tin mới chỉ là "cảm ơn nhé" thì model đáp "không có gì" hoặc chỉ thả cảm xúc, và nội
+ * dung thật của bản nháp (bài thơ, thư mời) không bao giờ tới người dùng (rà soát tái hiện).
+ */
+export const NHAN_BAN_NHAP_CHUA_GUI =
+  "[Câu trả lời ngay trên của bạn CHƯA được gửi tới người dùng. Viết câu trả lời ĐẦY ĐỦ " +
+  "thay cho nó: giữ phần còn đúng, tính thêm tin mới bên dưới - đừng chỉ đáp riêng tin mới.]";
+
+/** Gắn nhãn bản nháp chưa gửi lên đầu tin chen của lần nối */
+export function ganNhanBanNhapChuaGui(tinChen: ModelMessage): ModelMessage {
+  const nhan = { type: "text", text: NHAN_BAN_NHAP_CHUA_GUI } as const;
+  const cu = tinChen.content;
+  const content: Exclude<UserContent, string> = typeof cu === "string" ? [nhan, { type: "text", text: cu }] : [nhan, ...(cu as Exclude<UserContent, string>)];
+  return { role: "user", content };
+}
+
+/**
  * Dựng tin chen thành một `ModelMessage` vai `user`.
  *
  * Dùng LẠI `buildCurrentTurnContent` chứ không tự ghép chuỗi: hàm đó đã lo ảnh

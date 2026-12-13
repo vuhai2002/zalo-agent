@@ -215,6 +215,34 @@ export function layTinDangDo(threadKey: string, senderId: string): ParsedMessage
 }
 
 /**
+ * Như `layTinDangDo` nhưng kèm hàm TRẢ LẠI: lần kiểm sau bước cuối lấy tin để trả lời gộp,
+ * lần nối đó hỏng thì phải trả tin về hàng chờ - không thì tin đã rút khỏi hàng chờ mất
+ * lặng lẽ (không lượt nào trả lời nó), tệ hơn cả khi chưa có lần kiểm này.
+ *
+ * Trả lại = đỗ batch (`timer = null`) với đúng handler lúc lấy; lượt đang chạy nhả khóa thì
+ * `danhThucHangCho` chạy nó thành lượt riêng như cũ. Người đó đã nhắn thêm (có batch mới
+ * cùng khóa) thì ghép tin cũ lên ĐẦU batch đó, giữ đúng thứ tự đã gửi.
+ */
+export function layTinDangDoKemTraLai(
+  threadKey: string,
+  senderId: string,
+): { messages: ParsedMessage[]; traLai: () => void } {
+  const khoaGop = khoaGopCua(threadKey, senderId);
+  const handler = pending.get(khoaGop)?.handler;
+  const messages = layTinDangDo(threadKey, senderId);
+  const traLai = () => {
+    if (messages.length === 0 || !handler) return;
+    const moiHon = pending.get(khoaGop);
+    if (moiHon) {
+      moiHon.messages.unshift(...messages);
+      return;
+    }
+    pending.set(khoaGop, { threadKey, messages: [...messages], handler, soTinBoQua: 0, timer: null });
+  };
+  return { messages, traLai };
+}
+
+/**
  * Chờ tới khi cụm tin của `(thread, người gửi)` hết "đang gõ dở" (timer gộp đã hết hoặc
  * không còn batch nào), tối đa `toiDaMs`.
  *

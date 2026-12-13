@@ -98,7 +98,7 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   có chỗ chèn nên tin sau thành lượt mới ngay khi câu đầu gửi đi - đếm trên prod 30 ngày: 49
   ca, nửa số câu đầu là câu hỏi lại mà tin sau đã trả lời. Nay bot kiểm thêm một lần sau bước
   cuối (chờ nốt nếu người dùng còn đang gõ): có tin mới thì chưa gửi bản nháp mà trả lời gộp
-  cả tin mới, tối đa hai lần nối. Lần nối hỏng thì vẫn gửi bản nháp như cũ.
+  cả tin mới, tối đa hai lần nối; lần nối được dặn rõ bản nháp CHƯA gửi (thiếu câu này, tin mới chỉ là "cảm ơn" thì model đáp "không có gì" và nội dung thật mất). Lần nối hỏng thì gửi bản nháp và trả tin mới về hàng chờ để nó có lượt riêng như trước.
 - **Lỗi giữa stream sau một bước có công cụ không còn ra câu trả lời rỗng.** Bước hỏng (lỗi
   trong luồng SSE, stream đóng thiếu `finish_reason`) bị tính là bước đã xong, nên khi cứu lượt
   không vào lượt chốt và bot im lặng. Có từ trước ở nhánh "stream thiếu finish", lộ ra khi rà

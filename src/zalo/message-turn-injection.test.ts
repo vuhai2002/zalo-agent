@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
+import { APICallError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { ThreadType, type API } from "zca-js";
 import { cleanupTestEnv, setupTestEnv } from "../shared/test-env-setup.js";
@@ -336,5 +337,34 @@ describe("processBatch - tin tới đúng lúc model đang viết câu duy nhấ
     assert.deepEqual(daGui, ["Đây là bản A."], "chỉ một câu gộp, không gửi câu hỏi lại đã lỗi thời");
     assert.equal(soLuotMoi, 0, "tin thứ hai đã được lượt này trả lời - không được chạy thêm lượt nữa");
     assert.ok(noiDungHistory().some((c) => c.includes("làm bản A nhé")), "tin thứ hai vẫn nằm trong lịch sử");
+  });
+});
+
+describe("processBatch - lần nối sau tin mới bị hỏng", () => {
+  it("gửi bản nháp VÀ tin thứ hai về hàng chờ thành lượt riêng - không mất lặng lẽ", async () => {
+    let nhaKhoa!: () => void;
+    void batcher.runOnThreadChain(THREAD_KEY, () => new Promise<void>((r) => (nhaKhoa = r)));
+    const luotMoi: string[][] = [];
+    let lan = 0;
+    const model = new MockLanguageModelV4({
+      doStream: async () => {
+        lan++;
+        if (lan === 1) {
+          batcher.enqueueMessage(THREAD_KEY, tinNhan("tin thứ hai", "m2"), async (b) => {
+            luotMoi.push(b.map((m) => m.text));
+          }, 30);
+          return thanhKetQuaStream(traLoi("Trả lời câu một.") as unknown as KetQuaGenerate);
+        }
+        // Lần nối: provider từ chối (401 - SDK không tự thử lại)
+        throw new APICallError({ message: "Invalid API key", url: "https://r.test/v1", requestBodyValues: {}, statusCode: 401 });
+      },
+    });
+
+    await processor.processBatch(config, kenhMod.kenhCaNhan(api), [tinNhan("câu một", "m1")], { resolveModel: () => model });
+    nhaKhoa();
+    await new Promise((r) => setTimeout(r, 120));
+
+    assert.deepEqual(daGui, ["Trả lời câu một."], "bản nháp vẫn tới người dùng");
+    assert.deepEqual(luotMoi, [["tin thứ hai"]], "tin thứ hai phải quay về hàng chờ và có lượt riêng");
   });
 });

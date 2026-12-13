@@ -6,7 +6,7 @@ import type { AccountConfig } from "../config/account-store.js";
 import { getTuning } from "../config/runtime-tuning-settings.js";
 import { appendMessage } from "../conversation/history-store.js";
 import { persistBatchImages } from "../conversation/media-store.js";
-import { choHetGoDo, idTinDangCho, layTinDangDo } from "../middleware/message-batcher.js";
+import { choHetGoDo, idTinDangCho, layTinDangDo, layTinDangDoKemTraLai } from "../middleware/message-batcher.js";
 import { maybeSummarizeThread } from "../conversation/thread-summarizer.js";
 import { saveTurnTrace } from "../agent/agent-trace-store.js";
 import { traceLuotHong } from "../agent/failed-turn-trace.js";
@@ -140,16 +140,24 @@ async function xuLyLuot(
    * khỏi history y như ca tin bị bỏ ở trần hàng chờ.
    */
   const tinChen: ParsedMessage[] = [];
+  // Hàm trả lại tin của LẦN KIỂM SAU BƯỚC CUỐI gần nhất - lần nối hỏng thì agent-loop gọi
+  // để tin về hàng chờ và thành lượt riêng, không mất lặng lẽ
+  let traLaiLanCuoi: (() => void) | null = null;
   const layTinChen = async (tuyChon?: { choGoXong?: boolean }): Promise<ParsedMessage[]> => {
-    // Lần kiểm sau bước cuối: cụm tin còn đang gõ dở thì chờ nốt (tối đa một nhịp gộp +
-    // 0,5 giây) - sau lần này câu trả lời được gửi đi luôn
-    if (tuyChon?.choGoXong) {
-      await choHetGoDo(threadKey, latest.senderId, getTuning("MESSAGE_BATCH_DEBOUNCE_MS") + 500);
-    }
     // Theo NGƯỜI GỬI: batch nay là của đúng một người (`message-batcher.ts`
     // khóa hàng chờ theo `(thread, người gửi)`), và tin của người khác trong
     // nhóm đã có lượt riêng - kéo vào đây là cướp mất lượt đó
-    const moi = layTinDangDo(threadKey, latest.senderId);
+    let moi: ParsedMessage[];
+    if (tuyChon?.choGoXong) {
+      // Lần kiểm sau bước cuối: cụm tin còn đang gõ dở thì chờ nốt (tối đa một nhịp gộp +
+      // 0,5 giây) - sau lần này câu trả lời được gửi đi luôn
+      await choHetGoDo(threadKey, latest.senderId, getTuning("MESSAGE_BATCH_DEBOUNCE_MS") + 500);
+      const lay = layTinDangDoKemTraLai(threadKey, latest.senderId);
+      moi = lay.messages;
+      traLaiLanCuoi = lay.traLai;
+    } else {
+      moi = layTinDangDo(threadKey, latest.senderId);
+    }
     if (moi.length === 0) return moi;
     tinChen.push(...moi);
     // Đối xử y hệt tin mở đầu lượt: người gửi phải thấy bot đã nhận, không thì
@@ -198,6 +206,7 @@ async function xuLyLuot(
       trace,
       resolveModel: options.resolveModel,
       layTinChen,
+      traLaiTinChenCuoi: () => traLaiLanCuoi?.(),
       // Tin tới TRONG LÚC bot đang tải ảnh (ngay trên) đã vào lịch sử rồi, mà
       // lát nữa `layTinChen` lại kéo chính nó ra chèn kèm nhãn - loại khỏi phần
       // lịch sử để model không đọc hai lần

@@ -121,7 +121,7 @@ const tinNhan = (): ParsedMessage => ({
 async function chayLuot(
   ketQua: (() => unknown)[],
   batch = [tinNhan()],
-  opts: { isolated?: boolean; layTinChen?: (tuyChon?: { choGoXong?: boolean }) => ParsedMessage[] } = {},
+  opts: { isolated?: boolean; layTinChen?: (tuyChon?: { choGoXong?: boolean }) => ParsedMessage[]; traLaiTinChenCuoi?: () => void } = {},
 ) {
   // Suy kiểu từ chính mock, không import @ai-sdk/provider - pnpm layout chặt
   // nên package đó không phải dependency trực tiếp, import vào là typecheck đỏ
@@ -150,6 +150,7 @@ async function chayLuot(
     resolveModel: () => model,
     isolated: opts.isolated,
     layTinChen: opts.layTinChen,
+    traLaiTinChenCuoi: opts.traLaiTinChenCuoi,
   });
   return { ket, trace, calls, soLanGoi: () => lan };
 }
@@ -1380,6 +1381,7 @@ describe("runAgentTurn - tin tới lúc bot vừa viết xong (lần kiểm sau 
     assert.ok(p.includes("Bạn muốn bản dài hay ngắn?"), "lần nối phải thấy bản nháp của chính mình");
     assert.ok(p.includes("à mình cần bản ngắn thôi"), "lần nối phải thấy tin mới");
     assert.ok(p.includes("đang làm dở"), "tin mới mang nhãn tin chen");
+    assert.ok(p.includes("CHƯA được gửi"), "phải nói rõ bản nháp CHƯA tới người dùng - không thì model coi như đã gửi");
     assert.equal(ket.text, "Đây là bản ngắn.");
     assert.equal(ket.usage.totalTokens, 300, "usage cộng cả hai lần");
   });
@@ -1399,19 +1401,46 @@ describe("runAgentTurn - tin tới lúc bot vừa viết xong (lần kiểm sau 
     assert.equal(ket.text, "bản 3");
   });
 
-  it("lần nối ra câu dự phòng (router rỗng hai lần): gửi BẢN NHÁP, không gửi câu báo lỗi", async () => {
-    const { ket } = await chayLuot([() => traLoi("Bản nháp đã ổn."), rong, rong], [tinNhan()], { layTinChen: tinSauBuocCuoi() });
+  it("lần nối ra câu dự phòng (router rỗng hai lần): gửi BẢN NHÁP, trả tin mới về hàng chờ", async () => {
+    let traLai = 0;
+    const { ket } = await chayLuot([() => traLoi("Bản nháp đã ổn."), rong, rong], [tinNhan()], {
+      layTinChen: tinSauBuocCuoi(),
+      traLaiTinChenCuoi: () => traLai++,
+    });
     assert.equal(ket.text, "Bản nháp đã ổn.");
     assert.equal(ket.duPhong, undefined);
+    assert.equal(traLai, 1, "tin mới đã rút khỏi hàng chờ - không trả lại là mất lặng lẽ");
   });
 
-  it("lần nối ném lỗi: gửi bản nháp, lượt không chết", async () => {
+  it("lần nối chỉ ra chữ RỖNG (vd chỉ thả cảm xúc với tin cảm ơn): vẫn gửi bản nháp, không trả lại", async () => {
+    let traLai = 0;
+    const { ket } = await chayLuot([() => traLoi("Bài thơ mùa thu: lá vàng rơi..."), () => traLoi("")], [tinNhan()], {
+      layTinChen: tinSauBuocCuoi(),
+      traLaiTinChenCuoi: () => traLai++,
+    });
+    assert.equal(ket.text, "Bài thơ mùa thu: lá vàng rơi...", "nội dung thật nằm ở bản nháp - không được mất");
+    assert.equal(traLai, 0, "tin mới đã được xử lý (thả cảm xúc) - trả lại là trả lời nó lần nữa");
+  });
+
+  it("lần nối thành công: KHÔNG trả lại tin (đã trả lời gộp)", async () => {
+    let traLai = 0;
+    await chayLuot([() => traLoi("nháp"), () => traLoi("gộp")], [tinNhan()], {
+      layTinChen: tinSauBuocCuoi(),
+      traLaiTinChenCuoi: () => traLai++,
+    });
+    assert.equal(traLai, 0);
+  });
+
+  it("lần nối ném lỗi: gửi bản nháp, trả tin mới về hàng chờ, lượt không chết", async () => {
+    let traLai = 0;
+    // 401 chứ không 5xx: SDK không tự thử lại 401 nên test không phải chờ backoff
     const { ket } = await chayLuot(
-      [() => traLoi("Bản nháp đã ổn."), () => loiApi(503, "Upstream unavailable")],
+      [() => traLoi("Bản nháp đã ổn."), () => loiApi(401, "Invalid API key")],
       [tinNhan()],
-      { layTinChen: tinSauBuocCuoi() },
+      { layTinChen: tinSauBuocCuoi(), traLaiTinChenCuoi: () => traLai++ },
     );
     assert.equal(ket.text, "Bản nháp đã ổn.");
+    assert.equal(traLai, 1);
   });
 
   it("lượt theo lịch (không có layTinChen): không kiểm gì thêm", async () => {

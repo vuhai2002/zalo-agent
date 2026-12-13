@@ -396,6 +396,39 @@ describe("message-batcher - tin đến trong lúc thread đang bận", () => {
     await sleep(30);
   });
 
+  it("layTinDangDoKemTraLai: trả lại thì tin về hàng chờ và chạy thành lượt riêng khi nhả khóa", async () => {
+    // Lần nối sau bước cuối hỏng: tin đã rút khỏi hàng chờ phải quay lại, không thì mất lặng lẽ
+    const events: string[] = [];
+    const batches: string[][] = [];
+    const nha = chiemThread("k-tra-lai", events);
+    await sleep(20);
+    batcher.enqueueMessage("k-tra-lai", makeMessage("tin hai"), async (b) => { batches.push(b.map((m) => m.text)); }, 20);
+    await sleep(60);
+    const lay = batcher.layTinDangDoKemTraLai("k-tra-lai", "user-1");
+    assert.deepEqual(lay.messages.map((m) => m.text), ["tin hai"]);
+    lay.traLai();
+    nha();
+    await doiChoDenKhi(() => batches.length === 1);
+    assert.deepEqual(batches, [["tin hai"]]);
+  });
+
+  it("trả lại khi người đó đã nhắn thêm: ghép tin cũ lên ĐẦU batch mới, đúng thứ tự đã gửi", async () => {
+    const events: string[] = [];
+    const batches: string[][] = [];
+    const handler = async (b: ParsedMessage[]) => { batches.push(b.map((m) => m.text)); };
+    const nha = chiemThread("k-tra-lai-ghep", events);
+    await sleep(20);
+    batcher.enqueueMessage("k-tra-lai-ghep", makeMessage("tin hai"), handler, 20);
+    await sleep(60);
+    const lay = batcher.layTinDangDoKemTraLai("k-tra-lai-ghep", "user-1");
+    batcher.enqueueMessage("k-tra-lai-ghep", makeMessage("tin ba"), handler, 20);
+    await sleep(60);
+    lay.traLai();
+    nha();
+    await doiChoDenKhi(() => batches.length === 1);
+    assert.deepEqual(batches, [["tin hai", "tin ba"]]);
+  });
+
   it("dồn xong chạy hết thì Map sạch - đường mới không rò rỉ", async () => {
     const events: string[] = [];
     const nha = chiemThread("k-ban-ro-ri", events);
