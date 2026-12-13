@@ -4,6 +4,8 @@ import { hienThiTuJson } from "./hien-thi-json.js";
 import { trichDanTuJson } from "./trich-dan-json.js";
 import { kieuChuTuJson, type KieuChu } from "../zalo/kieu-chu-zalo.js";
 import type { HienThiTin } from "../zalo/hien-thi-tin-den.js";
+import { tacGiaChuaXacMinh, type TinCayTacGia } from "../agent/reply-quote-line.js";
+import { senderTrustFrom } from "../agent/history-to-model-messages.js";
 
 /**
  * Đọc tin nhắn phân trang cho trang Sessions của dashboard - tách khỏi `history-store.ts` (đường đọc
@@ -47,7 +49,7 @@ type Row = {
   den_tre: number | null;
 };
 
-function sangTin(r: Row): TinChoDashboard {
+function sangTin(r: Row, trust: TinCayTacGia | undefined): TinChoDashboard {
   const dinhDang = kieuChuTuJson(r.dinh_dang, r.content.length);
   const t = trichDanTuJson(r.trich_dan);
   const hienThi = hienThiTuJson(r.hien_thi);
@@ -60,7 +62,7 @@ function sangTin(r: Row): TinChoDashboard {
     createdAt: r.created_at,
     ...(images ? { images } : {}),
     ...(dinhDang ? { dinhDang } : {}),
-    ...(t ? { trichDan: { ten: t.ten, chu: t.chu, laBot: t.laBot, ...(t.chuaXacMinh ? { chuaXacMinh: true } : {}) } } : {}),
+    ...(t ? { trichDan: { ten: t.ten, chu: t.chu, laBot: t.laBot, ...(tacGiaChuaXacMinh(t, trust) ? { chuaXacMinh: true } : {}) } } : {}),
     ...(hienThi ? { hienThi } : {}),
     ...(r.den_tre === 1 ? { denTre: true } : {}),
   };
@@ -73,8 +75,14 @@ function sangTin(r: Row): TinChoDashboard {
 export function listMessagesPaged(
   accountId: string,
   threadId: string,
-  options: { limit?: number; beforeId?: number } = {},
+  options: {
+    limit?: number;
+    beforeId?: number;
+    /** Allowlist của account - nhãn "chưa xác minh" trên ô trích dẫn, đúng nhãn model thấy */
+    allowlist?: { mode: "all" | "list"; userIds: string[] };
+  } = {},
 ): TinChoDashboard[] {
+  const trust = options.allowlist ? senderTrustFrom(options.allowlist) : undefined;
   const rows = pagedStmt.all(accountId, threadId, options.beforeId ?? Number.MAX_SAFE_INTEGER, options.limit ?? 50) as unknown as Row[];
-  return rows.reverse().map(sangTin);
+  return rows.reverse().map((r) => sangTin(r, trust));
 }

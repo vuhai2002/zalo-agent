@@ -39,7 +39,7 @@ const tin: ParsedMessage = {
   rawData: {},
 };
 
-const tep = (id: number, ten = "a.pdf"): TepDinhKem => ({
+const tep = (id: number, ten = "a.pdf", historyRowId: number | null = null): TepDinhKem => ({
   id,
   accountId: "acc",
   threadId: "t1",
@@ -59,6 +59,7 @@ const tep = (id: number, ten = "a.pdf"): TepDinhKem => ({
   maLoi: null,
   cacheHetHan: null,
   loai: null,
+  historyRowId,
 });
 
 const thanhCong = (t: TepDinhKem): KetQuaLayTep => ({
@@ -92,6 +93,27 @@ describe("doc_file", () => {
     const t = mod.createDocFileTool(c, { layTepGanDay: () => [], layNoiDungTep: async () => thanhCong(tep(1)) });
     assert.match(loiCuaTool(await chay(t, {})), /Không có tệp/);
     assert.equal(c.trangThaiLuot!.daDocTep, false);
+  });
+
+  it("bỏ trống tepSo + người dùng bấm Trả lời một tệp cũ -> đọc ĐÚNG tệp đó, không phải tệp mới nhất", async () => {
+    let docTep = 0;
+    const traLoiTepCu: ParsedMessage = {
+      ...tin,
+      trichDan: { msgIdGoc: "g", nguoiId: "u1", ten: "Lan", chu: "", ts: null, laBot: false, idTinGoc: 50 },
+    };
+    const c = ctx();
+    c.batch = [traLoiTepCu];
+    const t = mod.createDocFileTool(c, {
+      layTepGanDay: () => [tep(9, "moi.pdf", 90), tep(5, "cu.pdf", 50)],
+      layNoiDungTep: async (tt) => ((docTep = tt.id), thanhCong(tt)),
+    });
+    await (t as any).execute({ tuKyTu: 0 }, {});
+    assert.equal(docTep, 5, "tệp của tin được trả lời");
+    await (t as any).execute({ tepSo: 1, tuKyTu: 0 }, {});
+    assert.equal(docTep, 9, "model truyền số thì theo số");
+    c.batch = [tin];
+    await (t as any).execute({ tuKyTu: 0 }, {});
+    assert.equal(docTep, 9, "không trả lời tệp nào -> tệp mới nhất như trước");
   });
 
   it("tepSo vượt số tệp -> nói rõ chỉ có bao nhiêu tệp", async () => {

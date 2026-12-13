@@ -163,6 +163,32 @@ describe("read_image tool", () => {
     assert.equal(seen.length, 1, "index 2 = ảnh history cũ hơn vẫn gọi được sidecar");
   });
 
+  it("bỏ trống imageIndex + người dùng bấm Trả lời một ảnh cũ -> xem ĐÚNG ảnh đó, không phải ảnh mới nhất", async () => {
+    const t = "t-tra-loi-anh";
+    const cuPath = `media/acc-ri/${t}/cu-0.png`;
+    fs.mkdirSync(path.join(dataDir, path.dirname(cuPath)), { recursive: true });
+    fs.writeFileSync(path.join(dataDir, cuPath), Buffer.concat([PNG_BYTES, Buffer.from([1])]));
+    const idCu = historyStore.appendMessage("acc-ri", t, { role: "user", content: "[gửi kèm 1 ảnh]", images: [cuPath] });
+    const moiPath = writeMediaFile(`media/acc-ri/${t}/moi-0.png`);
+    historyStore.appendMessage("acc-ri", t, { role: "user", content: "[gửi kèm 1 ảnh]", images: [moiPath] });
+    const traLoi: ParsedMessage = {
+      ...batchMsg(t, []),
+      trichDan: { msgIdGoc: "g", nguoiId: "u1", ten: "Hải", chu: "[gửi kèm 1 ảnh]", ts: null, laBot: false, idTinGoc: idCu },
+    };
+
+    let base64 = "";
+    const instance = toolModule.createReadImageTool(makeContext(t, [traLoi]), async (image) => {
+      base64 = image.base64;
+      return "ok";
+    });
+    /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+    await (instance as any).execute({ question: "ảnh này giá bao nhiêu" }, {});
+    assert.equal(base64, Buffer.concat([PNG_BYTES, Buffer.from([1])]).toString("base64"), "ảnh của tin được trả lời");
+    /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+    await (instance as any).execute({ question: "ảnh mới nhất", imageIndex: 1 }, {});
+    assert.equal(base64, PNG_BYTES.toString("base64"), "model truyền số thì theo số");
+  });
+
   it("không có ảnh nào -> nói thẳng, không gọi sidecar", async () => {
     let calls = 0;
     const instance = toolModule.createReadImageTool(makeContext("t-khong-anh", []), async () => {

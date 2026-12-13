@@ -11,6 +11,7 @@ import { dungKetQuaNghe } from "./dung-ket-qua-nghe.js";
 import type { ToolContext } from "./index.js";
 import { MO_TA_NGHE_NOI_DUNG } from "./nghe-noi-dung-tool-description.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
+import { idTinGocDuocTraLoi, soThuTuMacDinh } from "./tin-goc-duoc-tra-loi.js";
 
 /**
  * Tool `nghe_noi_dung`: chép lời tin thoại / video / ghi âm trong thread, hoặc
@@ -51,12 +52,18 @@ export function createNgheNoiDungTool(ctx: ToolContext, deps: PhuThuocNghe = phu
     description: MO_TA_NGHE_NOI_DUNG,
     inputSchema: z.object({
       url: z.string().optional().describe("Link video TikTok/Facebook/Instagram cần nghe. Bỏ trống nếu nghe tin thoại/video/tệp trong chat."),
-      mucSo: z.coerce.number().int().min(1).max(SO_MUC_GAN_DAY).default(1).describe("Mục thứ mấy tính từ MỚI NHẤT trong các tin thoại/video/tệp âm thanh của cuộc trò chuyện (1 = mới nhất)"),
+      mucSo: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(SO_MUC_GAN_DAY)
+        .optional()
+        .describe("Mục thứ mấy tính từ MỚI NHẤT trong các tin thoại/video/tệp âm thanh của cuộc trò chuyện (1 = mới nhất). Bỏ trống = mục của tin người dùng đang trả lời, không có thì mới nhất"),
       tuKyTu: z.coerce.number().int().min(0).default(0).describe("Đọc tiếp từ ký tự thứ mấy (kết quả trước sẽ chỉ số này)"),
     }),
     // `abortSignal` của lượt: lượt hết giờ thì dừng tải + chép, hoàn suất - không
     // để chạy nền tiêu suất phút cho một câu trả lời không còn ai đợi
-    execute: async ({ url, mucSo, tuKyTu }, { abortSignal }) => {
+    execute: async ({ url, mucSo: mucSoTruyen, tuKyTu }, { abortSignal }) => {
       try {
         const now = new Date();
         const nguoiHoiKey = `${ctx.account.id}:${ctx.message.senderId}`;
@@ -75,6 +82,7 @@ export function createNgheNoiDungTool(ctx: ToolContext, deps: PhuThuocNghe = phu
             `Không có tin nhắn thoại, video hay tệp ghi âm nào trong cuộc trò chuyện gần đây (giữ ${getTuning("ATTACHMENT_RETENTION_DAYS")} ngày). Nếu người dùng gửi link video thì truyền url.`,
           );
         }
+        const mucSo = mucSoTruyen ?? soThuTuMacDinh(ds, idTinGocDuocTraLoi(ctx.batch), (t) => t.historyRowId);
         const tep = ds[mucSo - 1];
         if (!tep) return ketQuaLoi(`Cuộc trò chuyện chỉ có ${ds.length} mục nghe được gần đây - mucSo ${mucSo} vượt quá.`);
 

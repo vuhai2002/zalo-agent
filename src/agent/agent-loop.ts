@@ -35,6 +35,7 @@ import { tachLoiRouterDoiLotChu } from "./router-error-disguised-as-text.js";
 import { boCauTuThuatDau } from "./cau-tu-thuat-dau-tra-loi.js";
 import { ketQuaTuStepDaXong, laLoiHetGio, laStreamThieuFinish } from "./stream-cut-recovery.js";
 import { dungTinChenTrongNganSach, ganNhanBanNhapChuaGui, taoBoChenTin } from "./mid-turn-injection.js";
+import { senderTrustFrom } from "./history-to-model-messages.js";
 import {
   canLuotChot,
   hitStepLimit,
@@ -336,6 +337,8 @@ export async function runAgentTurn({
    * chỗ đó phải do hàm này giữ.
    */
   const tinChenDaKeo: ParsedMessage[] = [];
+  // Nhãn người viết tin được trả lời trong tin chen: cùng luật dòng lịch sử (allowlist hiện tại)
+  const trustTacGia = senderTrustFrom(account.allowlist);
 
   /**
    * Bản nháp đã viết xong nhưng CHƯA gửi vì người dùng nhắn thêm đúng lúc đó (xem lần
@@ -364,6 +367,7 @@ export async function runAgentTurn({
   // và vòng lặp dựng lại input không kèm ảnh. Truyền giá trị là tin chen bị
   // dựng theo chế độ đã hết hiệu lực.
   const chenTinGiuaLuot = taoBoChenTin({
+    trust: trustTacGia,
     layTinChen:
       layTinChen &&
       (async () => {
@@ -401,7 +405,7 @@ export async function runAgentTurn({
    */
   const ganTinChenVao = async (goc: ModelMessage[]): Promise<ModelMessage[]> => {
     if (tinChenDaKeo.length === 0) return [...goc, ...daLamTruoc];
-    const tinChen = await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken);
+    const tinChen = await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken, trustTacGia);
     // Lần nối: bản nháp ngay trên CHƯA gửi - nói rõ, không thì model coi nó là câu đã gửi
     return [...goc, ...daLamTruoc, daLamTruoc.length > 0 ? ganNhanBanNhapChuaGui(tinChen) : tinChen];
   };
@@ -582,7 +586,7 @@ export async function runAgentTurn({
     // đuôi được bảo vệ ở đây là đẩy `chuaChoSan` lên tới mức cắt sạch phần còn lại.
     // Lần nối: bản nháp CHƯA gửi + nhãn của nó cũng vào đuôi được bảo vệ, ngay sau câu hỏi
     // nó trả lời - để trong phần bị cắt thì vừa sai thứ tự vừa là thứ bị cắt đầu tiên
-    const tinChen = tinChenDaKeo.length > 0 ? await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken) : null;
+    const tinChen = tinChenDaKeo.length > 0 ? await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken, trustTacGia) : null;
     const tinChenChot = tinChen ? [daLamTruoc.length > 0 ? ganNhanBanNhapChuaGui(tinChen) : tinChen] : [];
     const duoiBaoVe = [...(cauHoi ? [cauHoi] : []), ...daLamTruoc, ...tinChenChot, nhacChot];
     const chuaChoSan = uocLuongTokenTinNhan(

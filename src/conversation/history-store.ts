@@ -205,3 +205,16 @@ function trichDanCua(json: string | null): { trichDan?: TrichDan } {
 export function closeHistoryStore(): void {
   closeDatabase();
 }
+
+const tinTheoIdStmt = db.prepare(
+  `SELECT content, dinh_dang FROM messages WHERE account_id = ? AND thread_id = ? AND id = ?`,
+);
+
+/**
+ * Một tin theo `messages.id`, khóa trong đúng thread - dùng khi người dùng bấm Trả lời một tin cũ và
+ * nhờ lưu NGUYÊN VĂN nó (`verbatim_note`): model chỉ thấy đoạn trích đã cắt nên không chép đúng được.
+ */
+export function docTinTheoId(accountId: string, threadId: string, id: number): { content: string; dinhDang?: KieuChu[] } | undefined {
+  const r = tinTheoIdStmt.get(accountId, threadId, id) as { content: string; dinh_dang: string | null } | undefined;
+  return r ? { content: r.content, ...dinhDangCua(r.dinh_dang, r.content) } : undefined;
+}

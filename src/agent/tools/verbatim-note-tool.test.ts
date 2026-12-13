@@ -130,6 +130,27 @@ describe("verbatim_note - tin có định dạng (màu, tiêu đề, danh sách)
   });
 });
 
+describe("verbatim_note - lưu CẢ tin người dùng đang bấm Trả lời", () => {
+  /** Model chỉ thấy đoạn trích đã cắt 300 ký tự, đổi dấu ngoặc - không chép nguyên văn được */
+  const chayTraLoi = (input: Record<string, unknown>, idTinGoc?: number) => {
+    const msg = message(idTinGoc ? { trichDan: { msgIdGoc: "g", nguoiId: "u1", ten: "Khánh", chu: "", ts: null, laBot: false, idTinGoc } } : {});
+    return (noteTool.createVerbatimNoteTool({ api: null, account, message: msg, batch: [msg] } as any) as any).execute(input, {});
+  };
+
+  it("tin_duoc_tra_loi: lưu nguyên văn tin gốc lấy từ lịch sử, không cần noi_dung", async () => {
+    // Có ngoặc kép + xuống dòng: đúng hai thứ đoạn trích trong thẻ đã đổi/gộp (dưới trần 300 ký tự của test)
+    const thuMoi = `THƯ MỜI họp lớp "12A"\nThời gian: 8h sáng Chủ Nhật\nĐịa điểm: phòng 204\nTrân trọng.`;
+    const id = history.appendMessage(ACC, DM, { role: "user", content: thuMoi, senderId: "u1", senderName: "Khánh" });
+    ketQuaThanhCong(await chayTraLoi({ action: "luu", tieu_de: "Thư mời họp lớp", tin_duoc_tra_loi: true }, id));
+    assert.equal(store.docGhiChu({ accountId: ACC, subjectId: "u1", chiTrongNhom: false }, "Thư mời họp lớp")?.content, thuMoi);
+  });
+
+  it("tin_duoc_tra_loi mà tin hiện tại không trả lời tin nào còn trong lịch sử -> từ chối có đánh dấu", async () => {
+    assert.match(loiCuaTool(await chayTraLoi({ action: "luu", tieu_de: "Thư mời", tin_duoc_tra_loi: true })), /không trả lời tin nào/);
+    assert.match(loiCuaTool(await chayTraLoi({ action: "luu", tieu_de: "Thư mời", tin_duoc_tra_loi: true }, 999_999)), /không trả lời tin nào/);
+  });
+});
+
 describe("verbatim_note - lưu", () => {
   it("chép đúng (dù nuốt khoảng trắng thừa) -> lưu ĐOẠN GỐC, từng byte", async () => {
     const modelChep = THONG_BAO.replace(/ +\n/g, "\n");

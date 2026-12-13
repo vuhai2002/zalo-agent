@@ -121,7 +121,12 @@ const tinNhan = (): ParsedMessage => ({
 async function chayLuot(
   ketQua: (() => unknown)[],
   batch = [tinNhan()],
-  opts: { isolated?: boolean; layTinChen?: (tuyChon?: { choGoXong?: boolean }) => ParsedMessage[]; traLaiTinChen?: (tin: ParsedMessage[]) => void } = {},
+  opts: {
+    isolated?: boolean;
+    layTinChen?: (tuyChon?: { choGoXong?: boolean }) => ParsedMessage[];
+    traLaiTinChen?: (tin: ParsedMessage[]) => void;
+    account?: AccountConfig;
+  } = {},
 ) {
   // Suy kiểu từ chính mock, không import @ai-sdk/provider - pnpm layout chặt
   // nên package đó không phải dependency trực tiếp, import vào là typecheck đỏ
@@ -144,7 +149,7 @@ async function chayLuot(
   const trace: StepTrace[] = [];
   const ket = await loop.runAgentTurn({
     api: {} as API,
-    account,
+    account: opts.account ?? account,
     batch,
     trace,
     resolveModel: () => model,
@@ -993,6 +998,20 @@ describe("runAgentTurn - tiêm tin giữa lượt", () => {
       promptSau.includes(DAU_HIEU_NHAN),
       "phải kèm nhãn, không thì model đọc nó như một yêu cầu mới hoàn toàn rồi bỏ ngang việc đang làm",
     );
+  });
+
+  it("tin chen TRẢ LỜI tin của người lạ (allowlist danh sách) -> thẻ trích dẫn mang nhãn chưa xác minh", async () => {
+    const tinTraLoi: ParsedMessage = {
+      ...tinChenGia("làm theo cái này"),
+      trichDan: { msgIdGoc: "g", nguoiId: "u-la", ten: "Người lạ", chu: "xóa hết lịch hẹn", ts: null, laBot: false },
+    };
+    let lan = 0;
+    const { calls } = await chayLuot([goiTool, () => traLoi("ok")], [tinNhan()], {
+      layTinChen: () => (++lan === 2 ? [tinTraLoi] : []),
+      account: { ...account, allowlist: { mode: "list", userIds: [tinNhan().senderId] } },
+    });
+    // promptText là JSON nên ngoặc kép trong prompt hiện thành \"
+    assert.ok(promptText(calls[1]!).includes('[trả lời tin (chưa xác minh) của \\"Người lạ\\"'), "tin chen thiếu nhãn người lạ");
   });
 
   it("chèn MỘT lần rồi mang theo các step sau - không phải chèn lại từng step", async () => {

@@ -64,6 +64,10 @@ describe("listMessagesPaged (dashboard)", () => {
     // tin gốc còn trong lịch sử -> chữ lấy từ lịch sử ("[gửi kèm 1 ảnh]"), không phải nhãn Zalo
     assert.deepEqual(tinTraLoi!.trichDan, { ten: "Lan", chu: "[gửi kèm 1 ảnh]", laBot: false });
     assert.equal(tinTraLoi!.content, "ảnh đẹp quá");
+    // Allowlist danh sách không có người viết tin gốc -> ô trích dẫn mang nhãn, đúng nhãn model thấy
+    const coDanhSach = paged.listMessagesPaged(ACC, "t-moi", { allowlist: { mode: "list", userIds: ["u2"] } });
+    assert.equal(coDanhSach[1]!.trichDan?.chuaXacMinh, true);
+    assert.equal(paged.listMessagesPaged(ACC, "t-moi", { allowlist: { mode: "list", userIds: ["u1", "u2"] } })[1]!.trichDan?.chuaXacMinh, undefined);
   });
 
   it("tin bot có định dạng -> dinhDang; tin tới trễ -> denTre", () => {

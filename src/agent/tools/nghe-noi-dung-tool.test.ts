@@ -44,10 +44,10 @@ const tin = (isGroup = false): ParsedMessage => ({
   rawData: {},
 });
 
-const tep = (id: number, loai: TepDinhKem["loai"], senderId = "u-khac", ten = "x"): TepDinhKem => ({
+const tep = (id: number, loai: TepDinhKem["loai"], senderId = "u-khac", ten = "x", historyRowId: number | null = null): TepDinhKem => ({
   id, accountId: "acc", threadId: "t1", senderId, ten, duoiKhai: "aac", coKhai: null, href: "https://voice.zdn.vn/x",
   createdAt: "", xoaLuc: "", dinhDang: null, soTrang: null, noiDung: null, trangDaOcr: [], trangCanOcr: [], canhBao: [],
-  maLoi: null, cacheHetHan: null, loai,
+  maLoi: null, cacheHetHan: null, loai, historyRowId,
 });
 
 const OK: KetQuaLoiThoai = { ok: true, chu: "Xin chào, hôm nay mình nói về giá vàng", nhan: "Lời thoại, dài 01:05", tongGiay: 65, doanHong: 0 };
@@ -101,6 +101,14 @@ describe("nghe_noi_dung", () => {
   it("chat: không có mục nghe được -> lỗi có đánh dấu, gợi ý truyền url", async () => {
     const { deps } = giaLap();
     assert.match(loiCuaTool(await chay(mod.createNgheNoiDungTool(ctx(), deps), {})), /Không có tin nhắn thoại.*url/);
+  });
+
+  it("chat: bỏ trống mucSo + người dùng bấm Trả lời một video cũ -> nghe ĐÚNG video đó", async () => {
+    const c = ctx();
+    c.batch = [{ ...tin(), trichDan: { msgIdGoc: "g", nguoiId: "u1", ten: "Lan", chu: "", ts: null, laBot: false, idTinGoc: 40 } }];
+    const { deps, goi } = giaLap({ ds: [tep(8, "video", "u-khac", "moi", 80), tep(4, "video", "u-khac", "cu", 40)] });
+    await (mod.createNgheNoiDungTool(c, deps) as any).execute({ tuKyTu: 0 }, {});
+    assert.equal(goi[0]?.id, 4);
   });
 
   it("chat: mucSo vượt số mục -> nói rõ chỉ có bao nhiêu", async () => {

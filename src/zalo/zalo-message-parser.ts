@@ -218,7 +218,7 @@ export function parseIncomingMessage(
 
   const dinhDang = docKieuChuTinDen(msgType, content, text);
 
-  const trichDan = docTrichDan(data, selfId);
+  const trichDan = docTrichDan(data, selfId, nhanLuc.getTime());
 
   const mentions = Array.isArray(data.mentions) ? data.mentions : [];
   const mentionsMe = mentions.some((m: any) => String(m?.uid) === selfId);

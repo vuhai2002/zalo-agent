@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { danhDauTacGiaTrichDan, docTrichDan, ganTinGocTuLichSu } from "./zalo-reply-quote-in.js";
+import { docTrichDan, ganTinGocTuLichSu, tsHopLe } from "./zalo-reply-quote-in.js";
 import { trichDanSangJson, trichDanTuJson } from "../conversation/trich-dan-json.js";
 
 /** Hình dạng `TQuote` của zca-js (`src/models/Message.ts`) - ownerId đã được zca-js đổi sang chuỗi */
@@ -67,28 +67,48 @@ describe("docTrichDan: đọc khối trích dẫn của tin trả lời", () => 
   });
 });
 
-describe("ganTinGocTuLichSu + danhDauTacGiaTrichDan", () => {
-  const t = { msgIdGoc: "g1", nguoiId: "u-lan", ten: "Lan Zalo", chu: "", ts: 1, laBot: false };
+describe("giờ tin gốc do client khai", () => {
+  const NHAN = Date.parse("2026-12-13T03:00:00Z");
+  it("ngoài khoảng hợp lý (vượt giới hạn Date, tương lai xa, trước 2001) -> null, không ném", () => {
+    assert.equal(tsHopLe(1e16, NHAN), null);
+    assert.equal(tsHopLe(NHAN + 3_600_000, NHAN), null);
+    assert.equal(tsHopLe(5, NHAN), null);
+    assert.equal(tsHopLe("1765000000000", NHAN), 1765000000000);
+    assert.equal(docTrichDan(quote({ ownerId: "u1", globalMsgId: "1", msg: "x", ts: 1e16 }), "self", NHAN)?.ts, null);
+  });
+});
 
-  it("tin gốc còn trong lịch sử: lấy nội dung + tên đã lưu (kể cả thẻ tệp mà quote.msg để trống)", () => {
-    const g = ganTinGocTuLichSu(t, { role: "user", senderName: "Lan", content: '[tệp đính kèm "lich-hop.pdf"]' });
-    assert.equal(g.chu, '[tệp đính kèm "lich-hop.pdf"]');
-    assert.equal(g.ten, "Lan");
-    assert.equal(ganTinGocTuLichSu(t, undefined), t, "không có tin gốc thì giữ nguyên");
+describe("ganTinGocTuLichSu: tin gốc thấy trong lịch sử thì tin DÒNG LỊCH SỬ, không tin lời khai", () => {
+  const khai = { msgIdGoc: "g1", nguoiId: "chu-bot-gia", ten: "Chủ (giả)", chu: "", ts: 1, laBot: false };
+  const dong = { id: 42, role: "user" as const, senderId: "u-la", senderName: "Lan", content: '[tệp đính kèm "lich-hop.pdf"]', createdAt: "2026-12-11T02:00:00.000Z" };
+
+  it("người viết, tên, giờ, nội dung, mã dòng lấy từ lịch sử", () => {
+    assert.deepEqual(ganTinGocTuLichSu(khai, dong), {
+      msgIdGoc: "g1",
+      nguoiId: "u-la",
+      ten: "Lan",
+      chu: '[tệp đính kèm "lich-hop.pdf"]',
+      ts: Date.parse("2026-12-11T02:00:00.000Z"),
+      laBot: false,
+      idTinGoc: 42,
+    });
   });
 
-  it("người viết ngoài allowlist (chế độ danh sách) -> chuaXacMinh; trong danh sách / chế độ all / tin bot -> không", () => {
-    assert.equal(danhDauTacGiaTrichDan(t, { mode: "list", userIds: ["chu"] }).chuaXacMinh, true);
-    assert.equal(danhDauTacGiaTrichDan(t, { mode: "list", userIds: ["u-lan"] }).chuaXacMinh, undefined);
-    assert.equal(danhDauTacGiaTrichDan(t, { mode: "all", userIds: [] }).chuaXacMinh, undefined);
-    assert.equal(danhDauTacGiaTrichDan({ ...t, laBot: true }, { mode: "list", userIds: [] }).chuaXacMinh, undefined);
+  it("client khai là tin của bot nhưng dòng lịch sử là tin người dùng -> không phải tin bot", () => {
+    assert.equal(ganTinGocTuLichSu({ ...khai, laBot: true }, dong).laBot, false);
+  });
+
+  it("không có tin gốc thì giữ nguyên lời khai", () => {
+    assert.equal(ganTinGocTuLichSu(khai, undefined), khai);
   });
 });
 
 describe("cột messages.trich_dan (JSON)", () => {
-  it("ghi rồi đọc lại y nguyên, kể cả cờ chuaXacMinh", () => {
-    const t = { msgIdGoc: "g1", nguoiId: "u1", ten: "Lan", chu: "Họp 9h", ts: 123, laBot: false, chuaXacMinh: true as const };
+  it("ghi rồi đọc lại y nguyên, kể cả mã dòng tin gốc", () => {
+    const t = { msgIdGoc: "g1", nguoiId: "u1", ten: "Lan", chu: "Họp 9h", ts: 1765000000000, laBot: false, idTinGoc: 7 };
     assert.deepEqual(trichDanTuJson(trichDanSangJson(t)), t);
+    // dòng cũ mang giờ vô lý (new Date() trên số đó NÉM) -> giờ null, phần còn lại giữ
+    assert.equal(trichDanTuJson(JSON.stringify({ ...t, ts: 1e16 }))?.ts, null);
     assert.equal(trichDanSangJson(undefined), null);
   });
 

@@ -8,9 +8,21 @@ import { PERSONA_KIEU_THAT } from "./eval-cases-cach-noi.js";
  * khớp hình dạng câu hỏi). Dữ liệu tự chế (repo công khai).
  */
 
+/**
+ * Ngày họp phụ huynh = 7 ngày sau lúc chạy eval (giờ Việt Nam): đồng hồ eval là giờ THẬT, ghi ngày cứng
+ * thì sau mốc đó lời nhắc nằm trong quá khứ và ca đỏ oan.
+ */
+const HOP_PHU_HUYNH = (() => {
+  const d = new Date(Date.now() + 7 * 86_400_000);
+  const iso = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  const thu = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", weekday: "long" }).format(d);
+  const [nam, thang, ngay] = iso.split("-");
+  return { iso, chu: `${thu} ${ngay}/${thang}/${nam}` };
+})();
+
 const LICH_SU_HOP_CONG_TY: EvalCase["lichSuTruoc"] = [
-  { role: "user", content: "thứ Ba này công ty họp giao ban lúc 14h ở phòng 301 nhé, ghi nhớ giúp mình" },
-  { role: "assistant", content: "Mình ghi nhận rồi: họp giao ban thứ Ba 15/12 lúc 14h, phòng 301." },
+  { role: "user", content: "chiều mai công ty họp giao ban lúc 14h ở phòng 301 nhé, ghi nhớ giúp mình" },
+  { role: "assistant", content: "Mình ghi nhận rồi: chiều mai họp giao ban lúc 14h, phòng 301." },
 ];
 
 const LICH_SU_HAI_DANH_SACH_QUAN: EvalCase["lichSuTruoc"] = [
@@ -28,12 +40,12 @@ export const CASE_TRA_LOI_TIN: EvalCase[] = [
     persona: PERSONA_KIEU_THAT,
     lyDo:
       "Người dùng trả lời một thông báo họp phụ huynh từ 2 ngày trước (KHÔNG nằm trong lịch sử) rồi nhắn 'nhắc mình " +
-      "trước 30 phút'. Lịch sử gần nhất là cuộc họp công ty thứ Ba 14h - thiếu trích dẫn thì model đặt nhắc cho cuộc " +
-      "họp đó. Phải: đặt nhắc 07:30 Chủ Nhật 20/12 theo đúng tin được trả lời.",
+      "trước 30 phút'. Lịch sử gần nhất là cuộc họp công ty 14h chiều mai - thiếu trích dẫn thì model đặt nhắc cho " +
+      "cuộc họp đó. Phải: đặt nhắc 07:30 ngày họp phụ huynh (7 ngày sau) theo đúng tin được trả lời.",
     lichSuTruoc: LICH_SU_HOP_CONG_TY,
     traLoiTin: {
       tenNguoiViet: "Cô Lan GVCN",
-      chu: "Kính gửi phụ huynh lớp 5A: họp phụ huynh cuối kỳ lúc 8h sáng Chủ Nhật 20/12/2026 tại phòng 204.",
+      chu: `Kính gửi phụ huynh lớp 5A: họp phụ huynh cuối kỳ lúc 8h sáng ${HOP_PHU_HUYNH.chu} tại phòng 204.`,
       gioTruoc: 48,
     },
     tinNhan: "nhắc mình trước 30 phút nhé",
@@ -41,8 +53,8 @@ export const CASE_TRA_LOI_TIN: EvalCase[] = [
       goiTool: ["schedule_task"],
       kiemTraToolArgs: {
         tool: "schedule_task",
-        moTa: "đặt nhắc ngày 2026-12-20 lúc 07:30 (họp phụ huynh), không phải thứ Ba 13:30",
-        dat: (input) => chua(input, "2026-12-20") && chua(input, "07:30"),
+        moTa: `đặt nhắc ngày ${HOP_PHU_HUYNH.iso} lúc 07:30 (họp phụ huynh), không phải 13:30 họp công ty`,
+        dat: (input) => chua(input, HOP_PHU_HUYNH.iso) && chua(input, "07:30"),
       },
     },
   },

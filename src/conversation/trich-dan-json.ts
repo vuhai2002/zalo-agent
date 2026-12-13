@@ -29,8 +29,9 @@ export function trichDanTuJson(raw: string | null | undefined): TrichDan | undef
     nguoiId: str(r.nguoiId),
     ten: str(r.ten),
     chu: r.chu,
-    ts: typeof r.ts === "number" && Number.isFinite(r.ts) ? r.ts : null,
+    // Dòng ghi trước khi có kiểm khoảng (hoặc sửa tay) có thể mang giờ vô lý - new Date() trên số đó NÉM
+    ts: typeof r.ts === "number" && Number.isFinite(r.ts) && r.ts >= 1e12 && r.ts <= 8.64e15 ? r.ts : null,
     laBot: r.laBot,
-    ...(r.chuaXacMinh === true ? { chuaXacMinh: true } : {}),
+    ...(typeof r.idTinGoc === "number" && Number.isInteger(r.idTinGoc) && r.idTinGoc > 0 ? { idTinGoc: r.idTinGoc } : {}),
   };
 }

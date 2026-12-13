@@ -1,4 +1,5 @@
 import { db } from "./database.js";
+import type { DongTinGoc } from "../zalo/zalo-reply-quote-in.js";
 
 const daCoTinDenStmt = db.prepare(
   `SELECT 1 FROM messages
@@ -34,7 +35,7 @@ export function daCoTinDen(
 }
 
 const tinGocStmt = db.prepare(
-  `SELECT role, sender_name, content FROM messages
+  `SELECT id, role, sender_id, sender_name, content, created_at FROM messages
    WHERE account_id = ? AND thread_id = ? AND msg_id = ?
    ORDER BY id DESC LIMIT 1`,
 );
@@ -47,10 +48,18 @@ export function timTinGocTheoMsgId(
   accountId: string,
   threadId: string,
   msgId: string,
-): { role: "user" | "assistant"; senderName?: string; content: string } | undefined {
+): DongTinGoc | undefined {
   if (!msgId) return undefined;
   const r = tinGocStmt.get(accountId, threadId, msgId) as
-    | { role: "user" | "assistant"; sender_name: string | null; content: string }
+    | { id: number; role: "user" | "assistant"; sender_id: string | null; sender_name: string | null; content: string; created_at: string }
     | undefined;
-  return r ? { role: r.role, senderName: r.sender_name ?? undefined, content: r.content } : undefined;
+  if (!r) return undefined;
+  return {
+    id: r.id,
+    role: r.role,
+    ...(r.sender_id ? { senderId: r.sender_id } : {}),
+    ...(r.sender_name ? { senderName: r.sender_name } : {}),
+    content: r.content,
+    createdAt: r.created_at,
+  };
 }

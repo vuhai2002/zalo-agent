@@ -12,6 +12,7 @@ import {
   type HistoryImageRendering,
 } from "./history-to-model-messages.js";
 import type { ModelOverride } from "./llm-provider.js";
+import type { TinCayTacGia } from "./reply-quote-line.js";
 import { classifyModelVision } from "./model-vision-detection.js";
 import { nganSachAnToan } from "./token-estimate.js";
 import { catNguCanhTheoNganSach, type KetQuaCat } from "./trim-context-to-budget.js";
@@ -149,7 +150,7 @@ export async function buildTurnMessages(params: {
   // Cả batch của lượt này gộp thành ĐÚNG MỘT tin user - nên vùng bảo vệ khỏi
   // bị cắt là 1 tin cuối. Con số này phải khớp với dòng push ngay dưới; đổi
   // cách gộp batch thì phải đổi theo.
-  const noiDungLuot = await buildCurrentTurnContent(params.batch, imageMode);
+  const noiDungLuot = await buildCurrentTurnContent(params.batch, imageMode, params.allowlist ? senderTrustFrom(params.allowlist) : undefined);
   // Lượt có tin lấy bù đã mang `loiNhacTraLoiTre` (cùng luật); các lượt sau thì
   // nhắc riêng nếu lịch sử còn tin tới lúc gián đoạn - không có thì model xin lỗi oan
   const nhacSau = params.batch.some((m) => m.layBu) ? null : loiNhacSauGianDoan(lichSu);
@@ -215,6 +216,8 @@ function locLichSuChoLuot(params: {
 export async function buildCurrentTurnContent(
   batch: ParsedMessage[],
   imageMode: ImageContextMode,
+  /** Phân biệt người lạ cho nhãn người viết tin được trả lời - cùng luật dòng lịch sử */
+  trust?: TinCayTacGia,
 ): Promise<UserContent> {
   const parts: Exclude<UserContent, string> = [];
   let totalImages = 0;
@@ -255,7 +258,7 @@ export async function buildCurrentTurnContent(
     parts.push({ type: "text", text: blindImageNote(totalImages) });
   }
 
-  parts.push({ type: "text", text: dongTinCuaLuot(batch) });
+  parts.push({ type: "text", text: dongTinCuaLuot(batch, trust) });
 
   // Tin lấy bù trễ (bot không nghe lúc người ta gửi): nhắc mở đầu bằng một câu
   // xin lỗi vui. Hàm này dùng chung cho tin chen giữa lượt nên tin lấy bù bị kéo

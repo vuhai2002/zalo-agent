@@ -8,6 +8,7 @@ import { MO_TA_DOC_FILE } from "./doc-file-tool-description.js";
 import { dungKetQuaDocTep } from "./dung-ket-qua-doc-tep.js";
 import type { ToolContext } from "./index.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
+import { idTinGocDuocTraLoi, soThuTuMacDinh } from "./tin-goc-duoc-tra-loi.js";
 
 /**
  * Tool `doc_file`: đọc tệp người dùng gửi trong thread (pdf, docx, doc, xlsx,
@@ -67,7 +68,13 @@ export function createDocFileTool(ctx: ToolContext, deps: PhuThuocDocFile = phuT
   return tool({
     description: MO_TA_DOC_FILE,
     inputSchema: z.object({
-      tepSo: z.coerce.number().int().min(1).max(SO_TEP_GAN_DAY).default(1).describe("Tệp thứ mấy tính từ MỚI NHẤT (1 = tệp mới nhất)"),
+      tepSo: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(SO_TEP_GAN_DAY)
+        .optional()
+        .describe("Tệp thứ mấy tính từ MỚI NHẤT (1 = mới nhất). Bỏ trống = tệp của tin người dùng đang trả lời, không có thì tệp mới nhất"),
       trang: z
         .string()
         .regex(/^\d{1,4}(-\d{1,4})?$/)
@@ -75,7 +82,7 @@ export function createDocFileTool(ctx: ToolContext, deps: PhuThuocDocFile = phuT
         .describe('Dải trang PDF quét cần chép chữ, vd "6-15" hoặc "7". Bỏ trống = vài trang đầu.'),
       tuKyTu: z.coerce.number().int().min(0).default(0).describe("Đọc tiếp từ ký tự thứ mấy (kết quả trước sẽ chỉ số này)"),
     }),
-    execute: async ({ tepSo, trang, tuKyTu }) => {
+    execute: async ({ tepSo: tepSoTruyen, trang, tuKyTu }) => {
       try {
         const now = new Date();
         const ds = deps.layTepGanDay(ctx.account.id, ctx.message.threadId, now, SO_TEP_GAN_DAY);
@@ -84,6 +91,7 @@ export function createDocFileTool(ctx: ToolContext, deps: PhuThuocDocFile = phuT
             `Không có tệp nào trong cuộc trò chuyện gần đây (tệp được giữ ${getTuning("ATTACHMENT_RETENTION_DAYS")} ngày). Nhờ người dùng gửi tệp.`,
           );
         }
+        const tepSo = tepSoTruyen ?? soThuTuMacDinh(ds, idTinGocDuocTraLoi(ctx.batch), (t) => t.historyRowId);
         const tep = ds[tepSo - 1];
         if (!tep) return ketQuaLoi(`Cuộc trò chuyện chỉ có ${ds.length} tệp gần đây - tepSo ${tepSo} vượt quá.`);
 

@@ -38,6 +38,8 @@ export type TepDinhKem = {
   cacheHetHan: string | null;
   /** null = tài liệu (`doc_file`); có = thứ để nghe (`nghe_noi_dung`) */
   loai: LoaiTepNghe | null;
+  /** `messages.id` của tin mang tệp - tool chọn đúng tệp của tin người dùng đang trả lời */
+  historyRowId: number | null;
 };
 
 /** Danh sách nào: tài liệu cho `doc_file`, hay tin thoại/video/ghi âm cho `nghe_noi_dung` */
@@ -68,6 +70,7 @@ function sangTep(d: Dong): TepDinhKem {
     maLoi: (d.ma_loi as MaLoiLuu | null) ?? null,
     cacheHetHan: (d.cache_het_han as string | null) ?? null,
     loai: (d.loai as LoaiTepNghe | null) ?? null,
+    historyRowId: d.history_row_id === null || d.history_row_id === undefined ? null : Number(d.history_row_id),
   };
 }
 

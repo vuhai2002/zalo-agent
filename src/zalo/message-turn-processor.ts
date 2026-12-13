@@ -239,7 +239,7 @@ async function xuLyLuot(
 
     // Memory lớp 2: gộp tin cũ vào summary - fire-and-forget sau khi đã trả lời,
     // maybeSummarizeThread tự nuốt lỗi nên không cần catch thêm
-    void maybeSummarizeThread(config.id, latest.threadId);
+    void maybeSummarizeThread(config.id, latest.threadId, undefined, config.allowlist);
   } catch (err) {
     // Tin của người dùng KHÔNG cần cứu ở đây nữa: đã vào lịch sử từ lúc nhận
     // (`record-incoming-message.ts`), nên lượt chết cách nào cũng không đánh

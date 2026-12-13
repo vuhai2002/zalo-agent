@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { listMessagesPaged } from "../../conversation/history-paged-for-dashboard.js";
+import { getAccount } from "../../config/account-store.js";
 import {
   getThreadSummary,
   listThreads,
@@ -44,6 +45,7 @@ export const threadRoutes = new Hono()
     const items = listMessagesPaged(accountId, c.req.param("threadId"), {
       limit: Math.min(200, Math.max(1, Number(c.req.query("limit") ?? 50))),
       beforeId: beforeIdRaw ? Number(beforeIdRaw) : undefined,
+      allowlist: getAccount(accountId)?.allowlist,
     });
     return c.json({ items });
   })

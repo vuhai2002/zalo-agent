@@ -3,6 +3,7 @@ import { getTuning } from "../config/runtime-tuning-settings.js";
 import { createLogger } from "../shared/logger.js";
 import type { ParsedMessage } from "../zalo/zalo-message-parser.js";
 import { buildCurrentTurnContent, type ImageContextMode } from "./agent-turn-content.js";
+import type { TinCayTacGia } from "./reply-quote-line.js";
 import { nganSachAnToan, TOKEN_MOI_ANH_THEO_CO, uocLuongTokenTinNhan } from "./token-estimate.js";
 
 // Cùng scope với `agent-loop` chứ không đặt scope riêng: đọc log một lượt hỏng
@@ -87,8 +88,9 @@ export function ganNhanBanNhapChuaGui(tinChen: ModelMessage): ModelMessage {
 export async function dungTinChen(
   tinMoi: ParsedMessage[],
   imageMode: ImageContextMode,
+  trust?: TinCayTacGia,
 ): Promise<ModelMessage> {
-  const noiDung = await buildCurrentTurnContent(tinMoi, imageMode);
+  const noiDung = await buildCurrentTurnContent(tinMoi, imageMode, trust);
   // `UserContent` cho phép cả chuỗi trần lẫn mảng part. Thực tế hàm trên luôn
   // trả mảng, nhưng xử lý cả hai nhánh để đổi kiểu trả về ở đó không âm thầm
   // làm mất nhãn - đó là thứ duy nhất nói cho model biết đây là tin chen ngang.
@@ -122,8 +124,9 @@ export async function dungTinChenTrongNganSach(
   moi: ParsedMessage[],
   imageMode: ImageContextMode,
   tranToken: number,
+  trust?: TinCayTacGia,
 ): Promise<ModelMessage> {
-  const tinChen = await dungTinChen(moi, imageMode);
+  const tinChen = await dungTinChen(moi, imageMode, trust);
   const coAnh = getTuning("ZALO_IMAGE_QUALITY");
   const uocLuong = uocLuongTokenTinNhan([tinChen], TOKEN_MOI_ANH_THEO_CO[coAnh]);
   const tran = Math.floor(nganSachAnToan(tranToken) * TY_LE_TRAN_TIN_CHEN);
@@ -133,7 +136,7 @@ export async function dungTinChenTrongNganSach(
     { uocLuong, tran, soTin: moi.length },
     "Tin chen quá lớn so với ngân sách - dựng lại KHÔNG kèm ảnh để không đẩy ngữ cảnh tràn",
   );
-  return dungTinChen(moi, "blind");
+  return dungTinChen(moi, "blind", trust);
 }
 
 /**
@@ -159,6 +162,8 @@ export function taoBoChenTin(input: {
   layTranToken: () => number;
   /** Xóa bộ đếm chống lặp tool khi có tin chen */
   guard: { datLai: () => void };
+  /** Phân biệt người lạ cho nhãn người viết tin được trả lời */
+  trust?: TinCayTacGia;
 }) {
   return async (
     tinHienTai: ModelMessage[],
@@ -168,7 +173,7 @@ export function taoBoChenTin(input: {
       const moi = await input.layTinChen();
       if (moi.length === 0) return {};
 
-      const tinChen = await dungTinChenTrongNganSach(moi, input.layImageMode(), input.layTranToken());
+      const tinChen = await dungTinChenTrongNganSach(moi, input.layImageMode(), input.layTranToken(), input.trust);
 
       // Xóa bộ đếm guard: tin chen là NGỮ CẢNH MỚI, không được mang tội của
       // phần trước sang. Model đang bí với hướng cũ nên gọi lặp một tool, giờ

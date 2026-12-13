@@ -128,7 +128,7 @@ export function historyToModelMessages(
           : undefined,
       denTre: message.denTre,
       // Tin trả lời: thẻ tin gốc đứng đầu, y hệt dòng của lượt lúc tin này mới tới
-      noiDung: ganTheTraLoi(chuCoDinhDang(message.content, message.dinhDang), message.trichDan, timeZone),
+      noiDung: ganTheTraLoi(chuCoDinhDang(message.content, message.dinhDang), message.trichDan, timeZone, senderTrust),
     });
 
     const take = imageBudgetByIndex.get(index) ?? 0;

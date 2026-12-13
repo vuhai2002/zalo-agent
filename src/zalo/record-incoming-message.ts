@@ -5,7 +5,7 @@ import { createLogger } from "../shared/logger.js";
 import { describeForHistory, type ParsedMessage } from "./zalo-message-parser.js";
 import { kieuChoChuDaCat } from "./kieu-chu-zalo.js";
 import { timTinGocTheoMsgId } from "../conversation/khu-trung-tin-den.js";
-import { danhDauTacGiaTrichDan, ganTinGocTuLichSu } from "./zalo-reply-quote-in.js";
+import { ganTinGocTuLichSu } from "./zalo-reply-quote-in.js";
 import { hienThiTinDen } from "./hien-thi-tin-den.js";
 
 const log = createLogger("record-incoming-message");
@@ -43,11 +43,6 @@ export type TuyChonGhiTinDen = {
    * nhưng tốn đúng một lượt tải mạng thừa cho mỗi ảnh.
    */
   luuAnhNgay: boolean;
-  /**
-   * Allowlist của account - để ghi rõ "(chưa xác minh)" khi tin được TRẢ LỜI do người ngoài
-   * danh sách viết. Bỏ trống = không phân biệt (kênh bot không có trích dẫn).
-   */
-  allowlist?: { mode: "all" | "list"; userIds: string[] };
 };
 
 /**
@@ -59,16 +54,16 @@ export type TuyChonGhiTinDen = {
 export function ghiTinDenVaoHistory(
   accountId: string,
   msg: ParsedMessage,
-  { luuAnhNgay, allowlist }: TuyChonGhiTinDen,
+  { luuAnhNgay }: TuyChonGhiTinDen,
 ): number {
   // Tin trả lời: chốt tin gốc NGAY lúc nhận (đúng cái bot đã thấy, kể cả khi tin gốc bị dọn
   // khỏi lịch sử sau này) rồi gán lại vào chính `msg` - dòng của lượt hiện tại và dòng lịch
   // sử ở lượt sau phải dựng từ CÙNG một trích dẫn.
   if (msg.trichDan) {
     try {
-      const goc = timTinGocTheoMsgId(accountId, msg.threadId, msg.trichDan.msgIdGoc);
-      const t = ganTinGocTuLichSu(msg.trichDan, goc);
-      msg.trichDan = allowlist ? danhDauTacGiaTrichDan(t, allowlist) : t;
+      // Nhãn "chưa xác minh" của người viết tin gốc KHÔNG chốt ở đây: tính lúc dựng dòng theo
+      // allowlist HIỆN TẠI, cùng cách nhãn của chính dòng tin (đổi allowlist thì nhãn đổi theo)
+      msg.trichDan = ganTinGocTuLichSu(msg.trichDan, timTinGocTheoMsgId(accountId, msg.threadId, msg.trichDan.msgIdGoc));
     } catch (err) {
       log.error({ accountId, threadId: msg.threadId, err }, "Không tra được tin gốc của tin trả lời");
     }

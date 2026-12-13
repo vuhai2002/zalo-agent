@@ -5,6 +5,7 @@ import { loadStoredImage } from "../../conversation/media-store.js";
 import { askAboutImage } from "../vision-sidecar.js";
 import type { ToolContext } from "./index.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
+import { idTinGocDuocTraLoi } from "./tin-goc-duoc-tra-loi.js";
 
 /**
  * Tool "nhìn kỹ lại" ảnh - mảnh cuối của hệ vision (pattern read_image của
@@ -65,11 +66,15 @@ export function createReadImageTool(ctx: ToolContext, ask = askAboutImage) {
         .int()
         .min(1)
         .max(RECENT_IMAGE_LIMIT)
-        .default(1)
-        .describe("Ảnh thứ mấy tính từ MỚI NHẤT (1 = ảnh mới nhất trong hội thoại)"),
+        .optional()
+        .describe("Ảnh thứ mấy tính từ MỚI NHẤT (1 = mới nhất). Bỏ trống = ảnh của tin người dùng đang trả lời, không có thì ảnh mới nhất"),
     }),
-    execute: async ({ question, imageIndex }) => {
+    execute: async ({ question, imageIndex: imageIndexTruyen }) => {
       const paths = collectRecentImagePaths(ctx);
+      // Người dùng bấm Trả lời một ảnh cũ: mặc định là ảnh ĐÓ, không phải ảnh mới nhất
+      const goc = idTinGocDuocTraLoi(ctx.batch);
+      const anhGoc = goc ? getRecentMessages(ctx.account.id, ctx.message.threadId).find((r) => r.id === goc)?.images?.[0] : undefined;
+      const imageIndex = imageIndexTruyen ?? (anhGoc && paths.includes(anhGoc) ? paths.indexOf(anhGoc) + 1 : 1);
       if (paths.length === 0) {
         return ketQuaLoi("Không có ảnh nào trong hội thoại gần đây để xem.");
       }

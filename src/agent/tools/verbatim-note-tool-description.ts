@@ -16,6 +16,7 @@ export const MO_TA_VERBATIM_NOTE = [
   "- 'doc': người dùng hỏi tới một ghi chú đã lưu. Gọi 'doc' rồi gửi lại ĐÚNG nội dung trả về, từng chữ: không thêm lời dẫn hay lời kết, không sửa, không tóm tắt, không đổi định dạng.",
   "- 'sua': người dùng đính chính MỘT CHỖ (đổi địa điểm, số điện thoại...). thay_doan = đoạn chữ cũ chép đúng từ ghi chú (chưa thấy nội dung thì 'doc' trước), thay_bang = chữ mới. Phần còn lại giữ nguyên.",
   "- 'thay': người dùng gửi BẢN MỚI thay cả ghi chú cũ. noi_dung chép nguyên văn bản mới, như 'luu'.",
+  "- Người dùng bấm TRẢ LỜI một tin (thẻ [trả lời tin ...]) và nhờ lưu chính tin đó: 'luu'/'thay' với tin_duoc_tra_loi = true, bỏ trống noi_dung - máy chủ lấy nguyên văn tin gốc từ lịch sử (đoạn trích trong thẻ đã bị cắt ngắn, đừng chép từ đó).",
   "- 'xoa': người dùng bảo bỏ ghi chú.",
   "",
   "Chỉ báo 'đã lưu' khi tool trả về thành công. Lưu xong trả lời ngắn gọn: đã lưu nguyên văn, với tên gì.",

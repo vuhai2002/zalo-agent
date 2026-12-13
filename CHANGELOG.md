@@ -16,7 +16,11 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   phút" trả lời một thông báo cũ bị đặt nhắc cho chuyện đang bàn gần nhất (đo model thật: cũ 0/6,
   mới 6/6). Tin gốc chốt lúc nhận và lưu cột riêng `messages.trich_dan`; thẻ trích dẫn có cả
   trong bản tóm tắt hội thoại. Người viết tin gốc ngoài danh sách cho phép được ghi rõ "chưa xác
-  minh".
+  minh" (tính theo allowlist hiện tại). Trả lời một tệp/ảnh/video cũ rồi nhờ "tóm tắt cái này"
+  thì `doc_file`, `read_image`, `nghe_noi_dung` mặc định chọn đúng mục của tin được trả lời thay vì
+  mục mới nhất; `verbatim_note` lưu được nguyên văn cả tin đang được trả lời (`tin_duoc_tra_loi`).
+  Mọi trường của khối trích dẫn do client người trả lời tự khai, nên tin gốc có trong lịch sử thì
+  người viết, giờ, nội dung lấy từ lịch sử; giờ khai vô lý bị bỏ.
 
 - **Lưu dữ liệu hiển thị của từng tin** (cột mới `messages.hien_thi`): ảnh kèm cỡ khung và album,
   thẻ tệp (tên, cỡ), video (thời lượng, khung, ảnh bìa), tin thoại, thẻ link (tên trang, mô tả,

@@ -10,6 +10,11 @@
  * Đối chiếu repo `zalo-archive-mcp` (`message-quote-preview.ts`): tin gốc là link thì chữ
  * nằm trong `attach` (title, href), `msg` để trống.
  *
+ * MỌI trường của khối trích dẫn do CLIENT người trả lời tự khai (zca-js `sendMessage.ts`: `qmsgOwner`,
+ * `qmsgId`, `qmsg`, `qmsgTs` đều lấy từ caller) - không phải máy chủ Zalo sinh. Nên: tin gốc tìm thấy
+ * trong lịch sử của bot thì người viết, tên, giờ, nội dung đều lấy từ DÒNG LỊCH SỬ (`ganTinGocTuLichSu`);
+ * không thấy thì dùng lời khai nhưng `ts` phải nằm trong khoảng hợp lý.
+ *
  * Module THUẦN: không env, không DB, không log.
  */
 
@@ -26,9 +31,21 @@ export type TrichDan = {
   ts: number | null;
   /** Tin gốc do chính tài khoản bot gửi */
   laBot: boolean;
-  /** Người viết tin gốc ngoài allowlist (chế độ danh sách) - gắn lúc ghi tin, xem `danhDauTacGiaTrichDan` */
-  chuaXacMinh?: boolean;
+  /**
+   * `messages.id` của tin gốc khi tìm thấy trong lịch sử bot - tool đọc tệp/ảnh/nghe dùng để chọn
+   * ĐÚNG tệp của tin được trả lời thay vì tệp mới nhất. Không có = tin gốc không nằm trong lịch sử.
+   */
+  idTinGoc?: number;
 };
+
+/** Giờ tin gốc hợp lệ: sau 2001 và không quá 5 phút sau lúc nhận - ngoài khoảng đó là lời khai rác */
+const TS_SOM_NHAT = 1_000_000_000_000;
+const TRE_TOI_DA_MS = 5 * 60_000;
+
+export function tsHopLe(v: unknown, nhanLucMs: number): number | null {
+  const n = Number(v);
+  return Number.isFinite(n) && n >= TS_SOM_NHAT && n <= nhanLucMs + TRE_TOI_DA_MS ? Math.trunc(n) : null;
+}
 
 /** Trần lưu chữ tin gốc - đoạn đưa model còn cắt ngắn hơn nữa, đây chỉ chặn dòng DB phình */
 const TRAN_LUU = 2000;
@@ -72,11 +89,13 @@ function chuTuAttach(attach: unknown, loai: number): string {
   // Link (38) hoặc loại chưa biết: tiêu đề người gửi gõ, không có thì chính link (chỉ http/https)
   const href = chuoi(c.href).trim();
   const link = loai === LOAI_LINK && laLink(href) ? href : "";
-  if (coTieuDe) return link && !tieuDe.includes(link) ? `${tieuDe} ${link}` : tieuDe;
+  // Giống `chuTinLink`: chỉ nối link khi chữ gõ CHƯA có link nào - KHÔNG so với `href` (đích cuối sau
+  // chuyển hướng, so chuỗi sẽ nối thêm link người gửi chưa từng gõ)
+  if (coTieuDe) return link && !/https?:\/\//i.test(tieuDe) ? `${tieuDe} ${link}` : tieuDe;
   return link;
 }
 
-export function docTrichDan(data: unknown, selfId: string): TrichDan | undefined {
+export function docTrichDan(data: unknown, selfId: string, nhanLucMs: number = Date.now()): TrichDan | undefined {
   if (!data || typeof data !== "object") return undefined;
   const q = (data as Record<string, unknown>).quote;
   if (!q || typeof q !== "object" || Array.isArray(q)) return undefined;
@@ -86,8 +105,7 @@ export function docTrichDan(data: unknown, selfId: string): TrichDan | undefined
   // Không biết người viết lẫn tin gốc thì khối trích dẫn không nói được gì
   if (!nguoiId && !msgIdGoc) return undefined;
   const chu = (chuoi(o.msg).trim() || chuTuAttach(o.attach, Number(o.cliMsgType))).slice(0, TRAN_LUU);
-  const tsSo = Number(o.ts);
-  const ts = Number.isFinite(tsSo) && tsSo > 0 ? tsSo : null;
+  const ts = tsHopLe(o.ts, nhanLucMs);
   return {
     msgIdGoc: msgIdGoc === "0" ? "" : msgIdGoc,
     nguoiId,
@@ -98,25 +116,24 @@ export function docTrichDan(data: unknown, selfId: string): TrichDan | undefined
   };
 }
 
+/** Dòng lịch sử của tin gốc (tra theo `msg_id`) */
+export type DongTinGoc = { id: number; role: "user" | "assistant"; senderId?: string; senderName?: string; content: string; createdAt: string };
+
 /**
- * Tin gốc còn trong lịch sử của bot (khớp `msg_id`): lấy nội dung đầy đủ + tên từ đó - đúng
- * cái bot đã thấy, kể cả thẻ tệp; `quote.msg` của Zalo trống với tin không có chữ.
+ * Tin gốc còn trong lịch sử của bot (khớp `msg_id`): người viết, tên, giờ, nội dung lấy từ DÒNG LỊCH SỬ -
+ * đúng cái bot đã thấy (kể cả thẻ tệp mà `quote.msg` để trống), và KHÔNG tin lời khai của client cho
+ * những trường quyết định nhãn tin cậy.
  */
-export function ganTinGocTuLichSu(
-  t: TrichDan,
-  goc: { content: string; senderName?: string; role: "user" | "assistant" } | undefined,
-): TrichDan {
+export function ganTinGocTuLichSu(t: TrichDan, goc: DongTinGoc | undefined): TrichDan {
   if (!goc) return t;
+  const ts = Date.parse(goc.createdAt);
   return {
     ...t,
-    chu: goc.content.slice(0, TRAN_LUU) || t.chu,
+    idTinGoc: goc.id,
+    nguoiId: goc.role === "user" ? (goc.senderId ?? "") : t.nguoiId,
     ten: goc.role === "user" ? goc.senderName || t.ten : t.ten,
-    laBot: t.laBot || goc.role === "assistant",
+    chu: goc.content.slice(0, TRAN_LUU) || t.chu,
+    ts: Number.isFinite(ts) ? ts : t.ts,
+    laBot: goc.role === "assistant",
   };
-}
-
-/** Gắn cờ người viết tin gốc ngoài allowlist - cùng luật với nhãn `[chưa xác minh]` của dòng lịch sử */
-export function danhDauTacGiaTrichDan(t: TrichDan, allowlist: { mode: "all" | "list"; userIds: string[] }): TrichDan {
-  const chuaXacMinh = !t.laBot && allowlist.mode === "list" && Boolean(t.nguoiId) && !allowlist.userIds.includes(t.nguoiId);
-  return chuaXacMinh ? { ...t, chuaXacMinh: true } : t;
 }

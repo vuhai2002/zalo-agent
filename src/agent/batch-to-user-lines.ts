@@ -3,7 +3,7 @@ import { ghiChuTep, type ParsedMessage } from "../zalo/zalo-message-parser.js";
 import { dongTinNguoiDung } from "./user-message-line.js";
 import { chuCoDinhDang } from "../zalo/dinh-dang-sang-cu-phap-bot.js";
 import { kieuChoChuDaCat } from "../zalo/kieu-chu-zalo.js";
-import { ganTheTraLoi } from "./reply-quote-line.js";
+import { ganTheTraLoi, type TinCayTacGia } from "./reply-quote-line.js";
 
 /** Tin chỉ có ảnh vẫn phải có chữ, không thì model đọc một dòng trống */
 const CHI_CO_ANH = "(gửi ảnh, không kèm chữ)";
@@ -38,7 +38,7 @@ const CHI_CO_ANH = "(gửi ảnh, không kèm chữ)";
  * `shouldRespond`, tức đã trong allowlist. Nhãn đó chỉ có nghĩa với tin
  * passive-listen, mà những tin ấy chỉ đi đường lịch sử.
  */
-export function dongTinCuaLuot(batch: ParsedMessage[]): string {
+export function dongTinCuaLuot(batch: ParsedMessage[], trust?: TinCayTacGia): string {
   const timeZone = botTimeZone();
   const dong = batch
     .map((m) => {
@@ -56,6 +56,7 @@ export function dongTinCuaLuot(batch: ParsedMessage[]): string {
           chu ? chuCoDinhDang(chu, m.dinhDang && kieuChoChuDaCat(m.dinhDang, m.text)) : CHI_CO_ANH,
           m.trichDan,
           timeZone,
+          trust,
         ),
       });
     })
