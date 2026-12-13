@@ -47,31 +47,40 @@ function AnhZalo({ a, className, style }: { a: Anh; className?: string; style?: 
   );
 }
 
-/** Một hoặc vài ảnh của MỘT tin (hoặc cả album đã gộp): 1 ảnh giữ tỉ lệ, nhiều ảnh xếp lưới ô vuông */
-export function MessagePhotos({ anh }: { anh: Anh[] }) {
-  if (anh.length === 1) {
-    const k = khungAnh(anh[0]!);
-    return <AnhZalo a={anh[0]!} style={{ width: k.width, height: k.height }} />;
+/** Một món trong tin hoặc album: ảnh hoặc video */
+export type MonMedia = { loai: "anh"; anh: Anh } | { loai: "video"; video: NonNullable<HienThiTin["video"]> };
+
+/**
+ * Ảnh/video của MỘT tin hoặc cả album đã gộp: một món thì giữ tỉ lệ, nhiều món xếp lưới ô vuông như
+ * Zalo (2 hoặc 4 món thì 2 cột, còn lại 3 cột) - video trong lưới vẫn có nút phát và thời lượng.
+ */
+export function MessageMedia({ mon }: { mon: MonMedia[] }) {
+  if (mon.length === 1) {
+    const m = mon[0]!;
+    if (m.loai === "video") return <MessageVideoTile video={m.video} />;
+    const k = khungAnh(m.anh);
+    return <AnhZalo a={m.anh} style={{ width: k.width, height: k.height }} />;
   }
-  const cot = anh.length === 2 || anh.length === 4 ? 2 : 3;
+  const cot = mon.length === 2 || mon.length === 4 ? 2 : 3;
   return (
     <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${cot}, minmax(0, 1fr))`, width: cot === 2 ? 240 : 300 }}>
-      {anh.map((a, i) => (
-        <AnhZalo key={i} a={a} className="aspect-square w-full" />
-      ))}
+      {mon.map((m, i) =>
+        m.loai === "anh" ? <AnhZalo key={i} a={m.anh} className="aspect-square w-full" /> : <MessageVideoTile key={i} video={m.video} vuong />,
+      )}
     </div>
   );
 }
 
-export function MessageVideoTile({ video }: { video: NonNullable<HienThiTin["video"]> }) {
+/** `vuong` = ô vuông lấp đầy ô lưới album thay vì giữ tỉ lệ khung */
+export function MessageVideoTile({ video, vuong = false }: { video: NonNullable<HienThiTin["video"]>; vuong?: boolean }) {
   const [hong, setHong] = useState(false);
   const k = khungAnh(video);
   const dai = thoiLuong(video.thoiLuongMs);
   return (
     <div
       title="Video - bot không lưu bản xem lại"
-      style={{ width: k.width, height: k.height }}
-      className="relative overflow-hidden rounded-md bg-black/80"
+      style={vuong ? undefined : { width: k.width, height: k.height }}
+      className={`relative overflow-hidden rounded-md bg-black/80 ${vuong ? "aspect-square w-full" : ""}`}
     >
       {video.anhBia && !hong && (
         <img

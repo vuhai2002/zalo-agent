@@ -1,8 +1,8 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { getTuning } from "../../config/runtime-tuning-settings.js";
-import { docTinTheoId, getRecentMessages } from "../../conversation/history-store.js";
-import { idTinGocDuocTraLoi } from "./tin-goc-duoc-tra-loi.js";
+import { getRecentMessages } from "../../conversation/history-store.js";
+import { layNguyenVanTinDuocTraLoi } from "./verbatim-note-tin-duoc-tra-loi.js";
 import {
   danhSachGhiChu,
   docGhiChu,
@@ -49,14 +49,6 @@ function khopTinGanDay(ctx: ToolContext, noiDung: string): KetQuaKhopNguyenVan {
   if (coDinhDang.ok) return coDinhDang;
   // Cả hai trượt: báo theo nguồn khớp được xa hơn - câu "lệch từ đâu" mới chỉ đúng chỗ
   return coDinhDang.khopDuoc > tron.khopDuoc ? coDinhDang : tron;
-}
-
-/** Nguyên văn tin người dùng đang trả lời (kèm thẻ màu nếu có - cùng dạng nguồn có định dạng ở trên) */
-function layTinDuocTraLoi(ctx: ToolContext): string | undefined {
-  const id = idTinGocDuocTraLoi(ctx.batch);
-  const tin = id ? docTinTheoId(ctx.account.id, ctx.message.threadId, id) : undefined;
-  if (!tin?.content.trim()) return undefined;
-  return tin.dinhDang ? chuCoDinhDang(tin.content, tin.dinhDang) : tin.content;
 }
 
 function loiLech(kq: { khopDuoc: number; tongKyTu: number; lechTu: string }) {
@@ -162,10 +154,9 @@ export function createVerbatimNoteTool(ctx: ToolContext) {
 
       // 'luu' và 'thay': nội dung phải là nguyên văn một đoạn trong tin gần đây - hoặc CẢ tin người dùng
       // đang trả lời, lấy thẳng từ lịch sử (model chỉ thấy đoạn trích đã cắt của nó, không chép đúng được)
-      const tinGoc = tin_duoc_tra_loi ? layTinDuocTraLoi(ctx) : undefined;
-      if (tin_duoc_tra_loi && !tinGoc) {
-        return ketQuaLoi("Tin hiện tại không trả lời tin nào còn trong lịch sử. Chép noi_dung nguyên văn từ tin gần đây, hoặc nhờ người dùng gửi lại.");
-      }
+      const traLoi = tin_duoc_tra_loi ? layNguyenVanTinDuocTraLoi(ctx, (chu) => khopTinGanDay(ctx, chu)) : undefined;
+      if (traLoi && !traLoi.ok) return ketQuaLoi(traLoi.loi);
+      const tinGoc = traLoi?.ok ? traLoi.chu : undefined;
       if (!tinGoc && !noi_dung?.trim()) return ketQuaLoi("Thiếu noi_dung cần lưu");
       if (action === "thay" && !docGhiChu(pham, ten)) return loiKhongCo(pham, ten);
       if (action === "luu" && !TEN_HOP_LE.test(ten)) {

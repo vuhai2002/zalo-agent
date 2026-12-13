@@ -1,6 +1,7 @@
 import { coKhaiCua, docParams } from "./zalo-content-params.js";
 import { urlCdnZalo } from "./zalo-cdn-hosts.js";
 import type { IncomingFile, IncomingImage } from "./zalo-message-parser.js";
+import { soTuLoiKhai } from "./zalo-reply-quote-in.js";
 
 /**
  * Dữ liệu HIỂN THỊ của một tin đến - để trang Sessions trên dashboard dựng tin như Zalo (ảnh, thẻ tệp,
@@ -35,7 +36,7 @@ function chu(v: unknown, tran = TRAN_CHU): string | null {
 }
 
 const soDuong = (v: unknown): number | null => {
-  const n = Number(v);
+  const n = soTuLoiKhai(v);
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 };
 
@@ -62,7 +63,7 @@ function docJson(v: unknown): Record<string, unknown> {
 
 /** Cỡ khung theo params; video xoay 90/270 độ thì đổi chiều để ô đứng đúng */
 function khung(p: Record<string, unknown>): { rong: number | null; cao: number | null } {
-  const xoay = Number(p.video_rotation) === 90 || Number(p.video_rotation) === 270;
+  const xoay = soTuLoiKhai(p.video_rotation) === 90 || soTuLoiKhai(p.video_rotation) === 270;
   const w = soDuong(p.width ?? p.video_width);
   const h = soDuong(p.height ?? p.video_height);
   return xoay ? { rong: h, cao: w } : { rong: w, cao: h };
@@ -70,9 +71,9 @@ function khung(p: Record<string, unknown>): { rong: number | null; cao: number |
 
 function album(p: Record<string, unknown>): HienThiTin["album"] {
   const id = p.group_layout_id;
-  if (Number(p.is_group_layout) !== 1 || (typeof id !== "number" && typeof id !== "string") || String(id) === "") return undefined;
-  const viTri = Number(p.id_in_group);
-  const tong = Number(p.total_item_in_group);
+  if (soTuLoiKhai(p.is_group_layout) !== 1 || (typeof id !== "number" && typeof id !== "string") || String(id) === "") return undefined;
+  const viTri = soTuLoiKhai(p.id_in_group);
+  const tong = soTuLoiKhai(p.total_item_in_group);
   return { id: String(id), viTri: Number.isFinite(viTri) ? viTri : 0, tong: Number.isFinite(tong) ? tong : 0 };
 }
 
@@ -83,22 +84,35 @@ function theLink(c: Record<string, unknown>): HienThiTin["link"] {
   const p = docParams(c.params);
   const url = u.toString();
   const goTay = chu(c.title);
-  const khac = (s: string | null) => (s && s !== url && s !== goTay ? s : null);
+  const hrefTho = chu(c.href, 2000);
+  const khac = (s: string | null) => (s && s !== url && s !== hrefTho && s !== goTay ? s : null);
   const tieuDe = khac(chu(p.mediaTitle));
   const moTa = khac(chu(c.description));
-  return { url, tieuDe, moTa: moTa === tieuDe ? null : moTa, tenMien: chu(p.src, 100) ?? u.hostname, anh: urlCdnZalo(c.thumb) };
+  return { url, tieuDe, moTa: moTa === tieuDe ? null : moTa, tenMien: u.hostname, anh: urlCdnZalo(c.thumb) };
 }
 
 function danhThiep(c: Record<string, unknown>): HienThiTin["danhThiep"] {
-  if (c.action !== "recommened.user" || !/^\d+$/.test(String(c.params ?? ""))) return undefined;
+  if (c.action !== "recommened.user" || typeof c.params !== "string" || !/^\d+$/.test(c.params)) return undefined;
   const ten = chu(c.title, 100);
   if (!ten) return undefined;
   const sdt = chu(docJson(c.description).phone, 30);
   return { ten, anh: urlCdnZalo(c.thumb), sdt: sdt && /^[+\d][\d .-]{5,}$/.test(sdt) ? sdt : null };
 }
 
+/**
+ * Dữ liệu hiển thị chỉ là phần LÀM TỐT THÊM: hỏng (payload người gửi soạn khéo) thì bỏ, KHÔNG ném -
+ * hàm này chạy trong lúc ghi tin, ném ra là mất chính tin đó và các tin cùng khung của listener.
+ */
 export function hienThiTinDen(msg: { images: IncomingImage[]; files?: IncomingFile[]; rawData: Record<string, unknown> }): HienThiTin | undefined {
-  const msgType = String(msg.rawData.msgType ?? "");
+  try {
+    return dungHienThi(msg);
+  } catch {
+    return undefined;
+  }
+}
+
+function dungHienThi(msg: { images: IncomingImage[]; files?: IncomingFile[]; rawData: Record<string, unknown> }): HienThiTin | undefined {
+  const msgType = typeof msg.rawData.msgType === "string" ? msg.rawData.msgType : "";
   const content = msg.rawData.content;
   const c = content && typeof content === "object" && !Array.isArray(content) ? (content as Record<string, unknown>) : {};
   const p = docParams(c.params);
@@ -108,11 +122,7 @@ export function hienThiTinDen(msg: { images: IncomingImage[]; files?: IncomingFi
     const url = urlCdnZalo(a.url);
     return url ? [{ url, ...(msgType.includes("photo") ? khung(p) : { rong: null, cao: null }) }] : [];
   });
-  if (anh.length > 0) {
-    ht.anh = anh;
-    const ab = album(p);
-    if (ab) ht.album = ab;
-  }
+  if (anh.length > 0) ht.anh = anh;
 
   for (const f of msg.files ?? []) {
     if (f.loai === "video") {
@@ -123,6 +133,10 @@ export function hienThiTinDen(msg: { images: IncomingImage[]; files?: IncomingFi
       (ht.tep ??= []).push({ ten: chu(f.ten, 200) ?? "tệp", duoi: chu(f.duoiKhai, 10) ?? "", coByte: f.coKhai ?? coKhaiCua(p.fileSize) });
     }
   }
+
+  // Album gồm cả ảnh LẪN video gửi cùng lúc (cùng `group_layout_id`) - như kho lưu trữ tin Zalo
+  const ab = ht.anh || ht.video ? album(p) : undefined;
+  if (ab) ht.album = ab;
 
   const link = msgType === "chat.recommended" ? theLink(c) : undefined;
   if (link) ht.link = link;

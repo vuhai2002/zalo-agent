@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { layTepGanDay as layTepGanDayThat, type TepDinhKem } from "../../attachments/attachment-store.js";
+import { layTepCuaTin as layTepCuaTinThat, layTepGanDay as layTepGanDayThat, type TepDinhKem } from "../../attachments/attachment-store.js";
 import { getTuning } from "../../config/runtime-tuning-settings.js";
 import { createLogger } from "../../shared/logger.js";
 import { cauLoiDayDu } from "../../nghe/cau-loi-nghe.js";
@@ -11,7 +11,7 @@ import { dungKetQuaNghe } from "./dung-ket-qua-nghe.js";
 import type { ToolContext } from "./index.js";
 import { MO_TA_NGHE_NOI_DUNG } from "./nghe-noi-dung-tool-description.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
-import { idTinGocDuocTraLoi, soThuTuMacDinh } from "./tin-goc-duoc-tra-loi.js";
+import { chonMucCuaTinDuocTraLoi, THE_NGHE, tinGocDuocTraLoi } from "./tin-goc-duoc-tra-loi.js";
 
 /**
  * Tool `nghe_noi_dung`: chép lời tin thoại / video / ghi âm trong thread, hoặc
@@ -33,12 +33,15 @@ export type PhuThuocNghe = {
   layTepGanDay: (accountId: string, threadId: string, now: Date) => TepDinhKem[];
   layLoiTep: (tepId: number, nguoiGuiKey: string, now: Date, signal?: AbortSignal) => Promise<KetQuaLoiThoai>;
   layLoiLink: (url: string, nguoiGuiKey: string, now: Date, signal?: AbortSignal) => Promise<KetQuaLoiThoai>;
+  /** Mục nghe gắn với một dòng tin - chọn đúng mục của tin người dùng đang bấm Trả lời. Bỏ trống = không tra */
+  layTepCuaTin?: (accountId: string, threadId: string, historyRowId: number, now: Date) => TepDinhKem[];
 };
 
 const phuThuocThat: PhuThuocNghe = {
   layTepGanDay: (a, t, now) => layTepGanDayThat(a, t, now, SO_MUC_GAN_DAY, "nghe"),
   layLoiTep: (id, key, now, signal) => layLoiThoaiTepThat(id, { nguoiGuiKey: key, now, signal }, taoPhuThuocLoiThoaiTep()),
   layLoiLink: (url, key, now, signal) => layLoiThoaiLinkThat(url, { nguoiGuiKey: key, now: now.getTime(), signal }, taoPhuThuocLoiThoaiLink()),
+  layTepCuaTin: (a, t, id, now) => layTepCuaTinThat(a, t, id, now, "nghe"),
 };
 
 const TEN_LOAI: Record<NonNullable<TepDinhKem["loai"]>, string> = {
@@ -77,14 +80,20 @@ export function createNgheNoiDungTool(ctx: ToolContext, deps: PhuThuocNghe = phu
         }
 
         const ds = deps.layTepGanDay(ctx.account.id, ctx.message.threadId, now);
-        if (ds.length === 0) {
+        // Bỏ trống mucSo: mục của tin người dùng đang bấm Trả lời (tra thẳng, kể cả ngoài danh sách gần đây)
+        const goc = mucSoTruyen ? undefined : tinGocDuocTraLoi(ctx.batch);
+        const chon = chonMucCuaTinDuocTraLoi(goc, goc && deps.layTepCuaTin ? deps.layTepCuaTin(ctx.account.id, ctx.message.threadId, goc.idTinGoc, now) : [], THE_NGHE);
+        if (chon.loai === "het-han") {
+          return ketQuaLoi(`Tin thoại / video / tệp ghi âm của tin người dùng đang trả lời đã quá hạn lưu (${getTuning("ATTACHMENT_RETENTION_DAYS")} ngày) nên không nghe lại được. Nhờ người dùng gửi lại - đừng nghe mục khác thay vào.`);
+        }
+        if (chon.loai !== "muc" && ds.length === 0) {
           return ketQuaLoi(
             `Không có tin nhắn thoại, video hay tệp ghi âm nào trong cuộc trò chuyện gần đây (giữ ${getTuning("ATTACHMENT_RETENTION_DAYS")} ngày). Nếu người dùng gửi link video thì truyền url.`,
           );
         }
-        const mucSo = mucSoTruyen ?? soThuTuMacDinh(ds, idTinGocDuocTraLoi(ctx.batch), (t) => t.historyRowId);
-        const tep = ds[mucSo - 1];
-        if (!tep) return ketQuaLoi(`Cuộc trò chuyện chỉ có ${ds.length} mục nghe được gần đây - mucSo ${mucSo} vượt quá.`);
+        const tep = chon.loai === "muc" ? chon.muc : ds[(mucSoTruyen ?? 1) - 1];
+        if (!tep) return ketQuaLoi(`Cuộc trò chuyện chỉ có ${ds.length} mục nghe được gần đây - mucSo ${mucSoTruyen} vượt quá.`);
+        const viTri = ds.findIndex((t) => t.id === tep.id);
 
         const kq = await deps.layLoiTep(tep.id, nguoiHoiKey, now, abortSignal);
         if (!kq.ok) return ketQuaLoi(cauLoiDayDu(kq.ma, kq.chiTiet, tranPhut));
@@ -92,7 +101,7 @@ export function createNgheNoiDungTool(ctx: ToolContext, deps: PhuThuocNghe = phu
         const cuaNguoiHoi = tep.senderId === ctx.message.senderId;
         if (ctx.trangThaiLuot && !(tep.loai === "thoai" && cuaNguoiHoi)) ctx.trangThaiLuot.daDocTep = true;
         return dungKetQuaNghe({
-          nguon: `${TEN_LOAI[tep.loai ?? "tep-nghe"]} (mục ${mucSo})`,
+          nguon: `${TEN_LOAI[tep.loai ?? "tep-nghe"]} (${viTri >= 0 ? `mục ${viTri + 1}` : "của tin người dùng đang trả lời"})`,
           nhan: kq.nhan,
           chu: kq.chu,
           doanHong: kq.doanHong,

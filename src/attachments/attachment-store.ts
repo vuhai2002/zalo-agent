@@ -176,3 +176,20 @@ export function xoaTepCuaThread(accountId: string, threadId: string): number {
 export function xoaTepCuaAccount(accountId: string): number {
   return Number(xoaAccount.run(accountId).changes);
 }
+
+const cuaTinTheoNhom: Record<NhomTep, ReturnType<typeof db.prepare>> = {
+  "tai-lieu": db.prepare(
+    "SELECT * FROM tep_dinh_kem WHERE account_id = ? AND thread_id = ? AND history_row_id = ? AND xoa_luc > ? AND loai IS NULL ORDER BY id",
+  ),
+  nghe: db.prepare(
+    "SELECT * FROM tep_dinh_kem WHERE account_id = ? AND thread_id = ? AND history_row_id = ? AND xoa_luc > ? AND loai IS NOT NULL ORDER BY id",
+  ),
+};
+
+/**
+ * Tệp còn hạn gắn với MỘT dòng tin (`messages.id`) - tool chọn đúng tệp của tin người dùng đang bấm
+ * Trả lời, kể cả khi nó đã lùi ra ngoài danh sách gần đây mà tool đánh số.
+ */
+export function layTepCuaTin(accountId: string, threadId: string, historyRowId: number, now: Date, nhom: NhomTep = "tai-lieu"): TepDinhKem[] {
+  return (cuaTinTheoNhom[nhom].all(accountId, threadId, historyRowId, now.toISOString()) as Dong[]).map(sangTep);
+}

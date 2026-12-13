@@ -189,6 +189,27 @@ describe("read_image tool", () => {
     assert.equal(base64, PNG_BYTES.toString("base64"), "model truyền số thì theo số");
   });
 
+  it("ảnh của tin được trả lời đã bị dọn -> báo hết hạn, KHÔNG xem ảnh mới nhất thay vào (ca rà soát tái hiện)", async () => {
+    const t = "t-anh-het-han";
+    // Dòng tin gốc còn nhưng ảnh đã dọn (cột images rỗng) - chữ lịch sử vẫn ghi đã từng có ảnh
+    const idCu = historyStore.appendMessage("acc-ri", t, { role: "user", content: "[gửi kèm 1 ảnh]" });
+    const moiPath = writeMediaFile(`media/acc-ri/${t}/moi-0.png`);
+    historyStore.appendMessage("acc-ri", t, { role: "user", content: "[gửi kèm 1 ảnh]", images: [moiPath] });
+    const traLoi: ParsedMessage = {
+      ...batchMsg(t, []),
+      trichDan: { msgIdGoc: "g", nguoiId: "u1", ten: "Hải", chu: "[gửi kèm 1 ảnh]", ts: null, laBot: false, idTinGoc: idCu },
+    };
+    let goi = 0;
+    const instance = toolModule.createReadImageTool(makeContext(t, [traLoi]), async () => {
+      goi++;
+      return "ok";
+    });
+    /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+    const kq = await (instance as any).execute({ question: "ảnh này giá bao nhiêu" }, {});
+    assert.match(loiCuaTool(kq), /quá hạn lưu/);
+    assert.equal(goi, 0);
+  });
+
   it("không có ảnh nào -> nói thẳng, không gọi sidecar", async () => {
     let calls = 0;
     const instance = toolModule.createReadImageTool(makeContext("t-khong-anh", []), async () => {

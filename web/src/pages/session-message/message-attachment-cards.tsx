@@ -31,7 +31,16 @@ export function MessageFileCard({ tep }: { tep: NonNullable<HienThiTin["tep"]>[n
   );
 }
 
-export function MessageVoiceCard({ thoai, loiChep }: { thoai: NonNullable<HienThiTin["thoai"]>; loiChep: string | null }) {
+export function MessageVoiceCard({
+  thoai,
+  loiChep,
+  chuaNghe,
+}: {
+  thoai: NonNullable<HienThiTin["thoai"]>;
+  loiChep: string | null;
+  /** Lý do bot chưa nghe được - người vận hành phải thấy, không thì tưởng bot đã nghe */
+  chuaNghe: string | null;
+}) {
   return (
     <div className="space-y-1">
       <div className={`${THE} w-[220px] px-3 py-2`}>
@@ -46,6 +55,9 @@ export function MessageVoiceCard({ thoai, loiChep }: { thoai: NonNullable<HienTh
           <span className="not-italic font-medium">Lời chép: </span>
           {loiChep}
         </p>
+      )}
+      {chuaNghe && (
+        <p className="text-[12px] text-amber-700 dark:text-amber-300 [overflow-wrap:anywhere]">Bot chưa nghe được: {chuaNghe}</p>
       )}
     </div>
   );

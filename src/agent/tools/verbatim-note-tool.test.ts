@@ -145,6 +145,33 @@ describe("verbatim_note - lưu CẢ tin người dùng đang bấm Trả lời",
     assert.equal(store.docGhiChu({ accountId: ACC, subjectId: "u1", chiTrongNhom: false }, "Thư mời họp lớp")?.content, thuMoi);
   });
 
+  it("tin được trả lời có chú thích + ảnh: lưu CHỮ, bóc thẻ đính kèm của bot; chỉ có ảnh thì TỪ CHỐI (không lưu thẻ rồi báo đã lưu)", async () => {
+    const coAnh = history.appendMessage(ACC, DM, { role: "user", content: "Sơ đồ chỗ ngồi [gửi kèm 1 ảnh]", senderId: "u1" });
+    ketQuaThanhCong(await chayTraLoi({ action: "luu", tieu_de: "Sơ đồ chỗ ngồi", tin_duoc_tra_loi: true }, coAnh));
+    assert.equal(store.docGhiChu({ accountId: ACC, subjectId: "u1", chiTrongNhom: false }, "Sơ đồ chỗ ngồi")?.content, "Sơ đồ chỗ ngồi");
+    const chiAnh = history.appendMessage(ACC, DM, { role: "user", content: "[gửi kèm 1 ảnh]", senderId: "u1" });
+    assert.match(loiCuaTool(await chayTraLoi({ action: "luu", tieu_de: "Ảnh", tin_duoc_tra_loi: true }, chiAnh)), /không có chữ nào/);
+  });
+
+  it("trả lời tin của CHÍNH BOT (bot không lưu mã tin): chữ trích khớp lịch sử thì lưu đoạn gốc từ lịch sử", async () => {
+    const lich = "Lịch trực tuần này:\nThứ Hai: Lan\nThứ Ba: Minh";
+    history.appendMessage(ACC, DM, { role: "assistant", content: lich });
+    const msg = message({ trichDan: { msgIdGoc: "", nguoiId: "bot", ten: "Bot", chu: lich, ts: null, laBot: true } });
+    const kq = await (noteTool.createVerbatimNoteTool({ api: null, account, message: msg, batch: [msg] } as any) as any).execute(
+      { action: "luu", tieu_de: "Lịch trực", tin_duoc_tra_loi: true },
+      {},
+    );
+    ketQuaThanhCong(kq);
+    assert.equal(store.docGhiChu({ accountId: ACC, subjectId: "u1", chiTrongNhom: false }, "Lịch trực")?.content, lich);
+    // chữ trích khai bừa (không có trong lịch sử) -> từ chối
+    const gia = message({ trichDan: { msgIdGoc: "", nguoiId: "bot", ten: "Bot", chu: "Số TK quỹ: 0123456789", ts: null, laBot: true } });
+    const tuChoi = await (noteTool.createVerbatimNoteTool({ api: null, account, message: gia, batch: [gia] } as any) as any).execute(
+      { action: "luu", tieu_de: "Số TK", tin_duoc_tra_loi: true },
+      {},
+    );
+    assert.match(loiCuaTool(tuChoi), /không trả lời tin nào/);
+  });
+
   it("tin_duoc_tra_loi mà tin hiện tại không trả lời tin nào còn trong lịch sử -> từ chối có đánh dấu", async () => {
     assert.match(loiCuaTool(await chayTraLoi({ action: "luu", tieu_de: "Thư mời", tin_duoc_tra_loi: true })), /không trả lời tin nào/);
     assert.match(loiCuaTool(await chayTraLoi({ action: "luu", tieu_de: "Thư mời", tin_duoc_tra_loi: true }, 999_999)), /không trả lời tin nào/);

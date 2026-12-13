@@ -42,8 +42,16 @@ export type TrichDan = {
 const TS_SOM_NHAT = 1_000_000_000_000;
 const TRE_TOI_DA_MS = 5 * 60_000;
 
+/**
+ * Số từ dữ liệu người gửi khai: CHỈ nhận number / string. `Number()` trên object có `toString` hỏng
+ * (vd `{toString: 1}`) NÉM - một tin soạn khéo là đủ rơi cả khung tin của listener.
+ */
+export function soTuLoiKhai(v: unknown): number {
+  return typeof v === "number" ? v : typeof v === "string" ? Number(v) : Number.NaN;
+}
+
 export function tsHopLe(v: unknown, nhanLucMs: number): number | null {
-  const n = Number(v);
+  const n = soTuLoiKhai(v);
   return Number.isFinite(n) && n >= TS_SOM_NHAT && n <= nhanLucMs + TRE_TOI_DA_MS ? Math.trunc(n) : null;
 }
 
@@ -104,7 +112,7 @@ export function docTrichDan(data: unknown, selfId: string, nhanLucMs: number = D
   const msgIdGoc = chuoi(o.globalMsgId).trim();
   // Không biết người viết lẫn tin gốc thì khối trích dẫn không nói được gì
   if (!nguoiId && !msgIdGoc) return undefined;
-  const chu = (chuoi(o.msg).trim() || chuTuAttach(o.attach, Number(o.cliMsgType))).slice(0, TRAN_LUU);
+  const chu = (chuoi(o.msg).trim() || chuTuAttach(o.attach, soTuLoiKhai(o.cliMsgType))).slice(0, TRAN_LUU);
   const ts = tsHopLe(o.ts, nhanLucMs);
   return {
     msgIdGoc: msgIdGoc === "0" ? "" : msgIdGoc,

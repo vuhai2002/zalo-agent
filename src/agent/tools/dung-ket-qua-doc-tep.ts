@@ -15,7 +15,8 @@ import { wrapUntrustedContent } from "./wrap-untrusted-content.js";
  */
 
 export type DuLieuDocTep = {
-  tepSo: number;
+  /** null = tệp của tin người dùng đang trả lời, nằm ngoài danh sách gần đây (không gọi lại được bằng số) */
+  tepSo: number | null;
   ten: string;
   dinhDang: string;
   soTrang: number | null;
@@ -64,7 +65,7 @@ function phanDau(d: DuLieuDocTep): string[] {
   const dong: string[] = [];
   const trang = d.soTrang ? ` | ${d.soTrang} trang` : "";
   const ocr = d.trangDaOcr.length > 0 ? ` | đã OCR ${gopDaiTrang(d.trangDaOcr)}/${d.soTrang ?? "?"}` : "";
-  dong.push(`Tệp số ${d.tepSo} | ${d.dinhDang}${trang}${ocr}`);
+  dong.push(`${d.tepSo === null ? "Tệp của tin người dùng đang trả lời" : `Tệp số ${d.tepSo}`} | ${d.dinhDang}${trang}${ocr}`);
   if (d.nguoiGui === "nguoi-hoi") dong.push("Người gửi tệp: chính người đang hỏi.");
   if (d.nguoiGui === "nguoi-khac") {
     dong.push(
@@ -146,7 +147,7 @@ export function dungKetQuaDocTep(d: DuLieuDocTep): string {
   if (d.tuKyTu > 0 && d.tuKyTu >= toanVan.length) {
     dau.push(`Đã hết nội dung (phần này có ${toanVan.length} ký tự) - không còn gì để đọc tiếp.`);
   } else if (ketThuc < toanVan.length) {
-    dau.push(`Đang hiện ký tự ${d.tuKyTu}-${ketThuc}/${toanVan.length}. Đọc tiếp: gọi lại doc_file với tuKyTu=${ketThuc}${daiTrang ? ` và cùng trang` : ""}.`);
+    dau.push(`Đang hiện ký tự ${d.tuKyTu}-${ketThuc}/${toanVan.length}. Đọc tiếp: gọi lại doc_file với ${d.tepSo === null ? "" : `tepSo=${d.tepSo}, `}tuKyTu=${ketThuc}${daiTrang ? ` và cùng trang` : ""}.`);
   }
   const khoi = `Tên tệp: ${JSON.stringify(d.ten)}\n\n${doan || "(không có chữ trong phần này)"}`;
   return `${dau.join("\n")}\n\n${wrapUntrustedContent(khoi, "tệp đính kèm")}`;

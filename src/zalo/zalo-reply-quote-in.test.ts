@@ -76,6 +76,12 @@ describe("giờ tin gốc do client khai", () => {
     assert.equal(tsHopLe("1765000000000", NHAN), 1765000000000);
     assert.equal(docTrichDan(quote({ ownerId: "u1", globalMsgId: "1", msg: "x", ts: 1e16 }), "self", NHAN)?.ts, null);
   });
+
+  it("ts / cliMsgType là object có toString hỏng (client soạn khéo) -> bỏ, KHÔNG ném", () => {
+    const doc = { toString: 1 };
+    assert.doesNotThrow(() => docTrichDan(quote({ ownerId: "u1", globalMsgId: "1", msg: "", ts: doc, cliMsgType: doc, attach: "{}" }), "self", NHAN));
+    assert.equal(docTrichDan(quote({ ownerId: "u1", globalMsgId: "1", msg: "x", ts: doc }), "self", NHAN)?.ts, null);
+  });
 });
 
 describe("ganTinGocTuLichSu: tin gốc thấy trong lịch sử thì tin DÒNG LỊCH SỬ, không tin lời khai", () => {

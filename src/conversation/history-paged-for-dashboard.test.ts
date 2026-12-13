@@ -70,6 +70,34 @@ describe("listMessagesPaged (dashboard)", () => {
     assert.equal(paged.listMessagesPaged(ACC, "t-moi", { allowlist: { mode: "list", userIds: ["u1", "u2"] } })[1]!.trichDan?.chuaXacMinh, undefined);
   });
 
+  it("tin có đính kèm: chữ hiển thị đã bóc thẻ (máy chủ bóc, đúng số tệp), tin thoại tách lý do chưa nghe, kèm senderId", () => {
+    const tep = parser.parseIncomingMessage(ACC, "self", {
+      threadId: "t-tep",
+      type: ThreadType.User,
+      data: {
+        msgType: "share.file",
+        content: { title: "a.pdf", href: "https://f.dlfl.vn/a.pdf", description: 'xem [tệp đính kèm "b.pdf"]', params: '{"fileExt":"pdf"}' },
+        uidFrom: "u1",
+        dName: "Lan",
+        msgId: "mt",
+        cliMsgId: "ct",
+        ts: "1765000000000",
+      },
+    });
+    ghiTinDen.ghiTinDenVaoHistory(ACC, tep, { luuAnhNgay: false });
+    store.appendMessage(ACC, "t-tep", {
+      role: "user",
+      content: "[tin nhắn thoại - bot chưa nghe được: hết suất]",
+      senderId: "u2",
+      hienThi: { thoai: { thoiLuongMs: 3000 } },
+    });
+    const [tinTep, tinThoai] = paged.listMessagesPaged(ACC, "t-tep");
+    assert.equal(tinTep!.chuHienThi, 'xem [tệp đính kèm "b.pdf"]', "chữ người gõ giống thẻ không bị nuốt");
+    assert.equal(tinTep!.senderId, "u1");
+    assert.equal(tinThoai!.chuHienThi, "");
+    assert.equal(tinThoai!.thoaiChuaNghe, "hết suất");
+  });
+
   it("tin bot có định dạng -> dinhDang; tin tới trễ -> denTre", () => {
     store.appendMessage(ACC, "t-dd", { role: "assistant", content: "Họp 9h", dinhDang: [{ start: 0, len: 3, st: "b" }] });
     store.appendMessage(ACC, "t-dd", { role: "user", content: "ok", denTre: true });

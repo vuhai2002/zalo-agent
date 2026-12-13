@@ -103,12 +103,22 @@ describe("nghe_noi_dung", () => {
     assert.match(loiCuaTool(await chay(mod.createNgheNoiDungTool(ctx(), deps), {})), /Không có tin nhắn thoại.*url/);
   });
 
-  it("chat: bỏ trống mucSo + người dùng bấm Trả lời một video cũ -> nghe ĐÚNG video đó", async () => {
+  it("chat: bỏ trống mucSo + người dùng bấm Trả lời một video cũ -> nghe ĐÚNG video đó, kể cả ngoài danh sách gần đây", async () => {
     const c = ctx();
-    c.batch = [{ ...tin(), trichDan: { msgIdGoc: "g", nguoiId: "u1", ten: "Lan", chu: "", ts: null, laBot: false, idTinGoc: 40 } }];
-    const { deps, goi } = giaLap({ ds: [tep(8, "video", "u-khac", "moi", 80), tep(4, "video", "u-khac", "cu", 40)] });
-    await (mod.createNgheNoiDungTool(c, deps) as any).execute({ tuKyTu: 0 }, {});
+    c.batch = [{ ...tin(), trichDan: { msgIdGoc: "g", nguoiId: "u1", ten: "Lan", chu: "[video gửi kèm, dài 0:33]", ts: null, laBot: false, idTinGoc: 40 } }];
+    const { deps, goi } = giaLap({ ds: [tep(8, "video", "u-khac", "moi", 80)] });
+    const kq = String(await (mod.createNgheNoiDungTool(c, { ...deps, layTepCuaTin: (_a, _t, id) => (id === 40 ? [tep(4, "video", "u-khac", "cu", 40)] : []) }) as any).execute({ tuKyTu: 0 }, {}));
     assert.equal(goi[0]?.id, 4);
+    assert.match(kq, /của tin người dùng đang trả lời/);
+  });
+
+  it("chat: video của tin được trả lời đã hết hạn -> báo hết hạn, KHÔNG nghe mục mới nhất thay vào", async () => {
+    const c = ctx();
+    c.batch = [{ ...tin(), trichDan: { msgIdGoc: "g", nguoiId: "u1", ten: "Lan", chu: "[tin nhắn thoại]", ts: null, laBot: false, idTinGoc: 40 } }];
+    const { deps, goi } = giaLap({ ds: [tep(8, "video", "u-khac", "moi", 80)] });
+    const kq = await (mod.createNgheNoiDungTool(c, { ...deps, layTepCuaTin: () => [] }) as any).execute({ tuKyTu: 0 }, {});
+    assert.match(loiCuaTool(kq), /quá hạn lưu/);
+    assert.equal(goi.length, 0);
   });
 
   it("chat: mucSo vượt số mục -> nói rõ chỉ có bao nhiêu", async () => {

@@ -1,26 +1,31 @@
 import type { MessageItem } from "../../dashboard-api-client";
 import { formatTime } from "../../shared/ui-bits";
+import { chuCuaTin } from "./gop-album-anh";
 import { MessageContactCard, MessageFileCard, MessageLinkCard, MessageVoiceCard } from "./message-attachment-cards";
-import { MessagePhotos, MessageVideoTile } from "./message-photo-video";
+import { MessageMedia, type MonMedia } from "./message-photo-video";
 import { MessageQuoteBlock } from "./message-quote-block";
 import { RichMessageText } from "./rich-message-text";
-import { chuHienThiCuaTin } from "./chu-hien-thi-cua-tin";
 import { spanTuKieuChu } from "./zalo-text-style-spans";
 
 /**
- * Một tin (hoặc một album ảnh đã gộp) trên trang Sessions, dựng như Zalo: tin người khác bên trái nền
- * trắng kèm tên, tin của bot bên phải nền xanh nhạt; ô trích dẫn khi là tin trả lời; ảnh, thẻ tệp, ô
- * video, tin thoại (kèm lời bot đã chép), thẻ link, danh thiếp; chữ giữ màu/đậm/cỡ/danh sách.
- * Tin cũ ghi trước khi có dữ liệu hiển thị thì hiện chữ như trước.
+ * Một tin (hoặc một album ảnh/video đã gộp) trên trang Sessions, dựng như Zalo: tin người khác bên trái
+ * nền trắng kèm tên, tin của bot bên phải nền xanh nhạt; ô trích dẫn khi là tin trả lời; ảnh/video, thẻ
+ * tệp, tin thoại (kèm lời bot đã chép, hoặc lý do chưa nghe được), thẻ link, danh thiếp; chữ giữ màu /
+ * đậm / cỡ / danh sách. Chữ là bản máy chủ đã bóc thẻ đính kèm; tin cũ chưa có dữ liệu hiển thị thì
+ * hiện chữ như trước.
  */
 export function SessionMessageBubble({ tin }: { tin: MessageItem[] }) {
   const m = tin[0]!;
   const laBot = m.role === "assistant";
   const h = m.hienThi;
-  const { chu, loiChepThoai } = chuHienThiCuaTin(m);
-  // Album đã gộp: ảnh của mọi tin trong khối; chú thích (nếu có) của tin đầu
-  const anh = tin.flatMap((t) => t.hienThi?.anh ?? []);
-  const cuoi = tin[tin.length - 1]!;
+  const chu = chuCuaTin(m);
+  // Album đã gộp: ảnh/video của mọi tin trong khối, theo thứ tự trong album
+  const mon: MonMedia[] = tin.flatMap((t) => [
+    ...(t.hienThi?.anh ?? []).map((anh) => ({ loai: "anh" as const, anh })),
+    ...(t.hienThi?.video ? [{ loai: "video" as const, video: t.hienThi.video }] : []),
+  ]);
+  // Giờ của khối là mốc MỚI NHẤT (ISO so được như chuỗi), không phải món cuối theo vị trí album
+  const gio = tin.reduce((max, t) => (t.createdAt > max ? t.createdAt : max), m.createdAt);
 
   return (
     <div className={`flex ${laBot ? "justify-end" : "justify-start"}`}>
@@ -46,18 +51,17 @@ export function SessionMessageBubble({ tin }: { tin: MessageItem[] }) {
             </div>
           )}
           {m.trichDan && <MessageQuoteBlock trichDan={m.trichDan} />}
-          {(anh.length > 0 || h?.video || h?.tep?.length || h?.thoai || h?.danhThiep) && (
+          {(mon.length > 0 || h?.tep?.length || h?.thoai || h?.danhThiep) && (
             <div className={`space-y-1.5 ${chu ? "mb-1.5" : ""}`}>
-              {anh.length > 0 && <MessagePhotos anh={anh} />}
-              {h?.video && <MessageVideoTile video={h.video} />}
+              {mon.length > 0 && <MessageMedia mon={mon} />}
               {h?.tep?.map((t, i) => <MessageFileCard key={i} tep={t} />)}
-              {h?.thoai && <MessageVoiceCard thoai={h.thoai} loiChep={loiChepThoai} />}
+              {h?.thoai && <MessageVoiceCard thoai={h.thoai} loiChep={m.loiChepThoai ?? null} chuaNghe={m.thoaiChuaNghe ?? null} />}
               {h?.danhThiep && <MessageContactCard the={h.danhThiep} />}
             </div>
           )}
           {chu && <RichMessageText text={chu} styles={spanTuKieuChu(m.dinhDang, chu.length)} />}
           {h?.link && <MessageLinkCard link={h.link} />}
-          <div className="mt-1 text-[11px] tabular-nums text-chat-time">{formatTime(cuoi.createdAt)}</div>
+          <div className="mt-1 text-[11px] tabular-nums text-chat-time">{formatTime(gio)}</div>
         </div>
       </div>
     </div>

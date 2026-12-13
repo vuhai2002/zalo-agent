@@ -1,11 +1,11 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { getRecentMessages } from "../../conversation/history-store.js";
+import { docTinTheoId, getRecentMessages } from "../../conversation/history-store.js";
 import { loadStoredImage } from "../../conversation/media-store.js";
 import { askAboutImage } from "../vision-sidecar.js";
 import type { ToolContext } from "./index.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
-import { idTinGocDuocTraLoi } from "./tin-goc-duoc-tra-loi.js";
+import { chonMucCuaTinDuocTraLoi, THE_ANH, tinGocDuocTraLoi } from "./tin-goc-duoc-tra-loi.js";
 
 /**
  * Tool "nhìn kỹ lại" ảnh - mảnh cuối của hệ vision (pattern read_image của
@@ -70,11 +70,15 @@ export function createReadImageTool(ctx: ToolContext, ask = askAboutImage) {
         .describe("Ảnh thứ mấy tính từ MỚI NHẤT (1 = mới nhất). Bỏ trống = ảnh của tin người dùng đang trả lời, không có thì ảnh mới nhất"),
     }),
     execute: async ({ question, imageIndex: imageIndexTruyen }) => {
-      const paths = collectRecentImagePaths(ctx);
-      // Người dùng bấm Trả lời một ảnh cũ: mặc định là ảnh ĐÓ, không phải ảnh mới nhất
-      const goc = idTinGocDuocTraLoi(ctx.batch);
-      const anhGoc = goc ? getRecentMessages(ctx.account.id, ctx.message.threadId).find((r) => r.id === goc)?.images?.[0] : undefined;
-      const imageIndex = imageIndexTruyen ?? (anhGoc && paths.includes(anhGoc) ? paths.indexOf(anhGoc) + 1 : 1);
+      // Người dùng bấm Trả lời một ảnh cũ: mặc định là ảnh ĐÓ (tra thẳng dòng tin gốc, kể cả ngoài cửa
+      // sổ lịch sử), không phải ảnh mới nhất. Ảnh đó đã bị dọn thì báo - không xem ảnh khác thay vào.
+      const goc = imageIndexTruyen ? undefined : tinGocDuocTraLoi(ctx.batch);
+      const chon = chonMucCuaTinDuocTraLoi(goc, goc ? (docTinTheoId(ctx.account.id, ctx.message.threadId, goc.idTinGoc)?.images ?? []) : [], THE_ANH);
+      if (chon.loai === "het-han") {
+        return ketQuaLoi("Ảnh của tin người dùng đang trả lời đã bị dọn khỏi bộ nhớ (quá hạn lưu), không xem lại được. Nhờ người dùng gửi lại ảnh - đừng xem ảnh khác thay vào.");
+      }
+      const paths = chon.loai === "muc" ? [chon.muc] : collectRecentImagePaths(ctx);
+      const imageIndex = chon.loai === "muc" ? 1 : (imageIndexTruyen ?? 1);
       if (paths.length === 0) {
         return ketQuaLoi("Không có ảnh nào trong hội thoại gần đây để xem.");
       }

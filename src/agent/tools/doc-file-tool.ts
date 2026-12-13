@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { layTepGanDay as layTepGanDayThat } from "../../attachments/attachment-store.js";
+import { layTepCuaTin as layTepCuaTinThat, layTepGanDay as layTepGanDayThat } from "../../attachments/attachment-store.js";
 import { layNoiDungTep as layNoiDungTepThat, type MaLoiLayTep } from "../../attachments/lay-noi-dung-tep.js";
 import { taoPhuThuocLayTep } from "../../attachments/phu-thuoc-lay-tep.js";
 import { getTuning } from "../../config/runtime-tuning-settings.js";
@@ -8,7 +8,7 @@ import { MO_TA_DOC_FILE } from "./doc-file-tool-description.js";
 import { dungKetQuaDocTep } from "./dung-ket-qua-doc-tep.js";
 import type { ToolContext } from "./index.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
-import { idTinGocDuocTraLoi, soThuTuMacDinh } from "./tin-goc-duoc-tra-loi.js";
+import { chonMucCuaTinDuocTraLoi, THE_TAI_LIEU, tinGocDuocTraLoi } from "./tin-goc-duoc-tra-loi.js";
 
 /**
  * Tool `doc_file`: đọc tệp người dùng gửi trong thread (pdf, docx, doc, xlsx,
@@ -29,11 +29,14 @@ export type PhuThuocDocFile = {
     tep: Parameters<typeof layNoiDungTepThat>[0],
     p: Omit<Parameters<typeof layNoiDungTepThat>[1], "deps">,
   ) => ReturnType<typeof layNoiDungTepThat>;
+  /** Tệp gắn với một dòng tin - chọn đúng tệp của tin người dùng đang bấm Trả lời. Bỏ trống = không tra */
+  layTepCuaTin?: (accountId: string, threadId: string, historyRowId: number, now: Date) => ReturnType<typeof layTepCuaTinThat>;
 };
 
 const phuThuocThat: PhuThuocDocFile = {
   layTepGanDay: layTepGanDayThat,
   layNoiDungTep: (tep, p) => layNoiDungTepThat(tep, { ...p, deps: taoPhuThuocLayTep() }),
+  layTepCuaTin: (a, t, id, now) => layTepCuaTinThat(a, t, id, now, "tai-lieu"),
 };
 
 function cauLoi(ma: MaLoiLayTep): string {
@@ -85,15 +88,22 @@ export function createDocFileTool(ctx: ToolContext, deps: PhuThuocDocFile = phuT
     execute: async ({ tepSo: tepSoTruyen, trang, tuKyTu }) => {
       try {
         const now = new Date();
+        const ngayGiu = getTuning("ATTACHMENT_RETENTION_DAYS");
         const ds = deps.layTepGanDay(ctx.account.id, ctx.message.threadId, now, SO_TEP_GAN_DAY);
-        if (ds.length === 0) {
-          return ketQuaLoi(
-            `Không có tệp nào trong cuộc trò chuyện gần đây (tệp được giữ ${getTuning("ATTACHMENT_RETENTION_DAYS")} ngày). Nhờ người dùng gửi tệp.`,
-          );
+        // Bỏ trống tepSo: tệp của tin người dùng đang bấm Trả lời (tra thẳng, kể cả ngoài 10 tệp gần đây)
+        const goc = tepSoTruyen ? undefined : tinGocDuocTraLoi(ctx.batch);
+        const chon = chonMucCuaTinDuocTraLoi(goc, goc && deps.layTepCuaTin ? deps.layTepCuaTin(ctx.account.id, ctx.message.threadId, goc.idTinGoc, now) : [], THE_TAI_LIEU);
+        if (chon.loai === "het-han") {
+          return ketQuaLoi(`Tệp của tin người dùng đang trả lời đã quá hạn lưu (${ngayGiu} ngày) nên không đọc lại được. Nhờ người dùng gửi lại tệp - đừng đọc tệp khác thay vào.`);
         }
-        const tepSo = tepSoTruyen ?? soThuTuMacDinh(ds, idTinGocDuocTraLoi(ctx.batch), (t) => t.historyRowId);
-        const tep = ds[tepSo - 1];
-        if (!tep) return ketQuaLoi(`Cuộc trò chuyện chỉ có ${ds.length} tệp gần đây - tepSo ${tepSo} vượt quá.`);
+        if (chon.loai !== "muc" && ds.length === 0) {
+          return ketQuaLoi(`Không có tệp nào trong cuộc trò chuyện gần đây (tệp được giữ ${ngayGiu} ngày). Nhờ người dùng gửi tệp.`);
+        }
+        const tep = chon.loai === "muc" ? chon.muc : ds[(tepSoTruyen ?? 1) - 1];
+        if (!tep) return ketQuaLoi(`Cuộc trò chuyện chỉ có ${ds.length} tệp gần đây - tepSo ${tepSoTruyen} vượt quá.`);
+        // Số thứ tự hiện trong kết quả: tệp nằm ngoài danh sách gần đây thì không có số (null)
+        const viTri = ds.findIndex((t) => t.id === tep.id);
+        const tepSo = viTri >= 0 ? viTri + 1 : null;
 
         const kq = await deps.layNoiDungTep(tep, {
           nguoiGuiKey: `${ctx.account.id}:${ctx.message.senderId}`,

@@ -118,7 +118,15 @@ export type MessageItem = {
   id: number;
   role: "user" | "assistant";
   senderName?: string;
+  /** Gộp album theo người gửi (id) */
+  senderId?: string;
   content: string;
+  /** Chữ để hiển thị khi tin có dữ liệu hiển thị (`content` đã bóc thẻ đính kèm). Không có = `content` */
+  chuHienThi?: string;
+  /** Tin thoại: lời bot đã chép */
+  loiChepThoai?: string;
+  /** Tin thoại bot chưa nghe được: lý do */
+  thoaiChuaNghe?: string;
   createdAt: string;
   /** Ảnh đã lưu trong data/media - tin cũ chưa có `hienThi` dùng để đếm ảnh */
   images?: string[];

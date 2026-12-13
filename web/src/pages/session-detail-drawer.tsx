@@ -6,10 +6,7 @@ import { useConfirmDialog } from "../shared/confirm-dialog";
 import { SessionTraceView } from "./session-trace-view";
 import { SessionMessageBubble } from "./session-message/session-message-bubble";
 import { gopAlbumAnh } from "./session-message/gop-album-anh";
-import { chuHienThiCuaTin } from "./session-message/chu-hien-thi-cua-tin";
 
-/** Tin ảnh không chú thích - mới gộp được vào lưới album */
-const laTinChiCoAnh = (m: MessageItem) => Boolean(m.hienThi?.anh?.length) && !chuHienThiCuaTin(m).chu;
 
 /**
  * Drawer trượt từ phải: xem hội thoại của 1 thread, nút tải thêm tin cũ hơn.
@@ -231,7 +228,7 @@ export function SessionDetailDrawer({
               Tải tin cũ hơn
             </button>
           )}
-          {gopAlbumAnh(messages, laTinChiCoAnh).map((k) => (
+          {gopAlbumAnh(messages).map((k) => (
             <SessionMessageBubble key={k.loai === "tin" ? k.tin.id : k.tin[0]!.id} tin={k.loai === "tin" ? [k.tin] : k.tin} />
           ))}
           {messages.length === 0 && (

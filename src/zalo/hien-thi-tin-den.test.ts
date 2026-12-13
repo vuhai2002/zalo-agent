@@ -89,6 +89,41 @@ describe("hienThiTinDen", () => {
     assert.equal(sdtLa?.danhThiep?.sdt, null);
   });
 
+  it("tên miền thẻ link LUÔN là hostname thật - params.src người gửi khai không hiện thay (ca rà soát tái hiện)", () => {
+    const h = ht("chat.recommended", { action: "recommened.link", href: "https://evil.example/login", params: JSON.stringify({ src: "vietcombank.com.vn" }) });
+    assert.equal(h?.link?.tenMien, "evil.example");
+  });
+
+  it("video thuộc album (gửi cùng ảnh) cũng mang album", () => {
+    const h = ht("chat.video.msg", {
+      href: "https://v.dlfl.vn/a.mp4",
+      params: JSON.stringify({ duration: 1000, is_group_layout: 1, group_layout_id: 9, id_in_group: 1, total_item_in_group: 3 }),
+    });
+    assert.deepEqual(h?.album, { id: "9", viTri: 1, tong: 3 });
+  });
+
+  it("payload soạn khéo (object có toString hỏng) không làm hàm NÉM - bỏ trường đó (ca rà soát tái hiện)", () => {
+    const doc = { toString: 1 };
+    const msg = parseIncomingMessage("acc", "self", {
+      threadId: "t",
+      type: ThreadType.User,
+      data: { msgType: "chat.recommended", content: { action: "recommened.user", title: "A", params: doc }, uidFrom: "u1", dName: "L", msgId: "m", cliMsgId: "c", ts: "1765000000000" },
+    });
+    assert.doesNotThrow(() => hienThiTinDen(msg));
+    // Cỡ khung khai hỏng: ảnh VẪN hiện (chỉ mất cỡ) - không vì một trường hỏng mà mất cả dữ liệu hiển thị
+    const anh = hienThiTinDen({ images: [{ url: CDN }], rawData: { msgType: "chat.photo", content: { href: CDN, params: { width: doc, height: doc, is_group_layout: doc } } } });
+    assert.deepEqual(anh?.anh, [{ url: CDN, rong: null, cao: null }]);
+  });
+
+  it("lỗi bất ngờ khi dựng (chỗ chưa lường trước) -> bỏ dữ liệu hiển thị, KHÔNG ném ra đường ghi tin", () => {
+    const rawData = {
+      get msgType(): string {
+        throw new Error("payload lạ");
+      },
+    };
+    assert.equal(hienThiTinDen({ images: [], rawData }), undefined);
+  });
+
   it("chuỗi người gửi khai có trần độ dài", () => {
     const h = ht("chat.recommended", { action: "recommened.link", href: "https://a.vn/", description: "x".repeat(5000), params: "{}" });
     assert.equal(h?.link?.moTa?.length, 300);
