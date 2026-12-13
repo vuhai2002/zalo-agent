@@ -89,6 +89,10 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 
 ### Sửa
 
+- **Dòng kẻ "-----" trong thư mời không còn bị nuốt.** Luật bỏ dòng kẻ ngăn của bảng
+  markdown khớp luôn dòng chỉ có dấu gạch, nên mọi bản bot gửi đều mất đường kẻ người dùng
+  đặt, kể cả khi họ nhắc rõ. Nay chỉ bỏ dòng có dấu `|`. Regex cũ còn chạy bậc hai (dòng
+  25.600 dấu gạch mất 2 giây) - viết lại cho tuyến tính.
 - **Câu chữ prompt sau vòng rà soát toàn cục.** Lượt chạy theo lịch có một dòng luật riêng ở
   tầng system "không có ai chờ trả lời, đừng hỏi lại" đứng sau persona riêng (trước đó câu này
   chỉ nằm trong tin vai user, thua luật hỏi lại). Lời dẫn của lượt theo lịch ghi đúng mã khối

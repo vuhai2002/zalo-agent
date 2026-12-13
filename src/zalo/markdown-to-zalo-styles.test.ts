@@ -198,6 +198,31 @@ describe("markdownSangStyleZalo - khối", () => {
     assert.ok(ket.text.includes("| Đen | 20k |"), "dòng dữ liệu phải còn nguyên");
   });
 
+  it("dòng kẻ ngăn bảng mọi kiểu (có dấu |) vẫn bị bỏ", () => {
+    for (const ke of ["---|---", "| :---: | --- |", "|:--|--:|"]) {
+      const ket = markdownSangStyleZalo(`| A | B |\n${ke}\n| 1 | 2 |`);
+      assert.ok(!ket.text.includes("--"), `"${ke}" phải biến mất, còn: ${JSON.stringify(ket.text)}`);
+    }
+  });
+
+  it("dòng kẻ TOÀN DẤU GẠCH là đường kẻ người dùng muốn thấy - giữ nguyên", () => {
+    // Ca thật: thư mời có dòng "-----" ngăn hai phần, mọi bản bot gửi đều mất nó kể cả
+    // khi người dùng nhắc rõ - luật bỏ dòng kẻ bảng khớp luôn dòng không có dấu |
+    for (const ke of ["-----", "---", "  ------  "]) {
+      const ket = markdownSangStyleZalo(`KÍNH MỜI\n${ke}\nThời gian: 18h`);
+      // Khoảng trắng CUỐI dòng vốn bị cắt ở mọi dòng - không phải chuyện của luật này
+      assert.equal(ket.text, `KÍNH MỜI\n${ke.trimEnd()}\nThời gian: 18h`);
+    }
+  });
+
+  it("dòng gạch rất dài không làm treo bộ chuyển (regex tuyến tính)", () => {
+    // Regex cũ kẹp `--` giữa hai lượng từ cùng lớp: đo 2084 ms với dòng này. Bản mới ~0 ms,
+    // nên trần 500 ms rộng hơn hẳn nhiễu lập lịch mà vẫn bắt được bản bậc hai.
+    const batDau = Date.now();
+    markdownSangStyleZalo(`|${"-".repeat(25_600)}x`);
+    assert.ok(Date.now() - batDau < 500, `mất ${Date.now() - batDau} ms`);
+  });
+
   it("NỘI DUNG TRONG KHỐI CODE giữ nguyên xi, không bị hiểu là markdown", () => {
     // Đây đúng là lỗi mà `sanitize-code-block.ts` được viết ra để chữa: gỡ rào
     // sớm thì `# Tính tổng` bị coi là tiêu đề và code trả về sai cú pháp.

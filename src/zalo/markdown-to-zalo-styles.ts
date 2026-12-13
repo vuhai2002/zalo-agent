@@ -127,7 +127,11 @@ export function markdownSangStyleZalo(input: string): KetQuaDinhDang {
 
     // Dòng kẻ ngăn của bảng markdown (|---|:---:|) chỉ là rác trên Zalo - bỏ
     // hẳn dòng, giữ nguyên các dòng dữ liệu. Giữ lại hành vi của lớp làm sạch cũ.
-    if (/^\s*\|?[-:|\s]*--[-:|\s]*\|?\s*$/.test(dong) && dong.includes("-")) continue;
+    // PHẢI có dấu `|`: dòng toàn gạch ("-----") là đường kẻ người dùng đặt trong
+    // thư mời - bản cũ thiếu điều kiện này nên nuốt mất nó ở mọi bản gửi.
+    // MỘT lượng từ, "--" kiểm bằng code: bản cũ kẹp `--` giữa hai lượng từ trên
+    // lớp có chứa `-` nên chạy bậc hai (cùng bẫy đã ghi ở `sanitize-reply-text.ts`).
+    if (/^[-:|\s]*$/.test(dong) && dong.includes("--") && dong.includes("|")) continue;
 
     // Dòng TRỐNG: giữ hay bỏ tùy hai bên nó là gì. Luật này dựng theo đúng chỗ
     // người dùng chỉ trên ảnh chụp màn hình thật, không phải suy đoán.
