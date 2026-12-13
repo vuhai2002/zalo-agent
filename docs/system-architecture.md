@@ -470,8 +470,12 @@ bỏ qua nên model chỉ thấy câu cụt và đoán theo chuyện đang bàn 
 
 - Trích dẫn tin của bot: tin bot không lưu `msg_id` nên không đối chiếu được với lịch sử - chữ là lời
   khai của người trả lời (nằm trong chính dòng của họ, người lạ thì dòng đã mang nhãn).
-- Tool chọn mục của tin được trả lời chỉ trong danh sách gần đây của tool (10 tệp, các ảnh trong cửa
-  sổ lịch sử); cũ hơn thì về mục mới nhất như trước.
+- Tool chọn mục của tin được trả lời tra THẲNG theo dòng tin (`layTepCuaTin`, `docTinTheoId`); mục đã
+  hết hạn lưu thì báo hết hạn. Chỉ áp cho tin trả lời trong batch mở lượt - tin trả lời gửi CHEN giữa
+  lượt thì tool vẫn mặc định mục mới nhất.
+- Ảnh xem trước của thẻ link / avatar danh thiếp do client người gửi chọn, chỉ giới hạn ở host CDN
+  Zalo. Nếu một host CDN Zalo là proxy tải ảnh gốc khi chưa có trong cache thì một URL riêng có thể báo
+  cho người gửi LÚC dashboard được mở (không lộ IP người vận hành) - chưa đo.
 - Tin bot trả lời trong nhóm có trích dẫn tin người dùng trên Zalo nhưng trang Sessions chưa vẽ ô đó
   (nhánh gửi lại không kèm trích dẫn khi Zalo từ chối - lưu thì có thể vẽ một trích dẫn không tới).
 - Sticker và cảm xúc (reaction) chưa ghi vào lịch sử - bot không thấy chúng.
