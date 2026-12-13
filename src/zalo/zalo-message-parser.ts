@@ -8,6 +8,7 @@ import { dongThongBaoNhom } from "./zalo-group-notice-history.js";
 import { chuTinLink } from "./zalo-shared-link.js";
 import { theDanhThiep } from "./zalo-contact-card.js";
 import { docKieuChuTinDen, type KieuChu } from "./kieu-chu-zalo.js";
+import { docTrichDan, type TrichDan } from "./zalo-reply-quote-in.js";
 import {
   DUOI_NGHE,
   docTepThoaiVideo,
@@ -112,6 +113,11 @@ export type ParsedMessage = {
    * thật sự có. Xem `kieu-chu-zalo.ts`.
    */
   dinhDang?: KieuChu[];
+  /**
+   * Tin này TRẢ LỜI một tin khác (người dùng bấm "Trả lời"): tin gốc là gì, ai viết. Lưu cột riêng
+   * `messages.trich_dan`, hiện cho model bằng thẻ `theTraLoi` - xem `zalo-reply-quote-in.ts`.
+   */
+  trichDan?: TrichDan;
   /** data gốc của zca-js - dùng cho quote khi trả lời */
   rawData: Record<string, unknown>;
 };
@@ -212,6 +218,8 @@ export function parseIncomingMessage(
 
   const dinhDang = docKieuChuTinDen(msgType, content, text);
 
+  const trichDan = docTrichDan(data, selfId);
+
   const mentions = Array.isArray(data.mentions) ? data.mentions : [];
   const mentionsMe = mentions.some((m: any) => String(m?.uid) === selfId);
 
@@ -233,6 +241,7 @@ export function parseIncomingMessage(
     ...(laThongBao ? { thongBaoHeThong: true as const } : {}),
     ...(dongThongBao ? { thongBaoGhiLichSu: true as const } : {}),
     ...(dinhDang.length > 0 ? { dinhDang } : {}),
+    ...(trichDan ? { trichDan } : {}),
     rawData: data,
   };
 }

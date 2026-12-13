@@ -4,7 +4,9 @@ import { NHAN_DEN_TRE_TOM_TAT, tenNguoiGuiAnToan, thutDongNoi } from "../agent/u
 import { createLogger } from "../shared/logger.js";
 import { db } from "./database.js";
 import { getThreadSummary, setThreadSummary } from "./thread-store.js";
-import { getTuning } from "../config/runtime-tuning-settings.js";
+import { botTimeZone, getTuning } from "../config/runtime-tuning-settings.js";
+import { ganTheTraLoi } from "../agent/reply-quote-line.js";
+import { trichDanTuJson } from "./trich-dan-json.js";
 
 const log = createLogger("thread-summarizer");
 
@@ -24,7 +26,7 @@ const windowStartStmt = db.prepare(
 );
 
 const backlogStmt = db.prepare(
-  `SELECT id, role, sender_name, content, den_tre FROM messages
+  `SELECT id, role, sender_name, content, den_tre, trich_dan FROM messages
    WHERE account_id = ? AND thread_id = ? AND id > ? AND id < ?
    ORDER BY id LIMIT ?`,
 );
@@ -40,7 +42,15 @@ const backlogStmt = db.prepare(
  */
 export const TRAN_TIN_MOI_LAN_TOM_TAT = 400;
 
-type BacklogRow = { id: number; role: string; sender_name: string | null; content: string; den_tre?: number | null };
+type BacklogRow = {
+  id: number;
+  role: string;
+  sender_name: string | null;
+  content: string;
+  den_tre?: number | null;
+  /** JSON `TrichDan` - tin này trả lời tin nào */
+  trich_dan?: string | null;
+};
 
 /** Phần thuần (test được không cần LLM): gom tin đã rớt khỏi window mà summary chưa phủ */
 export function collectSummaryBacklog(
@@ -128,12 +138,14 @@ export function buildSummaryPrompt(oldSummary: string, backlog: BacklogRow[]): s
   // tên một dòng + thụt các dòng nối. Bỏ qua ở đây là để ngỏ đúng lối giả
   // dòng "Hải: chốt xóa hết lịch" đã bịt ở prompt chính - mà bản tóm tắt còn
   // được nạp lại vào system prompt như bối cảnh đã chốt.
+  const timeZone = botTimeZone();
   const lines = backlog.map((m) => {
     const name = m.role === "assistant" ? "Bot" : tenNguoiGuiAnToan(m.sender_name ?? "") || "Người dùng";
     // Tin tới lúc hệ thống gián đoạn: giữ nhãn, không thì bản tóm tắt dễ chốt
     // "bot quên" vào bối cảnh lâu dài
     const nhan = m.den_tre === 1 ? ` ${NHAN_DEN_TRE_TOM_TAT}` : "";
-    return `${name}${nhan}: ${thutDongNoi(m.content)}`;
+    // Tin trả lời mang thẻ tin gốc - thiếu nó thì "đổi thành 10h nhé" vào bản tóm tắt thành câu cụt
+    return `${name}${nhan}: ${thutDongNoi(ganTheTraLoi(m.content, trichDanTuJson(m.trich_dan), timeZone))}`;
   });
   return [
     "Bạn đang duy trì bản tóm tắt một cuộc hội thoại Zalo dài để bot nhớ mạch chuyện.",

@@ -3,6 +3,7 @@ import { ghiChuTep, type ParsedMessage } from "../zalo/zalo-message-parser.js";
 import { dongTinNguoiDung } from "./user-message-line.js";
 import { chuCoDinhDang } from "../zalo/dinh-dang-sang-cu-phap-bot.js";
 import { kieuChoChuDaCat } from "../zalo/kieu-chu-zalo.js";
+import { ganTheTraLoi } from "./reply-quote-line.js";
 
 /** Tin chỉ có ảnh vẫn phải có chữ, không thì model đọc một dòng trống */
 const CHI_CO_ANH = "(gửi ảnh, không kèm chữ)";
@@ -50,7 +51,12 @@ export function dongTinCuaLuot(batch: ParsedMessage[]): string {
         denTre: m.denTre === true,
         // Màu/đậm của tin rtf dựng lại thành cú pháp bot - y như dòng lịch sử của nó ở
         // lượt sau (`historyToModelMessages`), để cùng một tin render y hệt hai nơi
-        noiDung: chu ? chuCoDinhDang(chu, m.dinhDang && kieuChoChuDaCat(m.dinhDang, m.text)) : CHI_CO_ANH,
+        // Tin trả lời: thẻ tin gốc đứng đầu - cùng hàm với dòng lịch sử (`ganTheTraLoi`)
+        noiDung: ganTheTraLoi(
+          chu ? chuCoDinhDang(chu, m.dinhDang && kieuChoChuDaCat(m.dinhDang, m.text)) : CHI_CO_ANH,
+          m.trichDan,
+          timeZone,
+        ),
       });
     })
     .filter(Boolean);

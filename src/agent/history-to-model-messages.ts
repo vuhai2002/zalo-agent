@@ -3,6 +3,7 @@ import type { StoredMessage } from "../conversation/history-store.js";
 import { dongTinNguoiDung } from "./user-message-line.js";
 import { chuCoDinhDang } from "../zalo/dinh-dang-sang-cu-phap-bot.js";
 import { NHAN_THONG_BAO_ZALO } from "../zalo/zalo-group-notice-history.js";
+import { ganTheTraLoi } from "./reply-quote-line.js";
 
 /** Đọc ảnh đã lưu từ đĩa - inject được để test không cần filesystem */
 export type StoredImageLoader = (relPath: string) => { base64: string; mediaType: string } | null;
@@ -126,7 +127,8 @@ export function historyToModelMessages(
           ? UNVERIFIED_TAG
           : undefined,
       denTre: message.denTre,
-      noiDung: chuCoDinhDang(message.content, message.dinhDang),
+      // Tin trả lời: thẻ tin gốc đứng đầu, y hệt dòng của lượt lúc tin này mới tới
+      noiDung: ganTheTraLoi(chuCoDinhDang(message.content, message.dinhDang), message.trichDan, timeZone),
     });
 
     const take = imageBudgetByIndex.get(index) ?? 0;

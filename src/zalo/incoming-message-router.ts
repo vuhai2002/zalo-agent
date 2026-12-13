@@ -104,7 +104,7 @@ export function nhanVaGhiTinDen(
   if (!decision.respond) {
     if (decision.record) {
       // Không có lượt agent nào sắp chạy nên phải tự tải ảnh
-      ghiTinDenVaoHistory(config.id, msg, { luuAnhNgay: true });
+      ghiTinDenVaoHistory(config.id, msg, { luuAnhNgay: true, allowlist: config.allowlist });
     }
     log.debug(
       { accountId: config.id, threadId: msg.threadId, reason: decision.reason },
@@ -127,7 +127,7 @@ export function nhanVaGhiTinDen(
   // người ta - trước đây bước ghi nằm trong `try` của `processBatch` nên có sẵn
   // tính chất này.
   try {
-    ghiTinDenVaoHistory(config.id, msg, { luuAnhNgay: false });
+    ghiTinDenVaoHistory(config.id, msg, { luuAnhNgay: false, allowlist: config.allowlist });
   } catch (err) {
     log.error({ accountId: config.id, threadId: msg.threadId, err }, "Không ghi được tin vào history - vẫn trả lời");
   }

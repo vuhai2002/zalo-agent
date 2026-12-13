@@ -10,6 +10,14 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 
 ### Thêm
 
+- **Bot hiểu tin TRẢ LỜI**: người dùng bấm "Trả lời" một tin trên Zalo (kể cả tin từ nhiều ngày
+  trước, đã trôi khỏi lịch sử) thì bot thấy tin gốc: ai viết, lúc nào, nội dung (ảnh/video/tệp có
+  nhãn riêng). Trước đây bot bỏ qua khối trích dẫn và chỉ thấy câu cụt, nên "nhắc mình trước 30
+  phút" trả lời một thông báo cũ bị đặt nhắc cho chuyện đang bàn gần nhất (đo model thật: cũ 0/6,
+  mới 6/6). Tin gốc chốt lúc nhận và lưu cột riêng `messages.trich_dan`; thẻ trích dẫn có cả
+  trong bản tóm tắt hội thoại. Người viết tin gốc ngoài danh sách cho phép được ghi rõ "chưa xác
+  minh".
+
 - **Cấu hình chép lời trên dashboard** (trang Tools > "Nghe lời thoại" > Settings). Mặc định
   dùng chung base URL + khóa của LLM chính, chỉ chọn model; bỏ tích thì nhập router + khóa
   riêng cho chép lời - dùng khi khóa chat bị giới hạn model trên router. Nút "Thử chép lời"

@@ -196,6 +196,18 @@ async function main(): Promise<void> {
           sentAt: new Date(Date.now() - (c.tinNhanLayBu?.gioTruoc ?? 0) * 3_600_000).toISOString(),
           rawData: {},
           ...(c.tinNhanLayBu ? { layBu: true } : {}),
+          ...(c.traLoiTin
+            ? {
+                trichDan: {
+                  msgIdGoc: "",
+                  nguoiId: c.traLoiTin.laBot ? "eval-bot" : "eval-nguoi-viet",
+                  ten: c.traLoiTin.tenNguoiViet,
+                  chu: c.traLoiTin.chu,
+                  ts: Date.now() - c.traLoiTin.gioTruoc * 3_600_000,
+                  laBot: Boolean(c.traLoiTin.laBot),
+                },
+              }
+            : {}),
         },
       ];
 

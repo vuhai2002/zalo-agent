@@ -95,6 +95,12 @@ export type EvalCase = {
    * gián đoạn, giờ mới tới (lượt trả lời trễ có lời nhắc xin lỗi).
    */
   tinNhanLayBu?: { gioTruoc: number };
+  /**
+   * Tin hiện tại là TIN TRẢ LỜI: người dùng bấm "Trả lời" một tin `gioTruoc` giờ trước trên Zalo.
+   * Tin gốc KHÔNG cần nằm trong `lichSuTruoc` - đúng ca thật trả lời một tin đã trôi khỏi lịch sử.
+   * `laBot` = tin gốc do chính bot gửi.
+   */
+  traLoiTin?: { tenNguoiViet: string; chu: string; gioTruoc: number; laBot?: boolean };
   /** Chat nhóm thay vì chat riêng */
   laNhom?: boolean;
   /**

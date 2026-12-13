@@ -32,3 +32,25 @@ export function daCoTinDen(
 ): boolean {
   return daCoTinDenStmt.get(accountId, threadId, tin.msgId, tin.msgId, tin.senderId, tin.sentAt) !== undefined;
 }
+
+const tinGocStmt = db.prepare(
+  `SELECT role, sender_name, content FROM messages
+   WHERE account_id = ? AND thread_id = ? AND msg_id = ?
+   ORDER BY id DESC LIMIT 1`,
+);
+
+/**
+ * Tin gốc của một tin trả lời, nếu còn trong lịch sử thread (khớp mã tin Zalo `globalMsgId`).
+ * Chỉ tin ĐẾN có `msg_id` - tin bot gửi không lưu mã, nên trích dẫn tin bot dùng chữ Zalo gửi kèm.
+ */
+export function timTinGocTheoMsgId(
+  accountId: string,
+  threadId: string,
+  msgId: string,
+): { role: "user" | "assistant"; senderName?: string; content: string } | undefined {
+  if (!msgId) return undefined;
+  const r = tinGocStmt.get(accountId, threadId, msgId) as
+    | { role: "user" | "assistant"; sender_name: string | null; content: string }
+    | undefined;
+  return r ? { role: r.role, senderName: r.sender_name ?? undefined, content: r.content } : undefined;
+}

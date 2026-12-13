@@ -307,6 +307,9 @@ function runMigrations(): void {
   // `content`, NULL khi không có. `content` giữ chữ trơn (dashboard, tìm kiếm, khớp
   // nguyên văn không đổi). Xem `zalo/kieu-chu-zalo.ts`.
   addColumnIfMissing("messages", "dinh_dang", "TEXT");
+  // Tin TRẢ LỜI một tin khác: JSON `TrichDan` (tin gốc, người viết, giờ) - NULL với tin thường.
+  // Cột riêng chứ không nhét vào `content`, cùng lý do `dinh_dang`. Xem `zalo/zalo-reply-quote-in.ts`.
+  addColumnIfMissing("messages", "trich_dan", "TEXT");
   // Memory lớp 2: rolling summary per thread
   addColumnIfMissing("threads", "summary", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing("threads", "summary_covers_to_message_id", "INTEGER NOT NULL DEFAULT 0");

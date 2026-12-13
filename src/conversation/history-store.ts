@@ -1,6 +1,8 @@
 import { closeDatabase, db } from "./database.js";
 import { getTuning } from "../config/runtime-tuning-settings.js";
 import { kieuChuSangJson, kieuChuTuJson, type KieuChu } from "../zalo/kieu-chu-zalo.js";
+import type { TrichDan } from "../zalo/zalo-reply-quote-in.js";
+import { trichDanSangJson, trichDanTuJson } from "./trich-dan-json.js";
 
 export type StoredMessage = {
   /**
@@ -40,11 +42,13 @@ export type StoredMessage = {
    * dùng gửi. Lượt sau dựng lại thành cú pháp của bot cho model đọc. Xem `kieu-chu-zalo.ts`.
    */
   dinhDang?: readonly { start: number; len: number; st: string }[];
+  /** Tin này trả lời tin nào (người dùng bấm "Trả lời") - xem `zalo/zalo-reply-quote-in.ts` */
+  trichDan?: TrichDan;
 };
 
 const insertStmt = db.prepare(
-  `INSERT INTO messages (account_id, thread_id, role, sender_name, sender_id, content, images, msg_id, den_tre, dinh_dang)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  `INSERT INTO messages (account_id, thread_id, role, sender_name, sender_id, content, images, msg_id, den_tre, dinh_dang, trich_dan)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 
 /**
@@ -54,12 +58,12 @@ const insertStmt = db.prepare(
  * định dạng khác nhau mà không gì đỏ.
  */
 const insertWithCreatedAtStmt = db.prepare(
-  `INSERT INTO messages (account_id, thread_id, role, sender_name, sender_id, content, images, msg_id, den_tre, dinh_dang, created_at)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  `INSERT INTO messages (account_id, thread_id, role, sender_name, sender_id, content, images, msg_id, den_tre, dinh_dang, trich_dan, created_at)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 
 const recentStmt = db.prepare(
-  `SELECT id, role, sender_name, sender_id, content, images, created_at, den_tre, dinh_dang FROM messages
+  `SELECT id, role, sender_name, sender_id, content, images, created_at, den_tre, dinh_dang, trich_dan FROM messages
    WHERE account_id = ? AND thread_id = ?
    ORDER BY id DESC LIMIT ?`,
 );
@@ -119,6 +123,7 @@ export function appendMessage(
     message.msgId || null,
     message.denTre ? 1 : null,
     kieuChuSangJson(message.dinhDang, message.content.length),
+    trichDanSangJson(message.trichDan),
   ] as const;
   const result = message.createdAt
     ? insertWithCreatedAtStmt.run(...cot, message.createdAt)
@@ -168,6 +173,7 @@ export function getRecentMessages(
     created_at: string;
     den_tre: number | null;
     dinh_dang: string | null;
+    trich_dan: string | null;
   };
   const rows = recentStmt.all(accountId, threadId, limit) as unknown as Row[];
   // DESC để lấy N tin mới nhất, đảo lại thành thứ tự thời gian cho LLM
@@ -181,7 +187,14 @@ export function getRecentMessages(
     createdAt: r.created_at,
     ...(r.den_tre === 1 ? { denTre: true } : {}),
     ...dinhDangCua(r.dinh_dang, r.content),
+    ...trichDanCua(r.trich_dan),
   }));
+}
+
+/** Trường `trichDan` chỉ có mặt khi thật sự có - fixture cũ so `deepEqual` không phải sửa */
+function trichDanCua(json: string | null): { trichDan?: TrichDan } {
+  const t = trichDanTuJson(json);
+  return t ? { trichDan: t } : {};
 }
 
 const pagedStmt = db.prepare(
