@@ -423,6 +423,59 @@ Router: POST <base>/audio/transcriptions, model cx/transcribe, 2 suất cả má
 - Nội dung video do link xúi (prompt injection) nằm trong nonce, tool ghi bền vẫn bật
   ở chế độ link - cùng mức rủi ro `web_fetch`.
 
+## Tin trả lời (trích dẫn) và trang Sessions kiểu Zalo
+
+Người dùng bấm "Trả lời" một tin (kể cả tin từ nhiều ngày trước) thì zca-js gửi kèm khối `quote`
+(`TQuote`: `ownerId`, `globalMsgId`, `msg`, `attach`, `fromD`, `ts`, `cliMsgType`). Trước đây parser
+bỏ qua nên model chỉ thấy câu cụt và đoán theo chuyện đang bàn gần nhất (đo model thật: 0/6 đúng).
+
+### Đường đi
+
+1. `zalo-reply-quote-in.ts` đọc khối `quote` -> `ParsedMessage.trichDan`. Tin gốc không phải chữ
+   (`msg` trống) mang nhãn theo `cliMsgType` đo trên kho thật: 32 ảnh, 44 video, 46 tệp, 38 link,
+   31 thoại, 36 sticker. Chỉ tin link mới lấy URL - ảnh/tệp cũng có `href` nhưng đó là link CDN.
+2. Lúc ghi tin (`record-incoming-message.ts`): tra tin gốc trong lịch sử bằng `msg_id`
+   (`globalMsgId` khớp mã tin gốc ở 2888/2890 trích dẫn đo trên kho). Thấy thì người viết, tên, giờ,
+   nội dung, `messages.id` lấy từ DÒNG LỊCH SỬ. Lưu cột riêng `messages.trich_dan` (JSON).
+3. Dựng dòng cho model: `ganTheTraLoi` (MỘT hàm cho lượt hiện tại, tin chen, lịch sử, bản tóm tắt)
+   đặt thẻ `[trả lời tin của "Tên" lúc dd/mm hh:mm: "đoạn trích"]` lên đầu nội dung tin.
+4. Tool `doc_file` / `nghe_noi_dung` / `read_image` bỏ trống số thứ tự thì chọn mục của tin được trả
+   lời (khớp `historyRowId`); `verbatim_note` có `tin_duoc_tra_loi` lưu nguyên văn cả tin đó.
+
+### Quyết định và lý do
+
+- **Mọi trường của `quote` do client người trả lời tự khai** (zca-js `sendMessage.ts`: `qmsgOwner`,
+  `qmsgId`, `qmsg`, `qmsgTs` lấy từ caller). Nên tin gốc có trong lịch sử thì tin dòng lịch sử, và
+  `ts` khai phải nằm trong [2001, lúc nhận + 5 phút] - số vượt giới hạn `Date` làm `toISOString()`
+  NÉM, đủ để một tin của người lạ làm hỏng mọi lượt của nhóm đó.
+- **Tên và đoạn trích là chữ người khác**: gom một dòng, lọc ký tự ẩn, `"`->`'`, `[`/`]`->`(`/`)`,
+  tên đặt trong nháy kép, đoạn trích cắt 300 ký tự. Nhãn `(chưa xác minh)` đứng TRƯỚC tên - đặt sau
+  thì một tên hiển thị soạn khéo đẩy nhãn ra khỏi phần model đọc là người viết.
+- **Nhãn chưa xác minh tính lúc dựng dòng theo allowlist HIỆN TẠI**, không chốt lúc ghi - cùng cách
+  nhãn của dòng tin; người viết không rõ hoặc tin gốc là thông báo Zalo thì luôn mang nhãn.
+- **Cột riêng, không nhét vào `content`**: cùng lý do `dinh_dang` (khớp nguyên văn, tìm kiếm).
+
+### Trang Sessions
+
+- Dữ liệu hiển thị (ảnh kèm cỡ + album, tệp, video, thoại, link, danh thiếp) dựng lúc nhận tin
+  (`hien-thi-tin-den.ts`) vào cột `messages.hien_thi` - `rawData` của Zalo không được lưu nên không
+  dựng lại được về sau. Model KHÔNG đọc cột này. Không lưu thêm byte nào ra đĩa.
+- Link ảnh chỉ giữ khi trỏ CDN Zalo (`zalo-cdn-hosts.ts`, dùng chung với bộ tải tệp): mở dashboard
+  không được tải ảnh từ máy chủ do người gửi chọn (lộ IP, giờ xem). Ảnh nạp `no-referrer`; link hết
+  hạn hiện "Ảnh đã hết hạn".
+- Chữ có định dạng và danh sách dùng bộ dựng chuyển từ repo kho lưu trữ tin Zalo của chủ bot (MIT),
+  chỉ nhận đúng mã kiểu Zalo, màu đúng 6 số hex.
+
+### Rủi ro còn lại (chấp nhận)
+
+- Trích dẫn tin của bot: tin bot không lưu `msg_id` nên không đối chiếu được với lịch sử - chữ là lời
+  khai của người trả lời (nằm trong chính dòng của họ, người lạ thì dòng đã mang nhãn).
+- Tool chọn mục của tin được trả lời chỉ trong danh sách gần đây của tool (10 tệp, các ảnh trong cửa
+  sổ lịch sử); cũ hơn thì về mục mới nhất như trước.
+- Tin bot trả lời trong nhóm có trích dẫn tin người dùng trên Zalo nhưng trang Sessions chưa vẽ ô đó
+  (nhánh gửi lại không kèm trích dẫn khi Zalo từ chối - lưu thì có thể vẽ một trích dẫn không tới).
+- Sticker và cảm xúc (reaction) chưa ghi vào lịch sử - bot không thấy chúng.
+
 ## MCP client
 
 Bot là MCP **client** - nối RA các server MCP ngoài (chỉ HTTP/Streamable HTTP,

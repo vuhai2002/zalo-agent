@@ -16,10 +16,10 @@ thoại, link, danh thiếp, định dạng màu. User duyệt 2026-12-13: "làm
 
 | # | Phase | Trạng thái |
 |---|---|---|
-| 01 | [Bot thấy tin trả lời (quote)](phase-01-bot-thay-tin-tra-loi.md) | Đang làm |
-| 02 | [Lưu dữ liệu hiển thị từng tin + API](phase-02-luu-du-lieu-hien-thi.md) | Chưa làm |
-| 03 | [Trang Sessions kiểu Zalo](phase-03-session-kieu-zalo.md) | Chưa làm |
-| 04 | Rà soát toàn cục, eval, full suite một lần, tài liệu, hỏi deploy | Chưa làm |
+| 01 | [Bot thấy tin trả lời (quote)](phase-01-bot-thay-tin-tra-loi.md) | Xong (17c5fdc, sửa rà soát 89f4a3c) |
+| 02 | Lưu dữ liệu hiển thị từng tin + API | Xong (9f70f28) |
+| 03 | Trang Sessions kiểu Zalo | Xong (3f2f38e) |
+| 04 | Rà soát toàn cục, eval, full suite một lần, tài liệu, hỏi deploy | Đang làm |
 
 Mỗi phase: test + phép phá -> typecheck -> CHANGELOG -> commit -> subagent rà soát -> sửa.
 

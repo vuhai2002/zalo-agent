@@ -6637,3 +6637,19 @@ Nguồn: chạy lại hội thoại thật trên hai bản bot (trước/sau V3.
 kịch bản, MCP riêng của chủ bot thắng 4/4, trả lời hai lần 0/7 so với 7/7. Còn ở cả hai bản: hỏi lại xác
 nhận thừa ở lượt đầu (persona DB của agent dặn "hỏi lại thay vì suy đoán" - bản sửa persona
 chờ chủ bot duyệt), lượt đầu tô màu mọi nhãn khi chính bot đề xuất cách tô đó.
+
+## V3.38 - Bot thấy tin trả lời + trang Sessions kiểu Zalo (2026-12-13, plan: plans/261213-1245-tin-tra-loi-va-session-kieu-zalo/)
+
+1. Tin TRẢ LỜI: bot đọc khối `quote` của zca-js (trước đây bỏ qua), tra tin gốc trong lịch sử, dựng
+   thẻ `[trả lời tin của "Tên" lúc ...: "đoạn trích"]` ở lượt hiện tại, tin chen, lịch sử, bản tóm
+   tắt. Eval model thật 2 ca x 3 lần: cũ 0/6 (đặt nhắc cho chuyện đang bàn gần nhất, chọn sai quán),
+   mới 6/6. Rà soát tái hiện 6 lỗi và đã chữa: giờ khai vô lý làm thẻ NÉM, tên hiển thị đóng thẻ sớm
+   để giả thẻ không nhãn, người viết lấy theo lời khai thay vì lịch sử, nhãn chốt lúc ghi, tool đọc
+   nhầm tệp mới nhất khi người dùng trả lời tệp cũ, `verbatim_note` không lưu được tin được trả lời.
+2. Dữ liệu hiển thị từng tin (`messages.hien_thi`): ảnh + album, tệp, video, thoại, link, danh
+   thiếp; link ảnh chỉ giữ khi trỏ CDN Zalo; model không đọc.
+3. Trang Sessions dựng hội thoại như Zalo: bong bóng hai phía, ô trích dẫn, ảnh/album, thẻ tệp,
+   video, tin thoại kèm lời chép, link, danh thiếp, chữ có màu/cỡ/danh sách; tối và điện thoại đã
+   kiểm trên trình duyệt.
+
+Còn để sau: sticker và cảm xúc chưa vào lịch sử; ô trích dẫn trên tin BOT trả lời trong nhóm.
