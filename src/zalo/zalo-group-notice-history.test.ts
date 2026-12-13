@@ -64,3 +64,12 @@ describe("dongThongBaoNhom", () => {
     assert.equal(dongThongBaoNhom("group.poll", "{hỏng"), null);
   });
 });
+
+describe("dongThongBaoNhom - trần độ dài", () => {
+  it("câu hỏi 195 ký tự (dài nhất trong kho) giữ trọn; quá 300 thì cắt có dấu ...", () => {
+    const dai = "x".repeat(195);
+    assert.ok(dongThongBaoNhom("group.poll", binhChon("create", dai))!.includes(dai), "trần tên người gửi (100) từng cắt mất đuôi");
+    const quaDai = dongThongBaoNhom("group.poll", binhChon("create", "y".repeat(400)))!;
+    assert.ok(quaDai.includes(`${"y".repeat(300)}..."`), quaDai.slice(-20));
+  });
+});

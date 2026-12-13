@@ -18,6 +18,14 @@ describe("chuTinLink", () => {
     assert.equal(link({ title: go, href: "https://docs.google.com/document/d/1Ab/edit" }), go);
   });
 
+  it("chữ gõ ĐÃ có link mà href là đích sau chuyển hướng: KHÔNG nối thêm link người gửi không gõ", () => {
+    // Kho lưu trữ: href là đích cuối (vt.tiktok.com -> www.tiktok.com, drive -> trang đăng nhập)
+    const go = "tài liệu https://drive.google.com/file/d/1Ab/view";
+    assert.equal(link({ title: go, href: "https://accounts.google.com/ServiceLogin?continue=x" }), go);
+    assert.equal(link({ title: "https://vt.tiktok.com/ZSabc/", href: "https://www.tiktok.com/@u/video/1" }), "https://vt.tiktok.com/ZSabc/");
+    assert.equal(link({ title: "https://Example.com", href: "https://example.com" }), "https://Example.com", "khác hoa thường cũng không nối");
+  });
+
   it("chữ gõ không chứa link mà link nằm riêng ở href: nối link xuống dòng dưới", () => {
     assert.equal(link({ title: "xem cái này nè", href: "https://example.com/a" }), "xem cái này nè\nhttps://example.com/a");
   });

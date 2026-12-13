@@ -91,6 +91,19 @@ describe("shouldRespond", () => {
     }
   });
 
+  it("bình chọn của người NGOÀI allowlist ở nhóm không nghe thụ động: bỏ, như tin thường của họ", () => {
+    const nhom = { isGroup: true, threadType: ThreadType.Group, senderId: "nguoi-la" };
+    const thongBao = { text: '[thông báo Zalo] tạo cuộc bình chọn: "x"', thongBaoHeThong: true as const, thongBaoGhiLichSu: true as const };
+    const acc = makeAccount({ groupRequireMention: false, groupPassiveListen: false, allowlist: { mode: "list", userIds: ["user-1"] } });
+    const tinThuong = shouldRespond(acc, makeMessage({ ...nhom, text: "chào" }));
+    assert.deepEqual([tinThuong.respond, tinThuong.record], [false, false], "tiền đề: tin thường của người lạ bị bỏ");
+    const d = shouldRespond(acc, makeMessage({ ...thongBao, ...nhom }));
+    assert.deepEqual([d.respond, d.record], [false, false], "thông báo không được lách allowlist");
+    // Nhóm nghe thụ động thì tin thường của người ngoài allowlist vốn vẫn được ghi - thông báo cũng vậy
+    const thuDong = shouldRespond(makeAccount({ allowlist: { mode: "list", userIds: ["user-1"] } }), makeMessage({ ...thongBao, ...nhom }));
+    assert.deepEqual([thuDong.respond, thuDong.record], [false, true]);
+  });
+
   it("bỏ qua tin không có text lẫn ảnh (sticker, voice...)", () => {
     const decision = shouldRespond(makeAccount(), makeMessage({ text: "   " }));
     assert.equal(decision.respond, false);

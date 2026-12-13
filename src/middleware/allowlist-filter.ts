@@ -40,8 +40,15 @@ export function shouldRespond(
     // biết câu hỏi bình chọn / giờ hẹn, nhưng KHÔNG BAO GIỜ trả lời (kể cả khi được @).
     // Trong nhóm thì theo đúng cấu hình ghi tin của nhóm: tắt trả lời nhóm, hoặc bắt @ mà
     // tắt nghe thụ động, là nhóm đó không ghi gì - thông báo cũng không.
-    const nhomDuocGhi = account.respondToGroups && (account.groupPassiveListen || !account.groupRequireMention);
-    if (msg.thongBaoGhiLichSu && (!msg.isGroup || nhomDuocGhi)) {
+    // Allowlist áp như tin thường: chỗ nào tin thường của người này bị bỏ thì thông báo của họ
+    // cũng bỏ - trừ nhóm nghe thụ động, nơi tin thường của người ngoài allowlist vốn vẫn được ghi.
+    // Trong nhóm: đi đúng đường của một tin thường KHÔNG @ - nhóm bắt @ thì chỉ ghi khi bật nghe
+    // thụ động, nhóm không bắt @ thì xét allowlist.
+    const quaAllowlist = account.allowlist.mode !== "list" || account.allowlist.userIds.includes(msg.senderId);
+    const duocGhi = msg.isGroup
+      ? account.respondToGroups && (account.groupRequireMention ? account.groupPassiveListen : quaAllowlist)
+      : quaAllowlist;
+    if (msg.thongBaoGhiLichSu && duocGhi) {
       return recordOnly("thông báo Zalo đáng giữ (bình chọn, giờ hẹn) - chỉ ghi history");
     }
     return skip("thông báo hệ thống của Zalo");

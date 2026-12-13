@@ -42,10 +42,12 @@ export function chuTinLink(msgType: string, content: unknown): string | null {
   const c = content as Record<string, unknown>;
   if (c.action !== ACTION_LINK) return null;
   const goTay = chu(c.title);
-  const href = chu(c.href);
-  const url = urlHttp(href) ?? urlHttp(goTay);
+  const url = urlHttp(chu(c.href)) ?? urlHttp(goTay);
   if (!goTay) return url;
-  // Chữ gõ không chứa link (Zalo để link riêng ở href): nối link xuống dòng dưới để bot thấy
-  if (url && href && !goTay.includes(href) && !goTay.includes(url)) return `${goTay}\n${url}`;
+  // Chữ gõ KHÔNG có link nào thì nối link xuống dòng dưới để bot thấy. Có link rồi thì thôi,
+  // KHÔNG so với `href`: `href` là đích CUỐI sau chuyển hướng (vt.tiktok.com -> www.tiktok.com,
+  // drive.google.com -> trang đăng nhập Google), so chuỗi trượt ở 2166 tin trong kho lưu trữ và
+  // nối thêm link người gửi chưa từng gõ.
+  if (url && !/https?:\/\//i.test(goTay)) return `${goTay}\n${url}`;
   return goTay;
 }
