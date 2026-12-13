@@ -3,6 +3,8 @@ import { getTuning } from "../config/runtime-tuning-settings.js";
 import { kieuChuSangJson, kieuChuTuJson, type KieuChu } from "../zalo/kieu-chu-zalo.js";
 import type { TrichDan } from "../zalo/zalo-reply-quote-in.js";
 import { trichDanSangJson, trichDanTuJson } from "./trich-dan-json.js";
+import type { HienThiTin } from "../zalo/hien-thi-tin-den.js";
+import { hienThiSangJson } from "./hien-thi-json.js";
 
 export type StoredMessage = {
   /**
@@ -44,11 +46,13 @@ export type StoredMessage = {
   dinhDang?: readonly { start: number; len: number; st: string }[];
   /** Tin này trả lời tin nào (người dùng bấm "Trả lời") - xem `zalo/zalo-reply-quote-in.ts` */
   trichDan?: TrichDan;
+  /** Dữ liệu hiển thị cho dashboard (chỉ GHI ở đây; đọc ở `history-paged-for-dashboard.ts`) */
+  hienThi?: HienThiTin;
 };
 
 const insertStmt = db.prepare(
-  `INSERT INTO messages (account_id, thread_id, role, sender_name, sender_id, content, images, msg_id, den_tre, dinh_dang, trich_dan)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  `INSERT INTO messages (account_id, thread_id, role, sender_name, sender_id, content, images, msg_id, den_tre, dinh_dang, trich_dan, hien_thi)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 
 /**
@@ -58,8 +62,8 @@ const insertStmt = db.prepare(
  * định dạng khác nhau mà không gì đỏ.
  */
 const insertWithCreatedAtStmt = db.prepare(
-  `INSERT INTO messages (account_id, thread_id, role, sender_name, sender_id, content, images, msg_id, den_tre, dinh_dang, trich_dan, created_at)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  `INSERT INTO messages (account_id, thread_id, role, sender_name, sender_id, content, images, msg_id, den_tre, dinh_dang, trich_dan, hien_thi, created_at)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 
 const recentStmt = db.prepare(
@@ -69,7 +73,7 @@ const recentStmt = db.prepare(
 );
 
 /** Cột images là JSON array; NULL hoặc JSON hỏng đều coi như không có ảnh */
-function parseImages(raw: string | null): string[] | undefined {
+export function parseImages(raw: string | null): string[] | undefined {
   if (!raw) return undefined;
   try {
     const parsed = JSON.parse(raw);
@@ -124,6 +128,7 @@ export function appendMessage(
     message.denTre ? 1 : null,
     kieuChuSangJson(message.dinhDang, message.content.length),
     trichDanSangJson(message.trichDan),
+    hienThiSangJson(message.hienThi),
   ] as const;
   const result = message.createdAt
     ? insertWithCreatedAtStmt.run(...cot, message.createdAt)
@@ -195,47 +200,6 @@ export function getRecentMessages(
 function trichDanCua(json: string | null): { trichDan?: TrichDan } {
   const t = trichDanTuJson(json);
   return t ? { trichDan: t } : {};
-}
-
-const pagedStmt = db.prepare(
-  `SELECT id, role, sender_name, content, images, created_at FROM messages
-   WHERE account_id = ? AND thread_id = ? AND id < ?
-   ORDER BY id DESC LIMIT ?`,
-);
-
-export type PagedMessage = StoredMessage & { id: number };
-
-/**
- * Đọc tin nhắn phân trang cho dashboard - keyset theo id (ổn định khi có tin
- * mới chen vào, không lệch trang như OFFSET). beforeId bỏ trống = từ tin mới nhất.
- */
-export function listMessagesPaged(
-  accountId: string,
-  threadId: string,
-  options: { limit?: number; beforeId?: number } = {},
-): PagedMessage[] {
-  type Row = {
-    id: number;
-    role: "user" | "assistant";
-    sender_name: string | null;
-    content: string;
-    images: string | null;
-    created_at: string;
-  };
-  const rows = pagedStmt.all(
-    accountId,
-    threadId,
-    options.beforeId ?? Number.MAX_SAFE_INTEGER,
-    options.limit ?? 50,
-  ) as unknown as Row[];
-  return rows.reverse().map((r) => ({
-    id: r.id,
-    role: r.role,
-    content: r.content,
-    senderName: r.sender_name ?? undefined,
-    images: parseImages(r.images),
-    createdAt: r.created_at,
-  }));
 }
 
 export function closeHistoryStore(): void {

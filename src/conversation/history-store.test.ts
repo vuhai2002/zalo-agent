@@ -165,16 +165,6 @@ describe("history-store", () => {
     assert.deepEqual(rows[0]!.images, ["media/acc-1/t-muon/m9-0.webp"]);
   });
 
-  it("images cũng có trong listMessagesPaged (dashboard)", () => {
-    store.appendMessage("acc-1", "t-paged", {
-      role: "user",
-      content: "[ảnh]",
-      images: ["media/acc-1/t-paged/m2-0.jpg"],
-    });
-
-    const rows = store.listMessagesPaged("acc-1", "t-paged");
-    assert.deepEqual(rows[0]!.images, ["media/acc-1/t-paged/m2-0.jpg"]);
-  });
 });
 
 /**

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { listMessagesPaged } from "../../conversation/history-store.js";
+import { listMessagesPaged } from "../../conversation/history-paged-for-dashboard.js";
 import {
   getThreadSummary,
   listThreads,

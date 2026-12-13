@@ -18,6 +18,11 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   trong bản tóm tắt hội thoại. Người viết tin gốc ngoài danh sách cho phép được ghi rõ "chưa xác
   minh".
 
+- **Lưu dữ liệu hiển thị của từng tin** (cột mới `messages.hien_thi`): ảnh kèm cỡ khung và album,
+  thẻ tệp (tên, cỡ), video (thời lượng, khung, ảnh bìa), tin thoại, thẻ link (tên trang, mô tả,
+  ảnh xem trước), danh thiếp. Chỉ trang Sessions đọc, model không thấy cột này. Link ảnh chỉ giữ khi
+  trỏ CDN Zalo, để mở dashboard không tải ảnh từ máy chủ lạ. Không lưu thêm byte nào ra đĩa.
+
 - **Cấu hình chép lời trên dashboard** (trang Tools > "Nghe lời thoại" > Settings). Mặc định
   dùng chung base URL + khóa của LLM chính, chỉ chọn model; bỏ tích thì nhập router + khóa
   riêng cho chép lời - dùng khi khóa chat bị giới hạn model trên router. Nút "Thử chép lời"

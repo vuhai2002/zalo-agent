@@ -1,4 +1,5 @@
 import { downloadFromPublicUrl, LoiTaiVe } from "../shared/safe-remote-download.js";
+import { HOST_TEP_ZALO } from "../zalo/zalo-cdn-hosts.js";
 
 /**
  * Tải byte một tệp người dùng gửi qua Zalo (`content.href` của `share.file`)
@@ -15,16 +16,8 @@ import { downloadFromPublicUrl, LoiTaiVe } from "../shared/safe-remote-download.
  * chúng là tệp gửi từ đó bị báo "host lạ" oan.
  */
 
-export const HOST_TEP_ZALO = [
-  "zdn.vn",
-  "zadn.vn",
-  "dlfl.vn",
-  "dlfl.me",
-  "flchat.vn",
-  "dlmd.me",
-  "cscvdl.com",
-  "cscfdl.com",
-] as const;
+// Danh sách host nằm ở module thuần để phần dựng dữ liệu hiển thị dùng chung
+export { HOST_TEP_ZALO };
 
 /** Hạn chót tổng mặc định cho một lần tải tệp - trần idle không bắt được nguồn nhỏ giọt */
 const HAN_TONG_TAI_MS = 60_000;

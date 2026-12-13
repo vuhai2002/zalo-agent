@@ -6,6 +6,7 @@ import { describeForHistory, type ParsedMessage } from "./zalo-message-parser.js
 import { kieuChoChuDaCat } from "./kieu-chu-zalo.js";
 import { timTinGocTheoMsgId } from "../conversation/khu-trung-tin-den.js";
 import { danhDauTacGiaTrichDan, ganTinGocTuLichSu } from "./zalo-reply-quote-in.js";
+import { hienThiTinDen } from "./hien-thi-tin-den.js";
 
 const log = createLogger("record-incoming-message");
 
@@ -86,6 +87,8 @@ export function ghiTinDenVaoHistory(
     // Offset tính trên `msg.text`, mà `describeForHistory` cắt khoảng trắng đầu
     ...(msg.dinhDang ? { dinhDang: kieuChoChuDaCat(msg.dinhDang, msg.text) } : {}),
     ...(msg.trichDan ? { trichDan: msg.trichDan } : {}),
+    // Ảnh, thẻ tệp, video, link, danh thiếp cho trang Sessions - chỉ dashboard đọc
+    hienThi: hienThiTinDen(msg),
   });
   msg.historyRowId = rowId;
 
