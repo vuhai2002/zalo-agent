@@ -6634,6 +6634,6 @@ Nguồn: chạy lại hội thoại thật trên hai bản bot (trước/sau V3.
    Chờ deploy + duyệt lại fingerprint.
 
 Đo lại sau đợt (chấm mù, bản sau so với bản trước): định dạng / nhắc lặp / lịch nhắc thắng 6/6
-kịch bản, luận sim thắng 4/4, trả lời hai lần 0/7 so với 7/7. Còn ở cả hai bản: hỏi lại xác
+kịch bản, MCP riêng của chủ bot thắng 4/4, trả lời hai lần 0/7 so với 7/7. Còn ở cả hai bản: hỏi lại xác
 nhận thừa ở lượt đầu (persona DB của agent dặn "hỏi lại thay vì suy đoán" - bản sửa persona
 chờ chủ bot duyệt), lượt đầu tô màu mọi nhãn khi chính bot đề xuất cách tô đó.
