@@ -121,7 +121,7 @@ const tinNhan = (): ParsedMessage => ({
 async function chayLuot(
   ketQua: (() => unknown)[],
   batch = [tinNhan()],
-  opts: { isolated?: boolean; layTinChen?: () => ParsedMessage[] } = {},
+  opts: { isolated?: boolean; layTinChen?: (tuyChon?: { choGoXong?: boolean }) => ParsedMessage[] } = {},
 ) {
   // Suy kiểu từ chính mock, không import @ai-sdk/provider - pnpm layout chặt
   // nên package đó không phải dependency trực tiếp, import vào là typecheck đỏ
@@ -1301,5 +1301,121 @@ describe("runAgentTurn - lỗi provider bị router đổi thành chữ [Error]"
     assert.equal(ket.text, `Log của bạn: ${LOI}`);
     assert.equal(soLanGoi(), 1);
     assert.equal(ket.duPhong, undefined);
+  });
+});
+
+describe("runAgentTurn - step HỎNG GIỮA STREAM không được tính là step đã xong (adapter thật)", () => {
+  // Lỗi giữa stream (HTTP 200 kèm `data: {"error":...}`, hoặc stream đóng thiếu finish) thì
+  // SDK vẫn ghi một step `finishReason: "error"`, 0 tool call. Ghi nó vào danh sách step đã
+  // xong là lúc cứu, step cuối thành step không tool -> không vào lượt chốt -> câu RỖNG, người
+  // dùng không nhận gì. Phải dùng adapter openai-compatible THẬT: model giả không dựng được step lỗi.
+  const sse = (chunks: unknown[]) =>
+    [...chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`), "data: [DONE]\n\n"].join("");
+  const BUOC_TOOL = sse([
+    {
+      id: "1",
+      object: "chat.completion.chunk",
+      choices: [
+        {
+          index: 0,
+          delta: { role: "assistant", tool_calls: [{ index: 0, id: "call-1", type: "function", function: { name: "get_datetime", arguments: "{}" } }] },
+          finish_reason: "tool_calls",
+        },
+      ],
+    },
+  ]);
+  const CAU_CHOT = sse([{ id: "3", object: "chat.completion.chunk", choices: [{ index: 0, delta: { content: "Chốt từ bước đã xong." }, finish_reason: "stop" }] }]);
+
+  async function chayVoiRouter(buocHai: string) {
+    const bodies: { tools?: unknown[] }[] = [];
+    const cacBuoc = [BUOC_TOOL, buocHai, CAU_CHOT];
+    const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
+    const model = createOpenAICompatible({
+      name: "llmRouter",
+      baseURL: "https://router.test/v1",
+      apiKey: "k",
+      fetch: async (_url, init) => {
+        bodies.push(JSON.parse(String(init?.body ?? "{}")) as { tools?: unknown[] });
+        const body = cacBuoc[Math.min(bodies.length - 1, cacBuoc.length - 1)]!;
+        return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+      },
+    })("m");
+    const ket = await loop.runAgentTurn({ api: {} as API, account, batch: [tinNhan()], trace: [], resolveModel: () => model as never });
+    return { ket, bodies };
+  }
+
+  it("tràn ngữ cảnh báo GIỮA stream sau bước có tool: vào lượt chốt, không trả câu rỗng", async () => {
+    const tran = sse([{ error: { message: "This model's maximum context length is 128000 tokens" } }]);
+    const { ket, bodies } = await chayVoiRouter(tran);
+    assert.equal(ket.text, "Chốt từ bước đã xong.", `nhận ${JSON.stringify(ket.text)} sau ${bodies.length} request`);
+    assert.equal((bodies[2]?.tools ?? []).length, 0, "request thứ ba phải là lượt chốt không tool");
+  });
+
+  it("stream đóng thiếu finish (glitch 200 rỗng) sau bước có tool: vào lượt chốt, không trả câu rỗng", async () => {
+    const { ket, bodies } = await chayVoiRouter("data: [DONE]\n\n");
+    assert.equal(ket.text, "Chốt từ bước đã xong.", `nhận ${JSON.stringify(ket.text)} sau ${bodies.length} request`);
+    assert.equal((bodies[2]?.tools ?? []).length, 0);
+  });
+});
+
+describe("runAgentTurn - tin tới lúc bot vừa viết xong (lần kiểm sau bước cuối)", () => {
+  // Ca thật (49 ca/30 ngày): lượt một bước không có ranh giới step nào để chèn tin, tin thứ
+  // hai đỗ lại rồi thành lượt mới ngay sau khi câu đầu gửi đi -> bot trả lời hai lần.
+  const tin2 = (): ParsedMessage => ({ ...tinNhan(), text: "à mình cần bản ngắn thôi", msgId: "m-2" });
+
+  /** Chỉ lần kiểm SAU BƯỚC CUỐI đầu tiên mới có tin; prepareStep (không truyền tùy chọn) luôn rỗng */
+  const tinSauBuocCuoi = (soLan = 1) => {
+    let daTra = 0;
+    return (tuyChon?: { choGoXong?: boolean }) => (tuyChon?.choGoXong && daTra++ < soLan ? [tin2()] : []);
+  };
+
+  it("có tin mới ngay sau bước cuối: KHÔNG gửi bản nháp, chạy thêm một lần với bản nháp + tin mới", async () => {
+    const { ket, calls } = await chayLuot(
+      [() => traLoi("Bạn muốn bản dài hay ngắn?"), () => traLoi("Đây là bản ngắn.")],
+      [tinNhan()],
+      { layTinChen: tinSauBuocCuoi() },
+    );
+    assert.equal(calls.length, 2, "một lần viết + một lần nối");
+    const p = promptText(calls[1]!);
+    assert.ok(p.includes("Bạn muốn bản dài hay ngắn?"), "lần nối phải thấy bản nháp của chính mình");
+    assert.ok(p.includes("à mình cần bản ngắn thôi"), "lần nối phải thấy tin mới");
+    assert.ok(p.includes("đang làm dở"), "tin mới mang nhãn tin chen");
+    assert.equal(ket.text, "Đây là bản ngắn.");
+    assert.equal(ket.usage.totalTokens, 300, "usage cộng cả hai lần");
+  });
+
+  it("không có tin mới: đúng một lần gọi như cũ - đối chứng", async () => {
+    const { calls } = await chayLuot([() => traLoi("xong")], [tinNhan()], { layTinChen: () => [] });
+    assert.equal(calls.length, 1);
+  });
+
+  it("người dùng nhắn liên tục: tối đa 2 lần nối rồi gửi, không giữ lượt mãi", async () => {
+    const { ket, calls } = await chayLuot(
+      [() => traLoi("bản 1"), () => traLoi("bản 2"), () => traLoi("bản 3"), () => traLoi("bản 4")],
+      [tinNhan()],
+      { layTinChen: tinSauBuocCuoi(99) },
+    );
+    assert.equal(calls.length, 3, "1 lần viết + 2 lần nối");
+    assert.equal(ket.text, "bản 3");
+  });
+
+  it("lần nối ra câu dự phòng (router rỗng hai lần): gửi BẢN NHÁP, không gửi câu báo lỗi", async () => {
+    const { ket } = await chayLuot([() => traLoi("Bản nháp đã ổn."), rong, rong], [tinNhan()], { layTinChen: tinSauBuocCuoi() });
+    assert.equal(ket.text, "Bản nháp đã ổn.");
+    assert.equal(ket.duPhong, undefined);
+  });
+
+  it("lần nối ném lỗi: gửi bản nháp, lượt không chết", async () => {
+    const { ket } = await chayLuot(
+      [() => traLoi("Bản nháp đã ổn."), () => loiApi(503, "Upstream unavailable")],
+      [tinNhan()],
+      { layTinChen: tinSauBuocCuoi() },
+    );
+    assert.equal(ket.text, "Bản nháp đã ổn.");
+  });
+
+  it("lượt theo lịch (không có layTinChen): không kiểm gì thêm", async () => {
+    const { calls } = await chayLuot([() => traLoi("bản tin")], [tinNhan()], { isolated: true });
+    assert.equal(calls.length, 1);
   });
 });

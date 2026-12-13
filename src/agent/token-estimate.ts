@@ -140,12 +140,13 @@ export function demKyTuTinNhan(tins: ModelMessage[]): number {
  * gửi). Đây là phần CỐ ĐỊNH lớn của input mà `messages` không có.
  */
 export function demKyTuTools(
-  tools: Record<string, { description?: string; inputSchema?: unknown }> | null | undefined,
+  tools: Record<string, { description?: unknown; inputSchema?: unknown }> | null | undefined,
 ): number {
   if (!tools) return 0;
   let tong = 0;
   for (const [ten, t] of Object.entries(tools)) {
-    tong += ten.length + (t.description?.length ?? 0);
+    // AI SDK cho `description` là chuỗi HOẶC hàm dựng chuỗi theo ngữ cảnh - chỉ đếm chuỗi
+    tong += ten.length + (typeof t.description === "string" ? t.description.length : 0);
     try {
       tong += JSON.stringify(asSchema(t.inputSchema as never).jsonSchema).length;
     } catch {
@@ -166,7 +167,7 @@ export function demKyTuTools(
  */
 export function demKyTuInputDayDu(
   systemPrompt: string,
-  tools: Record<string, { description?: string; inputSchema?: unknown }> | null | undefined,
+  tools: Record<string, { description?: unknown; inputSchema?: unknown }> | null | undefined,
   messages: ModelMessage[],
 ): number {
   return systemPrompt.length + demKyTuTools(tools) + demKyTuTinNhan(messages);

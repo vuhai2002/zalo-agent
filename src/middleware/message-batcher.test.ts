@@ -366,6 +366,36 @@ describe("message-batcher - tin đến trong lúc thread đang bận", () => {
     await sleep(30);
   });
 
+  it("choHetGoDo: cụm tin đang gõ dở thì CHỜ tới khi hết cửa sổ gộp, rồi lấy được trọn cụm", async () => {
+    // Lần kiểm sau bước cuối của lượt: sau lần này câu trả lời gửi đi luôn, nên không được
+    // trả rỗng chỉ vì người ta còn đang gõ - đó là đúng lỗi trả lời hai lần
+    const events: string[] = [];
+    const nha = chiemThread("k-cho-go", events);
+    await sleep(20);
+    batcher.enqueueMessage("k-cho-go", makeMessage("à mà"), async () => {}, 80);
+    await sleep(10); // còn đang gõ dở
+    assert.deepEqual(batcher.layTinDangDo("k-cho-go", "user-1"), [], "tiền đề: đang gõ dở thì lấy ra rỗng");
+
+    await batcher.choHetGoDo("k-cho-go", "user-1", 1_000);
+    assert.deepEqual(batcher.layTinDangDo("k-cho-go", "user-1").map((m) => m.text), ["à mà"]);
+    nha();
+    await sleep(30);
+  });
+
+  it("choHetGoDo có TRẦN thời gian - không treo lượt khi cửa sổ gộp dài", async () => {
+    const events: string[] = [];
+    const nha = chiemThread("k-cho-tran", events);
+    await sleep(20);
+    batcher.enqueueMessage("k-cho-tran", makeMessage("gõ mãi"), async () => {}, 5_000);
+    const batDau = Date.now();
+    await batcher.choHetGoDo("k-cho-tran", "user-1", 150);
+    const daCho = Date.now() - batDau;
+    assert.ok(daCho >= 140 && daCho < 2_000, `phải dừng ở trần ~150ms, đã chờ ${daCho}ms`);
+    batcher.clearPendingBatches();
+    nha();
+    await sleep(30);
+  });
+
   it("dồn xong chạy hết thì Map sạch - đường mới không rò rỉ", async () => {
     const events: string[] = [];
     const nha = chiemThread("k-ban-ro-ri", events);

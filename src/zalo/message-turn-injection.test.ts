@@ -304,3 +304,37 @@ describe("processBatch - tin nhắn thêm giữa lượt", () => {
     assert.deepEqual(daGui, ["chào anh"]);
   });
 });
+
+describe("processBatch - tin tới đúng lúc model đang viết câu duy nhất (lượt một bước)", () => {
+  it("chỉ gửi MỘT câu trả lời gộp cả hai tin, không đẻ thêm lượt cho tin thứ hai", async () => {
+    // Ca thật: lượt một bước không có ranh giới step để chèn; trước đây tin thứ hai thành
+    // lượt mới ngay sau khi câu hỏi lại gửi đi -> người dùng nhận hai câu trả lời.
+    let nhaKhoa!: () => void;
+    void batcher.runOnThreadChain(THREAD_KEY, () => new Promise<void>((r) => (nhaKhoa = r)));
+    let soLuotMoi = 0;
+    let lan = 0;
+    const model = new MockLanguageModelV4({
+      doStream: async () => {
+        lan++;
+        if (lan === 1) {
+          // Người dùng nhắn thêm TRONG lúc model đang viết - tin còn đang gõ dở (cửa sổ gộp 30ms)
+          batcher.enqueueMessage(THREAD_KEY, tinNhan("làm bản A nhé", "m2"), async () => {
+            soLuotMoi++;
+          }, 30);
+          return thanhKetQuaStream(traLoi("Bạn muốn bản A hay bản B?") as unknown as KetQuaGenerate);
+        }
+        return thanhKetQuaStream(traLoi("Đây là bản A.") as unknown as KetQuaGenerate);
+      },
+    });
+
+    await processor.processBatch(config, kenhMod.kenhCaNhan(api), [tinNhan("soạn giúp mình thông báo", "m1")], {
+      resolveModel: () => model,
+    });
+    nhaKhoa();
+    await new Promise((r) => setTimeout(r, 80));
+
+    assert.deepEqual(daGui, ["Đây là bản A."], "chỉ một câu gộp, không gửi câu hỏi lại đã lỗi thời");
+    assert.equal(soLuotMoi, 0, "tin thứ hai đã được lượt này trả lời - không được chạy thêm lượt nữa");
+    assert.ok(noiDungHistory().some((c) => c.includes("làm bản A nhé")), "tin thứ hai vẫn nằm trong lịch sử");
+  });
+});

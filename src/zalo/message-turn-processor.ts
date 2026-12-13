@@ -3,9 +3,10 @@ import type { KenhLuot } from "./kenh-luot.js";
 import { phanLoaiLoiProvider } from "../agent/provider-error-classifier.js";
 import type { StepTrace } from "../agent/agent-step-trace.js";
 import type { AccountConfig } from "../config/account-store.js";
+import { getTuning } from "../config/runtime-tuning-settings.js";
 import { appendMessage } from "../conversation/history-store.js";
 import { persistBatchImages } from "../conversation/media-store.js";
-import { idTinDangCho, layTinDangDo } from "../middleware/message-batcher.js";
+import { choHetGoDo, idTinDangCho, layTinDangDo } from "../middleware/message-batcher.js";
 import { maybeSummarizeThread } from "../conversation/thread-summarizer.js";
 import { saveTurnTrace } from "../agent/agent-trace-store.js";
 import { traceLuotHong } from "../agent/failed-turn-trace.js";
@@ -139,7 +140,12 @@ async function xuLyLuot(
    * khỏi history y như ca tin bị bỏ ở trần hàng chờ.
    */
   const tinChen: ParsedMessage[] = [];
-  const layTinChen = async (): Promise<ParsedMessage[]> => {
+  const layTinChen = async (tuyChon?: { choGoXong?: boolean }): Promise<ParsedMessage[]> => {
+    // Lần kiểm sau bước cuối: cụm tin còn đang gõ dở thì chờ nốt (tối đa một nhịp gộp +
+    // 0,5 giây) - sau lần này câu trả lời được gửi đi luôn
+    if (tuyChon?.choGoXong) {
+      await choHetGoDo(threadKey, latest.senderId, getTuning("MESSAGE_BATCH_DEBOUNCE_MS") + 500);
+    }
     // Theo NGƯỜI GỬI: batch nay là của đúng một người (`message-batcher.ts`
     // khóa hàng chờ theo `(thread, người gửi)`), và tin của người khác trong
     // nhóm đã có lượt riêng - kéo vào đây là cướp mất lượt đó

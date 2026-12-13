@@ -93,6 +93,16 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   markdown khớp luôn dòng chỉ có dấu gạch, nên mọi bản bot gửi đều mất đường kẻ người dùng
   đặt, kể cả khi họ nhắc rõ. Nay chỉ bỏ dòng có dấu `|`. Regex cũ còn chạy bậc hai (dòng
   25.600 dấu gạch mất 2 giây) - viết lại cho tuyến tính.
+- **Bot không còn trả lời hai lần khi người dùng nhắn thêm lúc bot đang viết.** Tin nhắn thêm
+  trước đây chỉ được chèn giữa các bước gọi công cụ; lượt chỉ có một bước (56% lượt chat) không
+  có chỗ chèn nên tin sau thành lượt mới ngay khi câu đầu gửi đi - đếm trên prod 30 ngày: 49
+  ca, nửa số câu đầu là câu hỏi lại mà tin sau đã trả lời. Nay bot kiểm thêm một lần sau bước
+  cuối (chờ nốt nếu người dùng còn đang gõ): có tin mới thì chưa gửi bản nháp mà trả lời gộp
+  cả tin mới, tối đa hai lần nối. Lần nối hỏng thì vẫn gửi bản nháp như cũ.
+- **Lỗi giữa stream sau một bước có công cụ không còn ra câu trả lời rỗng.** Bước hỏng (lỗi
+  trong luồng SSE, stream đóng thiếu `finish_reason`) bị tính là bước đã xong, nên khi cứu lượt
+  không vào lượt chốt và bot im lặng. Có từ trước ở nhánh "stream thiếu finish", lộ ra khi rà
+  bản sửa quá tải / tràn ngữ cảnh.
 - **Tin link chỉ dán URL không còn bị bỏ lặng.** Tin link của Zalo thường có tiêu đề rỗng, mà
   parser đọc `title ?? description` nên ra chữ rỗng và lọc mất tin (đếm trong kho lưu trữ:
   210/1260 tin link từ 11/2026); tiêu đề là chuỗi "undefined" thì bot nhận nguyên chữ đó. Nay

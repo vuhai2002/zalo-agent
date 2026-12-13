@@ -215,6 +215,27 @@ export function layTinDangDo(threadKey: string, senderId: string): ParsedMessage
 }
 
 /**
+ * Chờ tới khi cụm tin của `(thread, người gửi)` hết "đang gõ dở" (timer gộp đã hết hoặc
+ * không còn batch nào), tối đa `toiDaMs`.
+ *
+ * Cho lần kiểm SAU BƯỚC CUỐI của lượt (`agent-loop.ts`): ở ranh giới step thì để timer tự
+ * lo là đúng (step sau còn kiểm lại), nhưng sau lần kiểm cuối bot gửi câu trả lời đi luôn -
+ * bỏ qua cụm tin đang gõ dở ở đây là nó thành một lượt nữa, đúng lỗi trả lời hai lần.
+ * Timer hết trong lúc lượt còn giữ khóa thì `flush` để batch nằm lại (`timer = null`), nên
+ * `layTinDangDo` ngay sau đó lấy được.
+ *
+ * Hỏi lại mỗi 50 ms thay vì móc vào timer: timer có thể bị gia hạn bởi tin tới sau (đặt
+ * lại `setTimeout`), móc một promise vào timer cũ là chờ nhầm mốc.
+ */
+export async function choHetGoDo(threadKey: string, senderId: string, toiDaMs: number): Promise<void> {
+  const khoaGop = khoaGopCua(threadKey, senderId);
+  const het = Date.now() + toiDaMs;
+  while (pending.get(khoaGop)?.timer && Date.now() < het) {
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+/**
  * id các dòng lịch sử của MỌI tin đang chờ trong thread, bất kể người gửi.
  *
  * Lượt agent dùng để loại chúng khỏi phần lịch sử của mình. Tin đã được ghi vào
