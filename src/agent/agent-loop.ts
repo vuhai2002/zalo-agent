@@ -2,7 +2,7 @@ import { stepCountIs, streamText, type ModelMessage, type StepResult } from "ai"
 import type { API } from "zca-js";
 import type { AccountConfig } from "../config/account-store.js";
 import { getAgentForAccount } from "../config/agent-store.js";
-import { getRecentMessages } from "../conversation/history-store.js";
+import { layLichSuTheoMoc } from "../conversation/cua-so-lich-su-neo.js";
 import { getMemoriesForContext } from "../conversation/memory-store.js";
 import { danhSachGhiChu } from "../conversation/verbatim-note-store.js";
 import { getThreadContextEpoch, getThreadSummary } from "../conversation/thread-store.js";
@@ -223,7 +223,7 @@ export async function runAgentTurn({
   // Não của account: persona + model/maxSteps override (fallback cấu hình chung)
   const agent = getAgentForAccount(account.agentId);
 
-  // Phiên cô lập: KHÔNG gọi getRecentMessages/getMemoriesForContext/getThreadSummary
+  // Phiên cô lập: KHÔNG đọc lịch sử/getMemoriesForContext/getThreadSummary
   // (không chỉ bỏ qua kết quả) - job lịch hẹn không được đọc hội thoại đang có
   // của thread, tránh trộn ngữ cảnh giữa "user đang nói chuyện gì" với "job tự
   // báo cáo lúc 3 giờ sáng".
@@ -232,11 +232,14 @@ export async function runAgentTurn({
   // không cửa sổ lịch sử teo lại lặng lẽ: batch 5 tin là model chỉ còn thấy 15
   // tin cũ thay vì 20, batch chạm trần 32 tin là thấy 0 - bot bước vào lượt mà
   // không biết mình vừa trả lời gì.
-  const tranLichSu = getTuning("HISTORY_CONTEXT_LIMIT");
+  //
+  // Lịch sử là cửa sổ NEO (mọi tin từ một mốc, dời theo bậc) chứ không phải N tin mới nhất: cửa sổ
+  // trượt đổi tiền tố request mỗi lượt và router không trúng cache phần ảnh - xem `cua-so-lich-su-neo.ts`.
+  // Trần dưới đây chỉ là lưới đỡ (cửa sổ neo dài N..3N tin), không được cắt đầu cửa sổ.
+  const n = getTuning("HISTORY_CONTEXT_LIMIT");
+  const tranLichSu = 3 * n;
   const idDangCho = isolated ? [] : (layIdDangCho?.() ?? []);
-  const history = isolated
-    ? []
-    : getRecentMessages(account.id, latest.threadId, tranLichSu + batch.length + idDangCho.length);
+  const history = isolated ? [] : layLichSuTheoMoc(account.id, latest.threadId, n, batch.length + idDangCho.length);
   // Ảnh: native (model chính đọc pixel) / blind (model mù - bỏ ảnh, dặn bot nói thật)
   // Trần token hiệu lực: agent đặt riêng thắng cấu hình chung - cùng nếp với
   // maxSteps và reasoningEffort. Ở agent vì trần phụ thuộc cửa sổ của MODEL.

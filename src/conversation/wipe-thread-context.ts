@@ -108,7 +108,7 @@ const xoaGhiChuCuaThread = db.prepare(
  */
 const datLaiThread = db.prepare(
   `UPDATE threads
-      SET summary = '', summary_covers_to_message_id = 0,
+      SET summary = '', summary_covers_to_message_id = 0, history_anchor_id = 0,
           message_count = 0, context_epoch = context_epoch + 1
     WHERE account_id = ? AND thread_id = ?`,
 );

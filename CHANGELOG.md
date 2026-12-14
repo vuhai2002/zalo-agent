@@ -24,6 +24,11 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   đó, tấm trong chùm mang nhãn "ảnh 3/12 của chùm"; bấm Trả lời một ảnh cũ thì bot thấy đúng ảnh đó. Bot
   xem lại được nhiều ảnh cũ theo ngân sách token (trước đây chỉ 1 ảnh), và hình dạng tin của lượt khớp
   từng byte với lịch sử ở lượt sau để router trúng cache phần ảnh.
+- **Lịch sử gửi model là cửa sổ NEO**: mọi tin từ một mốc tới nay, mốc dời theo bậc (quá 2N tin thì về
+  còn N, ngay trước bước tóm tắt), thay vì N tin mới nhất. Cửa sổ trượt đổi đầu request mỗi lượt nên router
+  không trúng cache phần lịch sử (đo: nối thêm trúng 85% cả ảnh, trượt còn 2.688 token); giờ chỉ trượt
+  một lần mỗi bậc. Dòng bối cảnh nhóm trong system prompt không còn tên người vừa tag bot (tên đổi là mất
+  cache cả lịch sử phía sau).
 - Ảnh nhận được thu nhỏ về cạnh dài 1536px (chỉnh được) và lưu một bản JPEG do bot nén lại trước khi
   đọc: ảnh điện thoại cỡ lớn tốn 3.700-8.300 token mỗi tấm, giờ khoảng 2.000. Ảnh đã nhỏ cũng nén lại -
   byte rác mang đầu ảnh hợp lệ mà gửi thẳng cho model thì provider từ chối và bot tự đánh dấu model

@@ -192,9 +192,12 @@ export function buildSystemPrompt(
   // Tên hiển thị là chuỗi người gửi TỰ ĐẶT: làm sạch (một dòng, bỏ ký tự ẩn,
   // cắt trần) rồi JSON-quote, để dấu `"` trong tên không đóng được ngoặc kép
   // của câu này và xuống dòng không mở được một dòng "hệ thống" giả.
+  //
+  // Nhóm KHÔNG ghi tên người nhắc vào đây: system prompt đứng đầu request, tên đổi theo người tag bot là
+  // đổi tiền tố và router mất cache cả lịch sử phía sau (ảnh gồm cả). Tên đã có ở dòng tin của lượt.
   const ten = JSON.stringify(tenNguoiGuiAnToan(msg.senderName) || "Người dùng");
   const context = msg.isGroup
-    ? `Bối cảnh: bạn đang ở trong nhóm chat Zalo, được ${ten} nhắc đến. MỌI tin của người dùng đều có định dạng "[ngày/tháng giờ:phút] Tên: nội dung", kể cả tin mới nhất - đó là giờ họ gửi, dùng nó thay vì đoán. Nhiều tin trong lịch sử là thành viên nói chuyện với nhau chứ không phải nói với bạn - dùng làm ngữ cảnh, chỉ trả lời tin nhắc đến bạn.`
+    ? `Bối cảnh: bạn đang ở trong nhóm chat Zalo và vừa được nhắc đến (người nhắc là người gửi tin cuối). MỌI tin của người dùng đều có định dạng "[ngày/tháng giờ:phút] Tên: nội dung", kể cả tin mới nhất - đó là giờ họ gửi, dùng nó thay vì đoán. Nhiều tin trong lịch sử là thành viên nói chuyện với nhau chứ không phải nói với bạn - dùng làm ngữ cảnh, chỉ trả lời tin nhắc đến bạn.`
     : `Bối cảnh: bạn đang chat riêng với ${ten}. MỌI tin của người dùng đều kèm giờ gửi dạng "[ngày/tháng giờ:phút]", kể cả tin mới nhất - đó là giờ họ gửi, dùng nó thay vì đoán. Để ý khoảng cách thời gian, đừng nối chuyện cũ như vừa nhắn xong nếu đã lâu.`;
   sections.push(context);
 

@@ -3,6 +3,7 @@ import { chayStream } from "../agent/stream-text-result.js";
 import { NHAN_DEN_TRE_TOM_TAT, tenNguoiGuiAnToan, thutDongNoi } from "../agent/user-message-line.js";
 import { createLogger } from "../shared/logger.js";
 import { db } from "./database.js";
+import { docMocLichSu, doiMocSauLuot } from "./cua-so-lich-su-neo.js";
 import { getThreadSummary, setThreadSummary } from "./thread-store.js";
 import { botTimeZone, getTuning } from "../config/runtime-tuning-settings.js";
 import { ganTheTraLoi } from "../agent/reply-quote-line.js";
@@ -20,7 +21,7 @@ const log = createLogger("thread-summarizer");
  * lỗi summary không được phá lượt chat.
  */
 
-// Tin thứ N mới nhất - mọi tin có id nhỏ hơn là "ngoài cửa sổ replay"
+// Thread chưa có mốc cửa sổ: tin thứ N mới nhất - mọi tin có id nhỏ hơn là "ngoài cửa sổ replay"
 const windowStartStmt = db.prepare(
   `SELECT id FROM messages WHERE account_id = ? AND thread_id = ?
    ORDER BY id DESC LIMIT 1 OFFSET ?`,
@@ -61,9 +62,13 @@ export function collectSummaryBacklog(
 ): { backlog: BacklogRow[]; oldSummary: string; coversTo: number } {
   const { summary: oldSummary, coversTo } = getThreadSummary(accountId, threadId);
 
-  const windowStart = windowStartStmt.get(accountId, threadId, getTuning("HISTORY_CONTEXT_LIMIT") - 1) as
-    | { id: number }
-    | undefined;
+  // Ranh giới "đã rớt khỏi cửa sổ" = MỐC của cửa sổ neo (`cua-so-lich-su-neo.ts`): tóm tắt và cửa sổ
+  // đổi cùng lúc. Thread chưa có mốc thì như cũ: tin thứ N mới nhất.
+  const moc = docMocLichSu(accountId, threadId);
+  const windowStart =
+    moc > 0
+      ? { id: moc }
+      : (windowStartStmt.get(accountId, threadId, getTuning("HISTORY_CONTEXT_LIMIT") - 1) as { id: number } | undefined);
   if (!windowStart) return { backlog: [], oldSummary, coversTo };
 
   const backlog = backlogStmt.all(
@@ -197,6 +202,9 @@ export async function maybeSummarizeThread(
   allowlist?: { mode: "all" | "list"; userIds: string[] },
 ): Promise<boolean> {
   try {
+    // Dời mốc cửa sổ (nếu quá 2N) NGAY TRƯỚC khi gom backlog: lượt kế thấy cửa sổ mới và bản tóm tắt
+    // phủ đúng phần vừa rớt ra cùng một lúc - một cú trượt cache thay vì hai
+    doiMocSauLuot(accountId, threadId, getTuning("HISTORY_CONTEXT_LIMIT"));
     const { backlog, oldSummary } = collectSummaryBacklog(accountId, threadId);
     if (backlog.length < getTuning("SUMMARY_TRIGGER_MESSAGES")) return false;
 

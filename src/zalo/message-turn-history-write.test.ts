@@ -236,6 +236,24 @@ describe("cửa sổ lịch sử không teo theo cỡ batch", () => {
   });
 });
 
+describe("cửa sổ lịch sử neo - lượt sau nối thêm vào request lượt trước", () => {
+  it("hai lượt liên tiếp: request lượt sau bắt đầu ĐÚNG bằng request lượt trước (router trúng cache tiền tố)", async () => {
+    (await import("../conversation/thread-store.js")).recordThreadActivity({ accountId: ACC, threadId: THREAD, threadType: 0, displayName: "", lastSenderName: "Hải" });
+    database.db.prepare("UPDATE threads SET history_anchor_id = 0 WHERE account_id = ? AND thread_id = ?").run(ACC, THREAD);
+    // Nhiều hơn N tin cũ: cửa sổ "N tin mới nhất" sẽ bỏ tin đầu ở lượt sau
+    for (let i = 0; i < TRAN_LICH_SU + 2; i++) {
+      historyStore.appendMessage(ACC, THREAD, { role: "user", content: `tin cũ ${i}`, senderName: "Hải" });
+    }
+    const prompts: unknown[][] = [];
+    await processor.processBatch(config, kenhMod.kenhCaNhan(api), [tinDaNhan("câu một", "n1")], { resolveModel: () => modelGhiPrompt(prompts) });
+    await processor.processBatch(config, kenhMod.kenhCaNhan(api), [tinDaNhan("câu hai", "n2")], { resolveModel: () => modelGhiPrompt(prompts) });
+    const [truoc, sau] = prompts as { role: string }[][];
+    // Bỏ system (đầu) - phần hội thoại của lượt trước phải là tiền tố của lượt sau
+    const hoiThoai = (p: { role: string }[]) => p.filter((m) => m.role !== "system");
+    assert.deepEqual(hoiThoai(sau!).slice(0, hoiThoai(truoc!).length), hoiThoai(truoc!));
+  });
+});
+
 describe("ghi lịch sử ngay lúc nhận - đúng một dòng, không mất khi lượt chết", () => {
   it("lượt trọn vẹn: tin người dùng có ĐÚNG một dòng", async () => {
     const prompts: unknown[][] = [];

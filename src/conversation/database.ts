@@ -325,6 +325,9 @@ function runMigrations(): void {
   // xoay thì router vẫn coi đây là phiên cũ và giữ tiền tố đã cache của cuộc
   // trò chuyện vừa bị xóa. Mặc định 0 để mọi thread cũ giữ nguyên khóa đang có.
   addColumnIfMissing("threads", "context_epoch", "INTEGER NOT NULL DEFAULT 0");
+  // Mốc đầu cửa sổ lịch sử gửi model (id tin): lượt chỉ NỐI THÊM vào sau mốc để router trúng cache
+  // tiền tố cả phần ảnh; dời mốc theo bậc - xem `cua-so-lich-su-neo.ts`. 0 = chưa đặt
+  addColumnIfMissing("threads", "history_anchor_id", "INTEGER NOT NULL DEFAULT 0");
 
   // Phản hồi tức thì: thả reaction + báo "đang nhập" khi bot bắt đầu xử lý
   addColumnIfMissing("accounts", "auto_react_enabled", "INTEGER NOT NULL DEFAULT 1");

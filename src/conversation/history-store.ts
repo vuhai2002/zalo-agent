@@ -71,7 +71,7 @@ const insertWithCreatedAtStmt = db.prepare(
 
 const recentStmt = db.prepare(
   `SELECT id, role, sender_name, sender_id, content, images, created_at, den_tre, dinh_dang, trich_dan, chum_anh FROM messages
-   WHERE account_id = ? AND thread_id = ?
+   WHERE account_id = ? AND thread_id = ? AND id >= ?
    ORDER BY id DESC LIMIT ?`,
 );
 
@@ -171,6 +171,8 @@ export function getRecentMessages(
   accountId: string,
   threadId: string,
   limit = getTuning("HISTORY_CONTEXT_LIMIT"),
+  /** Chỉ lấy tin từ id này trở đi (mốc của cửa sổ lịch sử - `cua-so-lich-su-neo.ts`) */
+  tuId = 0,
 ): StoredMessage[] {
   type Row = {
     id: number;
@@ -185,7 +187,7 @@ export function getRecentMessages(
     trich_dan: string | null;
     chum_anh: string | null;
   };
-  const rows = recentStmt.all(accountId, threadId, limit) as unknown as Row[];
+  const rows = recentStmt.all(accountId, threadId, tuId, limit) as unknown as Row[];
   // DESC để lấy N tin mới nhất, đảo lại thành thứ tự thời gian cho LLM
   return rows.reverse().map((r) => ({
     id: r.id,
