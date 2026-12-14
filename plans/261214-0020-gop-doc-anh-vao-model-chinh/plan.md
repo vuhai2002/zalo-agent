@@ -33,12 +33,12 @@ qua nhiều lượt không nạp lại vô ích (cache), PDF quét đọc song s
 
 | Phase | Việc | Trạng thái |
 |---|---|---|
-| [01](phase-01-nhan-anh-chum-va-file.md) | Nhận ảnh: chuẩn hóa cỡ, ảnh dạng file lớn + heic, chùm ảnh đợi đủ không bỏ tấm nào | chờ duyệt |
-| [02](phase-02-anh-vao-luot-chi-model-chinh.md) | Ảnh chỉ qua model chính; từng tin như lịch sử; ảnh tin trả lời; ngân sách ảnh theo token | chờ duyệt |
-| [03](phase-03-cua-so-neo-de-trung-cache.md) | Cửa sổ lịch sử neo để ảnh cũ trúng cache | chờ duyệt |
-| [04](phase-04-xoa-tool-model-phu-va-ocr.md) | Xóa `read_image`, `chep_chu_anh`; OCR PDF bằng model chính, song song 8, retry từng trang | chờ duyệt |
-| [05](phase-05-dashboard-cau-hinh-db.md) | Dashboard, env, route, migration dọn dữ liệu model phụ | chờ duyệt |
-| [06](phase-06-eval-test-tai-lieu.md) | Eval nhiều ảnh nhiều lượt, đo cache prod, test, tài liệu | chờ duyệt |
+| [01](phase-01-nhan-anh-chum-va-file.md) | Nhận ảnh: chuẩn hóa cỡ, ảnh dạng file lớn + heic, chùm ảnh đợi đủ không bỏ tấm nào | xong |
+| [02](phase-02-anh-vao-luot-chi-model-chinh.md) | Ảnh chỉ qua model chính; từng tin như lịch sử; ảnh tin trả lời; ngân sách ảnh theo token | xong |
+| [03](phase-03-cua-so-neo-de-trung-cache.md) | Cửa sổ lịch sử neo để ảnh cũ trúng cache | xong |
+| [04](phase-04-xoa-tool-model-phu-va-ocr.md) | Xóa `read_image`, `chep_chu_anh`; OCR PDF bằng model chính, song song 8, retry từng trang | xong |
+| [05](phase-05-dashboard-cau-hinh-db.md) | Dashboard, env, route, migration dọn dữ liệu model phụ | xong |
+| [06](phase-06-eval-test-tai-lieu.md) | Eval nhiều ảnh nhiều lượt, đo cache prod, test, tài liệu | xong (đo cache trên prod sau deploy còn treo) |
 
 ## Rủi ro đã nhận
 

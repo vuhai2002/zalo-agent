@@ -81,9 +81,11 @@ describe("ảnh trong lượt - mỗi tin một tin", () => {
       tranToken: 0,
     });
     assert.equal(soTinCuaLuot, 2);
-    assert.deepEqual(messages.map((m) => phan(m).map((p) => p.type)), [["file", "text"], ["file", "text"]]);
+    // Tin cuối mang thêm dòng đuôi "lượt này gồm 2 tin" (đo model thật: thiếu nó thì chỉ đáp tin cuối)
+    assert.deepEqual(messages.map((m) => phan(m).map((p) => p.type)), [["file", "text"], ["file", "text", "text"]]);
     assert.match(phan(messages[0]!)[1]!.text!, /chép bảng này/);
     assert.match(phan(messages[1]!)[1]!.text!, /ảnh này mấy người/);
+    assert.match(phan(messages[1]!)[2]!.text!, /Lượt này gồm 2 tin/);
   });
 
   it("BẤT BIẾN TIỀN TỐ: lượt sau bắt đầu ĐÚNG bằng những gì lượt này đã gửi (cả chùm ảnh tới lệch thứ tự)", async () => {
@@ -104,7 +106,13 @@ describe("ảnh trong lượt - mỗi tin một tin", () => {
     const luotSau = await content.buildTurnMessages({ history: store.getRecentMessages("acc", t, 50), batch: [tiep], tranToken: 0 });
 
     assert.ok(luotSau.messages.length > luotNay.messages.length);
-    assert.deepEqual(luotSau.messages.slice(0, luotNay.messages.length), luotNay.messages);
+    // Mọi tin trước tin cuối trùng khít; tin cuối của lượt này chỉ khác ở dòng ĐUÔI nối thêm (lời nhắc của
+    // lượt) - bỏ đuôi đi thì phần còn lại (cả ảnh của nó) trùng dòng lịch sử của nó ở lượt sau
+    const n = luotNay.messages.length;
+    assert.deepEqual(luotSau.messages.slice(0, n - 1), luotNay.messages.slice(0, n - 1));
+    const cuoiNay = phan(luotNay.messages[n - 1]!);
+    assert.match(cuoiNay.at(-1)!.text!, /^\(Lượt này gồm 5 tin/, "tin cuối mang đuôi nhiều tin");
+    assert.deepEqual(phan(luotSau.messages[n - 1]!), cuoiNay.slice(0, -1));
     assert.equal(soAnh(luotSau.messages), 4, "lượt hỏi tiếp vẫn thấy đủ 4 ảnh");
   });
 
@@ -112,7 +120,8 @@ describe("ảnh trong lượt - mỗi tin một tin", () => {
     const ds = [1, 0].map((v) => tin("", { images: [{ url: "u", localPath: anh(`media/acc/t/x${v}.png`) }], chumAnh: { id: "AB12CD", viTri: v, tong: 2 } }));
     const { messages } = await content.buildTurnMessages({ history: [], batch: ds, tranToken: 0 });
     assert.match(phan(messages[0]!).at(-1)!.text!, /\(ảnh 1\/2 của chùm #12CD\)/);
-    assert.match(phan(messages[1]!).at(-1)!.text!, /\(ảnh 2\/2 của chùm #12CD\)/);
+    // Phần tử 1 (ngay sau ảnh): phần tử cuối của tin cuối là dòng đuôi "lượt này gồm 2 tin"
+    assert.match(phan(messages[1]!)[1]!.text!, /\(ảnh 2\/2 của chùm #12CD\)/);
   });
 
   it("ảnh lưu hỏng: dòng tin nói rõ lý do, không mất âm thầm", async () => {

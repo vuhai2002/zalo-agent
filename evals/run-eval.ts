@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { canTraCuuWeb, kiemTraTienDeTraCuu } from "./preflight-web-search.js";
 import { dungEvalEnv } from "./eval-env.js";
 import { EVAL_CASES } from "./eval-cases.js";
@@ -6,7 +8,8 @@ import { inBang, type KetQuaCase } from "./eval-report.js";
 import { dungGocNhinDinhDang } from "./eval-formatting-view.js";
 import { chamCase, phatHienLuotHong } from "./eval-assert.js";
 import { chayLuotTheoLich, type KetQuaLuotTheoLich } from "./chay-luot-theo-lich.js";
-import { chepAnhGuiKem, gieoLichSu } from "./gieo-lich-su-eval.js";
+import { gieoLichSu } from "./gieo-lich-su-eval.js";
+import { chayLuotChat, type BoEval, type QuanSatLuot } from "./chay-luot-chat-eval.js";
 
 /**
  * `pnpm eval` - chạy bộ case với MODEL THẬT.
@@ -35,7 +38,36 @@ import { chepAnhGuiKem, gieoLichSu } from "./gieo-lich-su-eval.js";
 const ACC = "eval-acc";
 const AGENT = "eval-agent";
 
+/**
+ * `EVAL_GHI_PROMPT=<thư mục>`: ghi thân MỖI request gửi model ra tệp, ảnh base64 thay bằng nhãn ngắn - để
+ * đọc model THẬT SỰ nhận gì (ảnh nằm trước dòng nào, nhãn chùm ra sao) khi một ca hỏng mà chưa rõ lỗi ở
+ * model hay ở cách bot dựng lượt. Chỉ trong eval; không ghi header (khóa API nằm ở đó).
+ */
+function batGhiPrompt(thuMuc: string): void {
+  fs.mkdirSync(thuMuc, { recursive: true });
+  const goc = globalThis.fetch;
+  let dem = 0;
+  globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    if (typeof init?.body !== "string" || !init.body.includes("\"messages\"")) return goc(input, init);
+    const so = String(++dem).padStart(3, "0");
+    const gon = init.body.replace(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/g, (m) => `<anh ${Math.round(m.length / 1365)}KB>`);
+    fs.writeFileSync(path.join(thuMuc, `${so}.json`), JSON.stringify(JSON.parse(gon), null, 1));
+    const res = await goc(input, init);
+    // Số token trúng cache của request này: đọc phần usage cuối stream trên BẢN SAO response
+    void res
+      .clone()
+      .text()
+      .then((t) => {
+        const cuoi = (re: RegExp) => [...t.matchAll(re)].at(-1)?.[1] ?? "?";
+        fs.writeFileSync(path.join(thuMuc, `${so}.usage.txt`), `prompt=${cuoi(/"prompt_tokens":(\d+)/g)} cached=${cuoi(/"cached_tokens":(\d+)/g)}\n`);
+      })
+      .catch(() => {});
+    return res;
+  }) as typeof fetch;
+}
+
 async function main(): Promise<void> {
+  if (process.env.EVAL_GHI_PROMPT) batGhiPrompt(process.env.EVAL_GHI_PROMPT);
   const env = dungEvalEnv();
   if (!env.ok) {
     console.error(`\n${env.loi}\n`);
@@ -108,6 +140,7 @@ async function main(): Promise<void> {
   const memoryStore = await import("../src/conversation/memory-store.js");
   const noteStore = await import("../src/conversation/verbatim-note-store.js");
   const ghiTinDen = await import("../src/zalo/record-incoming-message.js");
+  const luuAnh = await import("../src/conversation/luu-anh-nhan-duoc.js");
   const { cleanupTestEnv } = await import("../src/shared/test-env-setup.js");
   const { ThreadType } = await import("zca-js");
   // Chính hằng số production dùng để nhắn báo lỗi - so bằng nguồn thật, không
@@ -166,118 +199,90 @@ async function main(): Promise<void> {
       // Gieo LỊCH SỬ có sẵn. Thread trắng là bối cảnh KHÔNG giống bot thật:
       // model bắt chước rất mạnh cách trình bày của chính nó ở lượt trước, nên
       // ca nào muốn đo sức bền của luật trước lịch sử cũ phải dựng lịch sử đó.
-      await gieoLichSu(ACC, threadId, c.lichSuTruoc ?? []);
+      await gieoLichSu(ACC, threadId, c.lichSuTruoc ?? [], env.dataDir);
 
       const fake = taoFakeZaloApi();
       const config = { ...accountStore.getAccount(ACC)!, agentId: AGENT };
-      const batch = [
-        {
-          accountId: ACC,
-          threadId,
-          threadType: (c.laNhom ? ThreadType.Group : ThreadType.User) as number,
-          isGroup: Boolean(c.laNhom),
-          senderId: "eval-user",
-          senderName: "Người dùng eval",
-          text: c.tinNhan,
-          images: (c.anhGuiKem ?? []).map((_, i) => ({ url: `https://f.zdn.vn/eval/${c.ten}-${i}.png` })),
-          msgId: `m-${c.ten}`,
-          cliMsgId: `c-${c.ten}`,
-          isSelf: false,
-          mentionsMe: true,
-          sentAt: new Date(Date.now() - (c.tinNhanLayBu?.gioTruoc ?? 0) * 3_600_000).toISOString(),
-          rawData: {},
-          ...(c.tinNhanLayBu ? { layBu: true } : {}),
-          ...(c.traLoiTin
-            ? {
-                trichDan: {
-                  msgIdGoc: c.traLoiTin.msgIdGoc ?? "",
-                  nguoiId: c.traLoiTin.laBot ? "eval-bot" : "eval-nguoi-viet",
-                  ten: c.traLoiTin.tenNguoiViet,
-                  chu: c.traLoiTin.chu,
-                  ts: Date.now() - c.traLoiTin.gioTruoc * 3_600_000,
-                  laBot: Boolean(c.traLoiTin.laBot),
-                },
-              }
-            : {}),
-        },
-      ];
+      const cauLoiHeThong = [TECHNICAL_ERROR_REPLY, STEP_LIMIT_REPLY, ...Object.values(LOI_THEO_LOAI)];
+      const bo: BoEval = {
+        acc: ACC,
+        dataDir: env.dataDir,
+        config,
+        fake,
+        threadType: { User: ThreadType.User, Group: ThreadType.Group },
+        processBatch: processor.processBatch as never,
+        kenh: kenhCaNhan(fake.api),
+        ghiTinDen: ghiTinDen.ghiTinDenVaoHistory as never,
+        luuAnh: luuAnh.persistBatchImages as never,
+        turnGanNhat: (t) => traceStore.getRecentTurns(ACC, t, 1)[0],
+        traceCua: (id) => traceStore.getTurnTrace(id),
+      };
 
-      // Đường thật: router ghi tin vào lịch sử NGAY LÚC NHẬN rồi mới xếp hàng
-      // (`record-incoming-message.ts`). Harness gọi thẳng `processBatch` nên
-      // phải tự làm bước đó - thiếu nó thì dòng `user` KHÔNG BAO GIỜ vào bảng
-      // `messages`, eval đo một hình dạng lịch sử không tồn tại ngoài thật, và
-      // không ca nào đi qua đường lọc `historyRowId`. Lượt theo lịch thì không
-      // có tin thật nào (scheduler dựng tin tổng hợp, không ghi lịch sử).
-      if (!c.chayTheoLich) {
-        for (const msg of batch) {
-          ghiTinDen.ghiTinDenVaoHistory(ACC, msg as never, { luuAnhNgay: false });
-        }
-      }
-
-      const batDau = Date.now();
-      let loiChay: string | null = null;
-      let theoLich: KetQuaLuotTheoLich | null = null;
-      try {
-        // KHÔNG truyền `resolveModel` -> dùng model THẬT
+      // Các lượt của ca: lượt đầu (cụm tin + tinNhan) rồi các lượt hỏi tiếp, nối tiếp trên cùng thread
+      const cacLuot = c.chayTheoLich
+        ? [{ tinNhan: c.tinNhan, mongDoi: c.mongDoi }]
+        : [{ tinNhan: c.tinNhan, mongDoi: c.mongDoi }, ...(c.luotTiep ?? [])];
+      const lyDoHong: string[] = [];
+      const toolDaGoi: string[] = [];
+      const traLoiCacLuot: string[] = [];
+      let tokens = 0;
+      let giay = 0;
+      for (const [soThuTu, l] of cacLuot.entries()) {
+        let qs: QuanSatLuot;
         if (c.chayTheoLich) {
-          theoLich = await chayLuotTheoLich({ account: config, api: fake.api, threadId, laNhom: Boolean(c.laNhom), payload: c.tinNhan });
+          const batDau = Date.now();
+          let loi: string | null = null;
+          let theoLich: KetQuaLuotTheoLich | null = null;
+          try {
+            theoLich = await chayLuotTheoLich({ account: config, api: fake.api, threadId, laNhom: Boolean(c.laNhom), payload: c.tinNhan });
+          } catch (err) {
+            loi = err instanceof Error ? err.message : String(err);
+          }
+          qs = {
+            toolDaGoiKemArgs: theoLich?.toolDaGoiKemArgs ?? [],
+            traLoi: theoLich?.traLoi ?? "",
+            dinhDang: dungGocNhinDinhDang(fake.tinKemDinhDang),
+            tokens: theoLich?.tokens ?? 0,
+            giay: (Date.now() - batDau) / 1000,
+            loiChay: loi,
+          };
         } else {
-          await processor.processBatch(config, kenhCaNhan(fake.api), batch as never, {
-            persistImages: async (_acc, msgs) => chepAnhGuiKem(env.dataDir, c, msgs as never, process.env.EVAL_ANH_THAY),
+          qs = await chayLuotChat(bo, c, threadId, {
+            soThuTu,
+            tinNhan: l.tinNhan,
+            ...(soThuTu === 0 ? { anh: c.anhGuiKem, cumTruoc: c.cumTruoc } : {}),
           });
         }
-      } catch (err) {
-        loiChay = err instanceof Error ? err.message : String(err);
+        // `EVAL_IN_TOOL=1`: in tham số từng lời gọi - để đọc model gom việc ra sao
+        if (process.env.EVAL_IN_TOOL === "1") {
+          for (const g of qs.toolDaGoiKemArgs) console.log(`\n    ${g.name} ${g.input.slice(0, 300)}`);
+        }
+        // `processBatch` BẮT lỗi rồi nhắn câu báo lỗi thay vì ném, nên phải tự dò lượt hỏng - không thì
+        // ca xanh đúng lúc hệ thống chết (xem `phatHienLuotHong`)
+        const hong = qs.loiChay ?? phatHienLuotHong({ tokens: qs.tokens, traLoi: qs.traLoi, cauLoiHeThong });
+        // Lượt chỉ DỰNG BỐI CẢNH của ca nhiều lượt (vd gửi chùm ảnh trước, hỏi ở lượt sau) không có mong
+        // đợi riêng - chỉ chấm lượt hỏng; luật "ca không mong đợi gì là vô nghĩa" vẫn áp cho các lượt hỏi
+        const chiDungBoiCanh = cacLuot.length > 1 && soThuTu < cacLuot.length - 1 && Object.keys(l.mongDoi).length === 0;
+        const cham = chiDungBoiCanh
+          ? { lyDoHong: hong ? [`Lượt agent hỏng: ${hong}`] : [] }
+          : chamCase({ ...c, mongDoi: l.mongDoi }, {
+              toolDaGoi: qs.toolDaGoiKemArgs.map((t) => t.name),
+              toolDaGoiKemArgs: qs.toolDaGoiKemArgs,
+              traLoi: qs.traLoi,
+              dinhDang: qs.dinhDang,
+              loiChay: hong,
+            });
+        const nhan = cacLuot.length > 1 ? `lượt ${soThuTu + 1}: ` : "";
+        lyDoHong.push(...cham.lyDoHong.map((x) => nhan + x));
+        toolDaGoi.push(...qs.toolDaGoiKemArgs.map((t) => t.name));
+        traLoiCacLuot.push(nhan + qs.traLoi);
+        tokens += qs.tokens;
+        giay += qs.giay;
+        if (hong) break;
       }
-      const giay = (Date.now() - batDau) / 1000;
-
-      const luot = theoLich ? undefined : traceStore.getRecentTurns(ACC, threadId, 1)[0];
-      const steps = luot ? traceStore.getTurnTrace(luot.id) : [];
-      const toolDaGoiKemArgs = theoLich ? theoLich.toolDaGoiKemArgs : steps.flatMap((s) => s.toolCalls);
-      const toolDaGoi = toolDaGoiKemArgs.map((t) => t.name);
-      const traLoi = theoLich ? theoLich.traLoi : fake.tinDaGui.join("\n");
-      const tokens = theoLich ? theoLich.tokens : (luot?.totalTokens ?? 0);
-      // `EVAL_IN_TOOL=1`: in tham số từng lời gọi - để đọc model gom việc ra sao (vd
-      // web_fetch mang mấy link), thứ bảng kết quả chỉ có tên tool không cho thấy
-      if (process.env.EVAL_IN_TOOL === "1") {
-        for (const g of toolDaGoiKemArgs) console.log(`\n    ${g.name} ${g.input.slice(0, 300)}`);
-      }
-
-      // `processBatch` BẮT lỗi rồi nhắn câu báo lỗi thay vì ném, nên `loiChay`
-      // gần như luôn null - phải tự dò lượt hỏng, nếu không thì case xanh đúng
-      // lúc hệ thống chết (xem `phatHienLuotHong`)
-      const hong =
-        loiChay ??
-        phatHienLuotHong({
-          tokens,
-          traLoi,
-          // STEP_LIMIT_REPLY là câu bot trả khi vòng lặp cụt VÀ lượt chốt
-          // cũng chết - thiếu nó thì case chỉ kiểm định dạng sẽ ĐẠT trong khi
-          // lượt vừa thất bại hoàn toàn và tiêu tiền thật (token > 0 nên vế
-          // thứ hai của `phatHienLuotHong` cũng không bắt được)
-          cauLoiHeThong: [TECHNICAL_ERROR_REPLY, STEP_LIMIT_REPLY, ...Object.values(LOI_THEO_LOAI)],
-        });
-
-      const cham = chamCase(c, {
-        toolDaGoi,
-        toolDaGoiKemArgs,
-        traLoi,
-        // Định dạng THẬT SỰ tới Zalo. `traLoi` là chữ trần sau khi dịch nên
-        // không đo được in đậm - xem `eval-formatting-view.ts`.
-        dinhDang: dungGocNhinDinhDang(fake.tinKemDinhDang),
-        loiChay: hong,
-      });
-      ketQua.push({
-        ten: c.ten,
-        dat: cham.dat,
-        lyDoHong: cham.lyDoHong,
-        toolDaGoi,
-        tokens,
-        giay,
-        traLoi,
-      });
+      ketQua.push({ ten: c.ten, dat: lyDoHong.length === 0, lyDoHong, toolDaGoi, tokens, giay, traLoi: traLoiCacLuot.join("\n---\n") });
       tongLoiGoiApi += fake.loiGoi.length;
-      console.log(cham.dat ? "ĐẠT" : "HỎNG");
+      console.log(lyDoHong.length === 0 ? "ĐẠT" : "HỎNG");
     }
   } finally {
     database.closeDatabase();

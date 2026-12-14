@@ -14,6 +14,7 @@ import { nganSachAnToan } from "./token-estimate.js";
 import { catNguCanhTheoNganSach, type KetQuaCat } from "./trim-context-to-budget.js";
 import { botTimeZone, getTuning } from "../config/runtime-tuning-settings.js";
 import { loiNhacSauGianDoan, loiNhacTraLoiTre } from "./loi-nhac-tra-loi-tre.js";
+import { ghiChuLuotNhieuTin } from "./ghi-chu-luot-nhieu-tin.js";
 
 /**
  * Dựng input cho 1 lượt agent. Ảnh chỉ còn HAI chế độ (người dùng chốt 2026-12-14: bỏ hẳn model phụ
@@ -155,6 +156,8 @@ export async function buildTurnMessages(params: {
   // Ghi chú đuôi lượt (mù ảnh, trả lời trễ, sau gián đoạn) nối vào CUỐI tin cuối: chỉ tin cuối lệch
   // hình dạng với lịch sử lượt sau, các tin trước (và ảnh của chúng) vẫn trùng tiền tố
   const duoi: string[] = [];
+  const nhieuTin = ghiChuLuotNhieuTin(luot, timeZone);
+  if (nhieuTin) duoi.push(nhieuTin);
   if (ghiChuAnh.length > 0) {
     duoi.push(`(Ảnh trong lượt này không tới được bạn - các dòng tương ứng ở trên không kèm hình:\n${ghiChuAnh.join("\n")})`);
   }

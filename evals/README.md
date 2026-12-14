@@ -5,10 +5,18 @@ pnpm eval                                  # chạy hết
 EVAL_ONLY=gio-chinh-xac,tra-cuu pnpm eval       # chạy tập con (mỗi lượt là token thật)
 EVAL_IN_TRA_LOI=1 EVAL_ONLY=lay-bu-tra-loi-tre,lay-bu-hoi-vi-sao pnpm eval  # in câu trả lời của mọi ca để đọc tận mắt
 EVAL_LLM_TU_ENV=1 LLM_PROVIDER=openai-compatible LLM_BASE_URL=... LLM_API_KEY=... LLM_MODEL=... pnpm eval  # bỏ qua cấu hình LLM trong DB dev (khóa hết hạn)
+HISTORY_CONTEXT_LIMIT=25 LLM_CONTEXT_WINDOW=256000 ... pnpm eval   # cửa sổ lịch sử + ngữ cảnh như production
+EVAL_GHI_PROMPT=<thư mục> EVAL_ONLY=... pnpm eval   # ghi thân mỗi request (ảnh thay bằng nhãn) + số token trúng cache
+EVAL_ANH_THAY=<ảnh thật> EVAL_ONLY=... pnpm eval      # thay mọi ảnh của ca bằng ảnh thật trên máy - KHÔNG đưa ảnh đó vào repo
 ```
 
 Ca có `chayTheoLich: true` chạy LƯỢT THEO LỊCH (job `agent`) thay vì lượt chat: `tinNhan`
 là payload, runner dựng tin tổng hợp y như scheduler (`chay-luot-theo-lich.ts`).
+
+Ảnh của ca (`evals/eval-cases-anh.ts`): `"gia:dòng 1|dòng 2"` là ảnh GIẢ vẽ lúc chạy (`anh-eval.ts`), đi qua
+hàng đợi lưu ảnh thật (chỉ bước tải CDN được thay). `cumTruoc` là các tin cùng lượt trước `tinNhan` (tấm của
+chùm ảnh), `lichSuTruoc[].anh` là ảnh đã lưu của dòng lịch sử, `luotTiep` là các lượt hỏi tiếp - ca đạt khi
+mọi lượt đạt; lượt dựng bối cảnh không khai mong đợi thì chỉ bị chấm khi hỏng.
 
 Ca mà phần cần đánh giá là câu chữ (giọng vui, có nói thật không) không khẳng định tự
 động được - chạy với `EVAL_IN_TRA_LOI=1` rồi đọc.

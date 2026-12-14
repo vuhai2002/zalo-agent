@@ -983,10 +983,8 @@ describe("runAgentTurn - isolated (lượt theo lịch của scheduler)", () => 
   });
 
   it("isolated:true loại add_reaction, save_memory khỏi schema tool gửi model", async () => {
-    // read_image cũng bị loại (runsInScheduledTurn:false), nhưng test chi tiết
-    // hơn (cấu hình sidecar rồi mới kiểm) nằm ở tool-registry.test.ts - ở đây
-    // sidecar chưa cấu hình nên read_image vốn đã vắng mặt vì lý do khác, kiểm
-    // nó ở đây sẽ không phân biệt được 2 nguyên nhân.
+    // Đủ danh sách tool loại khỏi lượt cô lập (runsInScheduledTurn:false) kiểm ở
+    // tool-registry.test.ts - ở đây chỉ đo đường lượt cô lập thật sự lọc schema.
     const { calls } = await chayLuot([() => traLoi("ok")], [tinNhan()], { isolated: true });
     const toolKeys = calls[0]!.tools?.map((t) => t.name) ?? [];
     for (const key of ["add_reaction", "save_memory"]) {

@@ -197,12 +197,16 @@ describe("bộ case thật", () => {
     assert.ok(EVAL_CASES.length > 0);
     for (const c of EVAL_CASES) {
       assert.ok(c.lyDo.trim().length >= 40, `case "${c.ten}" thiếu lý do tử tế`);
-      assert.ok(c.tinNhan.trim().length > 0, `case "${c.ten}" không có tin nhắn`);
-      const kq = chamCase(c, qs({ traLoi: "" }));
+      // Lượt đầu phải có NỘI DUNG: chữ, hoặc ảnh / cụm tin (ca "gửi chùm ảnh trước, hỏi ở lượt sau")
       assert.ok(
-        kq.lyDoHong.every((l) => !l.includes("vô nghĩa")),
-        `case "${c.ten}" không khai mong đợi nào`,
+        c.tinNhan.trim().length > 0 || (c.anhGuiKem?.length ?? 0) > 0 || (c.cumTruoc?.length ?? 0) > 0,
+        `case "${c.ten}" không có tin nhắn`,
       );
+      // Ít nhất MỘT lượt của ca khai mong đợi; lượt dựng bối cảnh của ca nhiều lượt được phép trống
+      const cacLuot = [c.mongDoi, ...(c.luotTiep ?? []).map((l) => l.mongDoi)];
+      const coMongDoi = cacLuot.some((m) => chamCase({ ...c, mongDoi: m }, qs({ traLoi: "" })).lyDoHong.every((l) => !l.includes("vô nghĩa")));
+      assert.ok(coMongDoi, `case "${c.ten}" không khai mong đợi nào`);
+      for (const l of c.luotTiep ?? []) assert.ok(l.tinNhan.trim().length > 0, `case "${c.ten}" có lượt hỏi tiếp rỗng`);
     }
   });
 

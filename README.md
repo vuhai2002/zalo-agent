@@ -5,7 +5,7 @@
 <p align="center">
 Agent AI thường trú trên Zalo. Chạy được trên <strong>hai loại kênh</strong>: tài khoản Zalo <strong>cá nhân</strong> (qua zca-js)<br/>
 và tài khoản <strong>Zalo Bot chính thức</strong> (qua Zalo Bot API). Nhiều account chạy chung một tiến trình,<br/>
-mỗi account một "não" riêng, 15 công cụ, dashboard web đầy đủ. Tự host, không phụ thuộc nhà cung cấp LLM nào.
+mỗi account một "não" riêng, 17 công cụ, dashboard web đầy đủ. Tự host, không phụ thuộc nhà cung cấp LLM nào.
 </p>
 
 <p align="center">
@@ -89,7 +89,7 @@ tưởng agent bị lỗi.
 
 ## Agent làm được gì
 
-15 công cụ, bật/tắt từng cái theo account ngay trên dashboard.
+17 công cụ, bật/tắt từng cái theo account ngay trên dashboard.
 
 | Công cụ | Làm gì | Kênh Bot |
 |---|---|---|
@@ -98,7 +98,9 @@ tưởng agent bị lỗi.
 | `kb_search` | Tra tài liệu chủ agent tự nạp (chính sách, bảng giá, hướng dẫn) - FTS5 + bm25, hợp nhất bằng RRF | có |
 | `save_memory` | Ghi nhớ lâu dài về người dùng, sống qua nhiều phiên chat | có |
 | `get_datetime` | Ngày giờ chính xác theo múi giờ cấu hình | có |
-| `read_image` | Nhìn kỹ lại ảnh với câu hỏi cụ thể: đếm số lượng, đọc chữ nhỏ, soi chi tiết | có |
+| `doc_file` | Đọc tệp người dùng gửi (PDF, kể cả PDF quét; Word; Excel; .doc; chữ) | không |
+| `nghe_noi_dung` | Chép lời tin thoại, ghi âm, video, link Facebook/Instagram | có |
+| `verbatim_note` | Ghi chú NGUYÊN VĂN một tin (thông báo, thư mời) - máy chủ kiểm chữ khớp tin gốc | có |
 | `create_image` | Vẽ ảnh AI mới, hoặc **SỬA ảnh người dùng vừa gửi** - phần còn lại giữ nguyên từng pixel | không |
 | `create_word_document` | Soạn .docx (tiêu đề, đoạn văn, bảng, hai cột) rồi gửi thẳng trong chat | không |
 | `create_excel_file` | Soạn .xlsx nhiều sheet, **có công thức kèm sẵn kết quả** nên xem trước trên điện thoại vẫn thấy số | không |
@@ -152,7 +154,7 @@ nội bộ, FAQ.
 ### MCP client (cắm server ngoài)
 
 Bot làm MCP **client**: cắm các server MCP bên ngoài (chỉ transport HTTP, không stdio - VPS hạn
-chế chạy lệnh tùy ý) để agent tự khám phá và gọi tool của chúng, xếp chồng lên 15 công cụ built-in.
+chế chạy lệnh tùy ý) để agent tự khám phá và gọi tool của chúng, xếp chồng lên 17 công cụ built-in.
 
 - **Gán theo từng agent, mặc định TẮT** (default-deny): phải gán server cho agent cụ thể trên
   dashboard, agent chưa gán không thấy tool ngoài nào - người lạ chat với agent chưa cấu hình
@@ -187,7 +189,8 @@ Ba loại lịch: `once`, `every`, `cron`. Đặt bằng lời ngay trong chat h
 - **Ngân sách token thật** cho ngữ cảnh (đặt riêng được cho từng agent), không chỉ đếm số tin -
   vượt ngân sách thì bỏ ảnh cũ trước, rồi mới bỏ tin cũ
 - **Fact bền** qua `save_memory`, có luật riêng tư bất đối xứng giữa chat riêng và nhóm
-- Ảnh nhận được lưu lại, mô tả bằng model vision phụ và cache lại để lượt sau khỏi trả tiền lần nữa
+- Ảnh nhận được (cả chùm tới 50 tấm, ảnh dạng tệp, HEIC) thu nhỏ rồi lưu lại; model chính đọc thẳng, mỗi ảnh
+  đi ngay trước dòng tin của nó, lịch sử chỉ nối thêm nên router dùng lại cache cả phần ảnh
 
 ## Dashboard
 
@@ -203,7 +206,7 @@ Hono + React + Tailwind, phục vụ ngay từ chính tiến trình agent tại 
 | Memory | Xem, sửa, xóa từng điều agent đã nhớ |
 | Kho tri thức | Nạp tài liệu (upload hoặc gõ tay), xem đoạn đã cắt, gán nguồn cho từng agent để `kb_search` tra |
 | Lịch hẹn | Danh sách lịch, chạy thử ngay, lịch sử từng lần chạy |
-| Tools | Bật/tắt 15 công cụ theo account, cấu hình vẽ ảnh và model vision. Chọn một account bot thì công cụ nền tảng không hỗ trợ hiện rõ lý do |
+| Tools | Bật/tắt 17 công cụ theo account, cấu hình vẽ ảnh và chép lời. Chọn một account bot thì công cụ nền tảng không hỗ trợ hiện rõ lý do |
 | MCP | Thêm/sửa/xóa MCP server ngoài (chỉ HTTP), gán server cho từng agent (mặc định tắt), duyệt lại khi bộ tool đổi (drift) |
 | Cấu hình | **70 tham số** vận hành chỉnh nóng, không cần khởi động lại, chia 13 nhóm |
 | Trace | Xem lại từng bước của một lượt agent: model nghĩ gì, gọi tool nào, tham số ra sao |
@@ -297,7 +300,7 @@ Cắm rời qua `LLM_PROVIDER`, đổi được lúc chạy từ dashboard:
   qua lớp giả OpenAI của họ: lớp giả làm rơi `thought_signature` nên mọi lượt
   có gọi công cụ sẽ lỗi
 
-Vẽ ảnh và model vision phụ cấu hình riêng, cũng theo chuẩn OpenAI-compatible.
+Vẽ ảnh và chép lời cấu hình riêng, cũng theo chuẩn OpenAI-compatible. Model chính đọc ảnh: Tự dò / Bật / Tắt ở trang Providers.
 
 ## An toàn - đọc trước khi chạy
 
@@ -342,7 +345,7 @@ src/
 │                  trừu tượng hóa năng lực kênh (KenhLuot)
 ├── zalo-bot/      [kênh BOT] client Zalo Bot API, long polling, parser update, bảng năng lực
 │                  + chặn tool, router riêng, runner theo account
-├── agent/         agent loop (AI SDK), provider, persona, tools/ (15 công cụ)
+├── agent/         agent loop (AI SDK), provider, persona, tools/ (17 công cụ)
 ├── scheduler/     lịch hẹn: tick, giành job, trần tin chủ động, lịch sử chạy
 ├── conversation/  SQLite: history, threads, contacts, usage, memory, ảnh, summarizer
 ├── middleware/    allowlist + @mention, gộp tin theo thread, rate limit gửi
@@ -351,7 +354,7 @@ src/
 │                  chống zip bomb), cắt đoạn, FTS5+RRF, worker thread trích xuất
 ├── mcp/           MCP client: cắm MCP server ngoài (chỉ HTTP), gán theo agent (default-deny),
 │                  fingerprint drift khi server đổi tool ngầm
-├── images/        vẽ ảnh, model vision phụ
+├── images/        vẽ ảnh, chuẩn hóa ảnh nhận được (tiến trình con)
 └── server/        dashboard API (Hono)
 web/               dashboard UI (React + Vite + Tailwind)
 evals/             bộ eval chạy model thật

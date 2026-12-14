@@ -28,5 +28,6 @@ import { CASE_CHEP_LOI } from "./eval-cases-chep-loi.js";
 import { CASE_CHEP_NGUYEN_VAN } from "./eval-cases-chep-nguyen-van.js";
 import { CASE_TRA_LOI_TEP } from "./eval-cases-tra-loi-tep.js";
 import { CASE_TRA_LOI_TIN } from "./eval-cases-tra-loi-tin.js";
+import { CASE_ANH } from "./eval-cases-anh.js";
 
-export const EVAL_CASES: EvalCase[] = [...CASE_TOOL, ...CASE_CACH_NOI, ...CASE_MEMORY, ...CASE_LAY_BU, ...CASE_LICH_HEN, ...CASE_MAU_LICH_SU, ...CASE_SAU_DANH_GIA, ...CASE_CHEP_LOI, ...CASE_TRA_LOI_TIN, ...CASE_TRA_LOI_TEP, ...CASE_CHEP_NGUYEN_VAN];
+export const EVAL_CASES: EvalCase[] = [...CASE_TOOL, ...CASE_CACH_NOI, ...CASE_MEMORY, ...CASE_LAY_BU, ...CASE_LICH_HEN, ...CASE_MAU_LICH_SU, ...CASE_SAU_DANH_GIA, ...CASE_CHEP_LOI, ...CASE_TRA_LOI_TIN, ...CASE_TRA_LOI_TEP, ...CASE_CHEP_NGUYEN_VAN, ...CASE_ANH];

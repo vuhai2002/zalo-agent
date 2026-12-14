@@ -64,6 +64,19 @@ export type MongDoi = {
   };
 };
 
+/**
+ * Ảnh của ca eval: đường dẫn tệp TỰ CHẾ tính từ gốc repo, hoặc `"gia:dòng 1|dòng 2"` - ảnh giả vẽ lúc chạy
+ * (`anh-eval.ts`), để ca chùm 50 ảnh không phải đưa 50 tệp nhị phân vào repo. `"gia-lon:..."` vẽ ảnh nền
+ * nhiễu cỡ lớn (tệp PNG ~20 MB) để đo đường ảnh gửi dạng tệp.
+ */
+export type AnhEval = string;
+
+/** Vị trí trong chùm ảnh Zalo (cùng hình dạng `ChumAnh` của parser) */
+export type ChumAnhEval = { id: string; viTri: number; tong: number };
+
+/** Một tin trong cụm tin của lượt (trước `tinNhan`): tấm của chùm ảnh, ảnh kèm chú thích... */
+export type TinTrongCum = { text: string; anh?: AnhEval[]; chumAnh?: ChumAnhEval };
+
 /** Tệp / video / ghi âm gắn với một dòng lịch sử gieo sẵn - nội dung nạp thẳng vào cache, không tải */
 export type TepGieoSan = {
   ten: string;
@@ -117,7 +130,21 @@ export type EvalCase = {
     msgId?: string;
     /** Tin này mang tệp / video - ghi vào kho tệp đính kèm như đường nhận tin thật */
     tep?: TepGieoSan;
+    /** Ảnh đã lưu của tin này (lượt trước đã nhận) */
+    anh?: AnhEval[];
+    chumAnh?: ChumAnhEval;
+    /** Người gửi KHÁC người đang hỏi (thành viên nhóm) - bỏ trống là chính người dùng eval */
+    nguoiGui?: { id: string; ten: string };
   }[];
+  /** Các tin tới CÙNG LƯỢT, trước `tinNhan` (cụm tin gộp: tấm của chùm ảnh, ảnh A rồi ảnh B...) */
+  cumTruoc?: TinTrongCum[];
+  /** Ảnh gửi kèm đi dạng TỆP (`share.file`): qua trần tệp + chuẩn hóa như ảnh tệp thật */
+  anhDangTep?: boolean;
+  /**
+   * Các lượt HỎI TIẾP sau lượt đầu, chạy nối tiếp trên cùng thread (bot đã trả lời lượt trước thật).
+   * Ca đạt khi MỌI lượt đạt.
+   */
+  luotTiep?: { tinNhan: string; mongDoi: MongDoi }[];
   /**
    * Tin hiện tại là tin LẤY BÙ: người ta gửi từ `gioTruoc` giờ trước, lúc hệ thống
    * gián đoạn, giờ mới tới (lượt trả lời trễ có lời nhắc xin lỗi).

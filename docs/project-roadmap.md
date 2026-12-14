@@ -6669,3 +6669,27 @@ Còn để sau: sticker và cảm xúc chưa vào lịch sử; ô trích dẫn t
 4. Không hồi quy: 17/17 ca trình bày, tô màu, hỏi lại, tin trả lời.
 
 Còn: 1/10 lần vẫn chép trơn "Tịnh" - chưa rõ do cả hai model cùng đọc sai hay model chính bỏ dạng A/B (lần đó không in trace). Hướng tiếp: người đọc thứ ba để bỏ phiếu.
+
+## V3.40 - Đọc ảnh chỉ bằng model chính, chùm 50 ảnh, cửa sổ lịch sử neo (2026-12-14, plan: plans/261214-0020-gop-doc-anh-vao-model-chinh/)
+
+1. Bỏ model phụ mô tả ảnh (12-17 giây mỗi ảnh mới, bản mô tả đọc sai tên riêng dắt model chính chép theo),
+   bỏ `read_image`/`chep_chu_anh`, bỏ chế độ describe/hybrid. Mỗi ảnh đi ngay trước dòng chữ của tin đó,
+   nhãn "ảnh i/n của chùm", ảnh của tin được trả lời gắn kể cả ngoài cửa sổ, ngân sách ảnh theo token.
+2. Nhận trọn chùm tới 50 ảnh (bộ gộp đợi đủ chùm), ảnh dạng tệp tới 30 MB + HEIC, nén mọi ảnh về JPEG
+   1536px qua MỘT hàng đợi lưu ảnh tuần tự cả máy (rà soát tái hiện OOM khi tải + giải mã song song).
+3. Lịch sử là cửa sổ NEO dời theo bậc cùng lúc tóm tắt; request lượt sau trùng khít phần đầu lượt trước
+   (đo trên request thật). Cache router: lượt hỏi tiếp trúng 12.928/~15.300 token ở 5/6 lần đo, 1 lần
+   trượt phía router; phần trúng dừng ở 12.928 chứ không lớn dần theo hội thoại (hành vi phía provider).
+4. PDF quét chép bằng model chính, đường ống song song 8 trang, thử lại từng trang: 20 trang giả bơm lỗi
+   tạm 3 trang -> 20/20 trang, đúng mã 20/20, 35,4 giây.
+5. Eval mới `evals/eval-cases-anh.ts` (ảnh giả vẽ lúc chạy, harness nhiều lượt + cụm tin + ảnh trong lịch
+   sử): 10/10 ca. Tìm ra và chữa: tin của lượt tách từng message (để trúng cache) làm model chỉ đáp tin
+   cuối (0/2) -> dòng đuôi "lượt này gồm N tin" (3/3). Hồi quy 19/19 (trình bày, tô màu, hỏi lại, tin
+   trả lời, trả lời tệp/video cũ).
+
+Còn:
+- Chép bảng có tên hiếm trên model chính: 3/6 (cả 3 lần hỏng đều "Nhu" -> "Như" không đánh dấu); bản hai
+  người đọc cũ đạt 5/5 trên cùng ảnh giả. Cần người dùng quyết có đọc hai lần bằng model chính hay không.
+- Luật persona "không chia sẻ thông tin cá nhân của người khác trong lịch sử chat" (có từ v0.1.0) làm bot
+  từ chối đọc lại số điện thoại / năm sinh trong ảnh do CHÍNH người hỏi gửi (2/2). Chờ người dùng duyệt.
+- Ảnh kênh bot chưa đo đường tải (prod chưa có ảnh bot nào).

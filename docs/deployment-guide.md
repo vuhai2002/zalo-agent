@@ -184,7 +184,7 @@ Dữ liệu không bị đụng - nó nằm ngoài image.
   chết vì vượt trần heap là đường chặn tệp độc bình thường, không được đổ core.
 - Log có dòng "Không đọc được /proc của tiến trình đọc tệp" nghĩa là trần RSS đang
   lùi về số tiến trình con tự báo (yếu hơn) - kiểm `/proc` của container.
-- OCR PDF quét cần model đọc ảnh (sidecar `VISION_SIDECAR_*`, chỉnh ở trang Tools, mục cài đặt đọc ảnh); chưa cấu hình thì trang quét báo "chưa bật model đọc ảnh".
+- OCR PDF quét dùng chính model LLM chính (phải đọc được ảnh: "Model chính đọc ảnh" ở trang Providers là Tự dò hoặc Bật); model không đọc được ảnh thì trang quét báo không đọc được. Đọc song song `ATTACHMENT_OCR_CONCURRENCY` trang (mặc định 8, tối đa 16) - hạ xuống nếu router của bạn hay trả 429. Bản cũ dùng 3 biến `VISION_SIDECAR_*` (model phụ) - đã bỏ, xóa khỏi `.env` nếu còn.
 
 ### Nghe lời thoại (tin thoại, ghi âm, video)
 

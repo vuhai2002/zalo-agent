@@ -23,7 +23,9 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   bản mô tả đọc sai tên riêng còn dắt model chính chép theo). Mỗi ảnh đi ngay trước dòng chữ của chính tin
   đó, tấm trong chùm mang nhãn "ảnh 3/12 của chùm"; bấm Trả lời một ảnh cũ thì bot thấy đúng ảnh đó. Bot
   xem lại được nhiều ảnh cũ theo ngân sách token (trước đây chỉ 1 ảnh), và hình dạng tin của lượt khớp
-  từng byte với lịch sử ở lượt sau để router trúng cache phần ảnh.
+  từng byte với lịch sử ở lượt sau để router trúng cache phần ảnh. Lượt gồm nhiều tin (ảnh A kèm một
+  yêu cầu, ảnh B kèm yêu cầu khác) có dòng nhắc trả lời đủ mọi tin ở cuối lượt: thiếu nó model chỉ đáp tin
+  cuối (đo model thật 0/2, có dòng nhắc 3/3).
 - **Lịch sử gửi model là cửa sổ NEO**: mọi tin từ một mốc tới nay, mốc dời theo bậc (quá 2N tin thì về
   còn N, ngay trước bước tóm tắt), thay vì N tin mới nhất. Cửa sổ trượt đổi đầu request mỗi lượt nên router
   không trúng cache phần lịch sử (đo: nối thêm trúng 85% cả ảnh, trượt còn 2.688 token); giờ chỉ trượt
@@ -40,7 +42,7 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   `image_descriptions` và 3 dòng cấu hình model phụ trong DB (gồm cả API key - không để khóa mồ côi).
 - **PDF quét chép bằng model chính, song song có thử lại**: ảnh từng trang gửi cho model chính (bỏ model
   phụ), 8 trang cùng lúc (chỉnh được, tối đa 16) theo đường ống - render trang sau trong lúc đọc trang trước
-  (đo 5 trang A4: tuần tự 118 giây, song song 24 giây). Trang lỗi tạm (siết nhịp, 5xx, hết giờ, mạng) thử
+  (đo 5 trang A4: tuần tự 118 giây, song song 24 giây; 20 trang có 3 trang lỗi tạm: đủ 20/20 trong 35 giây). Trang lỗi tạm (siết nhịp, 5xx, hết giờ, mạng) thử
   lại tối đa 2 lần, bị siết nhịp thì tự giảm song song; bản bị cắt đọc lại với trần gấp đôi; trang vẫn hỏng
   thì không lưu, lần hỏi sau đọc lại đúng trang đó. Bỏ hai tool `read_image` và `chep_chu_anh`: model chính
   đã thấy ảnh trong lượt; luật chép nguyên văn (theo nét, đánh dấu (?) chữ không chắc) giữ nguyên.
@@ -52,10 +54,10 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   mới 6/6). Tin gốc chốt lúc nhận và lưu cột riêng `messages.trich_dan`; thẻ trích dẫn có cả
   trong bản tóm tắt hội thoại. Người viết tin gốc ngoài danh sách cho phép được ghi rõ "chưa xác
   minh" (tính theo allowlist hiện tại). Trả lời một tệp/ảnh/video cũ rồi nhờ "tóm tắt cái này"
-  thì `doc_file`, `read_image`, `nghe_noi_dung` mặc định chọn đúng mục của tin được trả lời thay vì
+  thì `doc_file`, `nghe_noi_dung` mặc định chọn đúng mục của tin được trả lời thay vì
   mục mới nhất; `verbatim_note` lưu được nguyên văn cả tin đang được trả lời (`tin_duoc_tra_loi`).
   Mọi trường của khối trích dẫn do client người trả lời tự khai, nên tin gốc có trong lịch sử thì
-  người viết, giờ, nội dung lấy từ lịch sử; giờ khai vô lý bị bỏ. Tool đọc tệp / nghe / xem ảnh chọn
+  người viết, giờ, nội dung lấy từ lịch sử; giờ khai vô lý bị bỏ. Tool đọc tệp / nghe chọn
   mục của tin được trả lời bằng số 0 (model luôn điền số nên phải có giá trị tường minh), tra THẲNG tệp/ảnh của tin
   được trả lời (kể cả ngoài danh sách gần đây); tệp đó đã hết hạn lưu thì báo hết hạn chứ không đọc tệp
   mới nhất thay vào. `verbatim_note` bóc thẻ đính kèm khi lưu tin được trả lời, lưu được cả tin của

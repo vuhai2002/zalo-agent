@@ -91,6 +91,9 @@ export function dungEvalEnv(): KetQuaDungEnv {
     // (tra web rồi tổng hợp), vì các tool đắt thời gian như vẽ ảnh đều bị tắt
     // trong bộ case.
     LLM_TURN_TIMEOUT_MS: "180000",
+    // Cửa sổ lịch sử như production khi người chạy truyền vào (prod 25): `setupTestEnv` ép 20 cho test, mà
+    // cửa sổ neo dời mốc theo N - đo ca nhiều lịch sử bằng N khác prod là đo một hệ thống khác
+    ...(process.env.HISTORY_CONTEXT_LIMIT ? { HISTORY_CONTEXT_LIMIT: process.env.HISTORY_CONTEXT_LIMIT } : {}),
   });
 
   return {

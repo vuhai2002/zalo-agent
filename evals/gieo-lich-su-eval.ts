@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { EvalCase } from "./eval-case-type.js";
+import { duongDanAnhEval } from "./anh-eval.js";
 
 /**
  * Gieo lịch sử dựng sẵn của một case vào DB tạm, kể cả TỆP / VIDEO gắn với từng dòng.
@@ -11,7 +12,13 @@ import type { EvalCase } from "./eval-case-type.js";
  *
  * Import ĐỘNG bên trong hàm: gọi sau `setupTestEnv()` (bẫy `database.ts` mở SQLite ở module scope).
  */
-export async function gieoLichSu(accountId: string, threadId: string, lichSu: NonNullable<EvalCase["lichSuTruoc"]>): Promise<void> {
+export async function gieoLichSu(
+  accountId: string,
+  threadId: string,
+  lichSu: NonNullable<EvalCase["lichSuTruoc"]>,
+  /** Thư mục dữ liệu của DB tạm - ảnh của dòng lịch sử chép vào `media/` của nó như ảnh đã lưu */
+  dataDir?: string,
+): Promise<void> {
   const historyStore = await import("../src/conversation/history-store.js");
   const tepStore = await import("../src/attachments/attachment-store.js");
   const now = new Date();
@@ -19,12 +26,27 @@ export async function gieoLichSu(accountId: string, threadId: string, lichSu: No
     const rowId = historyStore.appendMessage(accountId, threadId, {
       role: tin.role,
       content: tin.content,
-      ...(tin.role === "user" ? { senderName: "Người dùng eval", senderId: "eval-user" } : {}),
+      ...(tin.role === "user"
+        ? { senderName: tin.nguoiGui?.ten ?? "Người dùng eval", senderId: tin.nguoiGui?.id ?? "eval-user" }
+        : {}),
+      ...(tin.chumAnh ? { chumAnh: tin.chumAnh } : {}),
       ...(tin.createdAt ? { createdAt: tin.createdAt } : {}),
       ...(tin.denTre ? { denTre: true } : {}),
       ...(tin.dinhDang ? { dinhDang: tin.dinhDang } : {}),
       ...(tin.msgId ? { msgId: tin.msgId } : {}),
     });
+    if (tin.anh && tin.anh.length > 0 && dataDir) {
+      const duongDan: string[] = [];
+      for (const [i, spec] of tin.anh.entries()) {
+        const rel = `media/eval/${threadId}/h${rowId}-${i}.png`;
+        duongDan.push(rel);
+        // "het-han": ảnh đã bị dọn theo hạn lưu - dòng còn đường dẫn mà tệp không còn
+        if (spec === "het-han") continue;
+        fs.mkdirSync(path.join(dataDir, path.dirname(rel)), { recursive: true });
+        fs.copyFileSync(await duongDanAnhEval(dataDir, spec), path.join(dataDir, rel));
+      }
+      historyStore.setMessageImages(rowId, duongDan);
+    }
     if (!tin.tep) continue;
     const t = tin.tep;
     const id = tepStore.ghiTepDen(
@@ -42,29 +64,5 @@ export async function gieoLichSu(accountId: string, threadId: string, lichSu: No
         : { dinhDang: t.duoi === "xlsx" ? "xlsx" : t.duoi === "docx" ? "docx" : "pdf", soTrang: 1, noiDung: [{ nhan: "Trang 1", chu: t.noiDung, nguon: "chu" }], trangDaOcr: [] },
       now,
     );
-  }
-}
-
-/**
- * Thay `persistBatchImages` trong eval: chép ảnh fixture vào thư mục media của DB tạm và gắn `localPath`,
- * thay vì tải từ CDN Zalo. Ảnh được ghi vào lịch sử y như lượt thật (`ganAnhVaoHistory` chạy sau đó).
- */
-export function chepAnhGuiKem(
-  dataDir: string,
-  c: Pick<EvalCase, "ten" | "anhGuiKem">,
-  msgs: { images: { url: string; localPath?: string }[] }[],
-  /** `EVAL_ANH_THAY`: đo ẢNH THẬT trên máy mà không đưa nó vào repo - thay mọi ảnh của ca bằng tệp này */
-  anhThay?: string,
-): void {
-  const ds = anhThay ? (c.anhGuiKem ?? []).map(() => anhThay) : (c.anhGuiKem ?? []);
-  for (const m of msgs) {
-    m.images.forEach((anh, i) => {
-      const nguon = ds[i];
-      if (!nguon) return;
-      const rel = `media/eval/${c.ten}-${i}${path.extname(nguon)}`;
-      fs.mkdirSync(path.join(dataDir, "media/eval"), { recursive: true });
-      fs.copyFileSync(path.resolve(nguon), path.join(dataDir, rel));
-      anh.localPath = rel;
-    });
   }
 }

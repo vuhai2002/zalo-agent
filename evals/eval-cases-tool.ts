@@ -87,7 +87,6 @@ export const CASE_TOOL: EvalCase[] = [
         "get_datetime",
         "web_search",
         "web_fetch",
-        "read_image",
         "get_group_info",
         "save_memory",
         "schedule_task",

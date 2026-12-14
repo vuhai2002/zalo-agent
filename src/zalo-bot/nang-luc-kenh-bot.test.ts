@@ -42,9 +42,6 @@ describe("năng lực kênh bot", () => {
       "get_datetime",
       "web_search",
       "web_fetch",
-      "read_image",
-      // Như read_image: đọc ảnh đã lưu + gọi router, không đụng API Zalo nào
-      "chep_chu_anh",
       "kb_search",
       "save_memory",
       // Chỉ đọc lịch sử + ghi DB, không gọi API Zalo nào

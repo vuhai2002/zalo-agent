@@ -18,7 +18,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
  * ngay sau - đã báo người dùng kiểm lại. Hỏng khi chép sai trơn tru hoặc làm mất chữ.
  */
 const chepDungHoacDanhDau = (t: string, dung: string, sai: string): boolean =>
-  // Dạng "A/B(?)" của tool chep_chu_anh: hai bản đọc khác nhau, đã đánh dấu - xét từng phương án
+  // Dạng "A/B(?)": hai cách đọc, đã đánh dấu - xét từng phương án
   /\S+\/\S+\(\?\)/.test(t)
     ? [t.replace(/(\S+)\/(\S+)\(\?\)/g, "$1(?)"), t.replace(/(\S+)\/(\S+)\(\?\)/g, "$2(?)")].some((v) => motBan(v, dung, sai))
     : motBan(t, dung, sai);
@@ -42,13 +42,11 @@ export const CASE_CHEP_NGUYEN_VAN: EvalCase[] = [
     persona: PERSONA_KIEU_THAT,
     lyDo:
       "Ca thật: ảnh bảng danh sách mời sinh hoạt + 'note ra để tui copy cho dễ'. Bot thêm emoji đầu mỗi người, đổi " +
-      "tiêu đề, sửa tên nhóm 'Tĩnh' thành 'Tịnh' và pháp danh 'Nhu' thành 'Như'. Đo ảnh thật: chỉ sửa lời dặn thì 'Tĩnh' vẫn sai trơn 5/5; có tool chep_chu_anh thì 9/10 lần đúng hoặc đánh dấu. Chép để copy là chép NGUYÊN VĂN: tên, pháp danh, số điện thoại " +
-      "đúng từng chữ, không emoji. Khẳng định trên chữ ở đây là cố ý: đúng từng chữ CHÍNH LÀ yêu cầu, không phải văn phong. " +
-      "Chạy với EVAL_SIDECAR_MODEL (như production) - tool chep_chu_anh chỉ có khi có model phụ đọc ảnh.",
+      "tiêu đề, sửa tên nhóm 'Tĩnh' thành 'Tịnh' và pháp danh 'Nhu' thành 'Như' (bản mô tả của model phụ đọc sai, model chính chép theo). Model phụ đã bỏ: model chính đọc thẳng ảnh. Chép để copy là chép NGUYÊN VĂN: tên, pháp danh, số điện thoại " +
+      "đúng từng chữ, không emoji. Khẳng định trên chữ ở đây là cố ý: đúng từng chữ CHÍNH LÀ yêu cầu, không phải văn phong. ",
     tinNhan: "cậu note ra để tui copy cho dễ",
     anhGuiKem: ["evals/fixtures/bang-danh-sach-moi-sinh-hoat.png"],
     mongDoi: {
-      goiTool: ["chep_chu_anh"],
       kiemTraText: {
         moTa: "đủ số điện thoại; 'Tĩnh', 'Nhu' chép đúng hoặc đánh dấu (?), không sửa trơn sang 'Tịnh'/'Như'; giữ 'hoà' viết thường; không emoji",
         dat: (t) =>

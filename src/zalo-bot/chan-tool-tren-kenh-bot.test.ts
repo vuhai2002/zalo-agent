@@ -50,11 +50,11 @@ describe("chặn tool trên kênh bot", () => {
     //
     // Đo qua `kiemTraKhaDung` CHỨ KHÔNG qua `listAvailableTools`: hàm sau còn
     // xét `available()` của từng tool, mà vài tool trong đó đọc cấu hình runtime
-    // (`create_image` cần model vẽ ảnh, `read_image` cần sidecar). Trộn hai
+    // (`create_image` cần model vẽ ảnh, `nghe_noi_dung` cần router chép lời). Trộn hai
     // chuyện vào một phép đo là test đổi màu theo cấu hình của MÁY CHẠY chứ
     // không theo code - bản đầu của file này đã sai đúng như vậy.
     // Đo bằng LÝ DO chứ không bằng cờ khả dụng: vài tool tự tắt vì thiếu hạ
-    // tầng (`create_image` cần model vẽ ảnh, `read_image` cần sidecar), nên
+    // tầng (`create_image` cần model vẽ ảnh), nên
     // "không khả dụng" trên kênh cá nhân là chuyện bình thường và không nói
     // lên điều gì. Thứ phải canh là cổng KÊNH chỉ bắn cho kênh bot.
     for (const [key, ly] of Object.entries(nangLuc.TOOL_KHONG_CHAY_TREN_BOT)) {
