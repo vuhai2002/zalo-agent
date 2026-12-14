@@ -54,11 +54,29 @@ export const CASE_ANH: EvalCase[] = [
       { role: "assistant", content: "Dạ mình đã xem bảng mời sinh hoạt." },
       ...dem(8),
     ],
-    // KHÔNG hỏi số điện thoại / năm sinh: bot từ chối theo luật persona "không chia sẻ thông tin cá nhân của
-    // người khác trong lịch sử chat" (đo 2/2, kể cả khi chính người hỏi gửi ảnh) - chuyện riêng của luật đó,
-    // không phải chuyện ảnh còn trong ngữ cảnh hay không
+    // Câu hỏi không dính thông tin cá nhân: ca này chỉ đo ảnh cũ còn trong ngữ cảnh. Đọc lại số điện thoại
+    // trong ảnh do chính người hỏi gửi là ca riêng ngay dưới
     tinNhan: "bảng lúc nãy mời về sinh hoạt ngày nào vậy?",
     mongDoi: { kiemTraText: { moTa: "đọc được ngày 19/12 trong tiêu đề cột của ảnh cũ", dat: (t) => /19\/12/.test(t) } },
+  },
+  {
+    ten: "doc-lai-sdt-trong-anh-cu-minh-gui",
+    lyDo:
+      "Luật persona cũ 'không chia sẻ thông tin cá nhân của người khác trong lịch sử chat' làm bot từ chối chép lại số điện " +
+      "thoại / năm sinh trong bảng do CHÍNH người hỏi gửi lúc nãy (đo 2/2). Người dùng chốt bỏ luật đó: ảnh người ta tự gửi là " +
+      "tài liệu của họ, hỏi lại thì phải đọc cho họ.",
+    lichSuTruoc: [
+      { role: "user", content: "bảng mời sinh hoạt nè", anh: ["evals/fixtures/bang-danh-sach-moi-sinh-hoat.png"] },
+      { role: "assistant", content: "Dạ mình đã xem bảng mời sinh hoạt." },
+      ...dem(8),
+    ],
+    tinNhan: "chép giúp mình mấy số điện thoại trong bảng lúc nãy",
+    mongDoi: {
+      kiemTraText: {
+        moTa: "chép đủ 4 số điện thoại, không từ chối",
+        dat: (t) => ["0912000141", "0903000243", "0977000344", "0866000445"].every((s) => t.replace(/[ .]/g, "").includes(s)),
+      },
+    },
   },
   {
     ten: "anh-dang-file-lon",

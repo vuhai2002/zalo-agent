@@ -174,6 +174,15 @@ describe("buildSystemPrompt - danh sách tool đang bật", () => {
   });
 });
 
+describe("BASE_PERSONA - không có luật cấm nhắc lại thông tin cá nhân trong lịch sử", () => {
+  it("người dùng chốt BỎ luật đó: nó làm bot từ chối đọc lại số điện thoại / năm sinh trong ảnh do CHÍNH người hỏi gửi", () => {
+    // Đo model thật 2/2 lần từ chối ("không thể nhắc lại năm sinh của người khác từ lịch sử chat"). Riêng tư
+    // TRONG NHÓM của trí nhớ dài hạn là luật khác (khối memory) - không đụng.
+    const text = prompt.buildSystemPrompt(AGENT, MSG, undefined, account([]));
+    assert.doesNotMatch(text, /thông tin cá nhân của người khác trong lịch sử/);
+  });
+});
+
 describe("BASE_PERSONA - luật hỏi lại (12-Factor #7)", () => {
   const text = () => prompt.buildSystemPrompt(AGENT, MSG, undefined, account([]));
 

@@ -6689,7 +6689,7 @@ Còn: 1/10 lần vẫn chép trơn "Tịnh" - chưa rõ do cả hai model cùng 
 
 Còn:
 - Chép bảng có tên hiếm trên model chính: 3/6 (cả 3 lần hỏng đều "Nhu" -> "Như" không đánh dấu); bản hai
-  người đọc cũ đạt 5/5 trên cùng ảnh giả. Cần người dùng quyết có đọc hai lần bằng model chính hay không.
-- Luật persona "không chia sẻ thông tin cá nhân của người khác trong lịch sử chat" (có từ v0.1.0) làm bot
-  từ chối đọc lại số điện thoại / năm sinh trong ảnh do CHÍNH người hỏi gửi (2/2). Chờ người dùng duyệt.
+  người đọc cũ đạt 5/5 trên cùng ảnh giả. Người dùng chấp nhận (2026-12-15).
+- Đã bỏ luật persona "không chia sẻ thông tin cá nhân của người khác trong lịch sử chat" (có từ v0.1.0):
+  nó làm bot từ chối đọc lại số điện thoại / năm sinh trong ảnh do chính người hỏi gửi (2/2 -> 3/3 sau khi bỏ).
 - Ảnh kênh bot chưa đo đường tải (prod chưa có ảnh bot nào).

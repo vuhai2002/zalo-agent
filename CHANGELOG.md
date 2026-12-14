@@ -157,6 +157,10 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 
 ### Thay đổi
 
+- **Bot đọc lại thông tin trong ảnh, tệp người dùng tự gửi**: bỏ luật persona "không chia sẻ thông tin cá
+  nhân của người khác trong lịch sử chat". Luật đó làm bot từ chối chép lại số điện thoại, năm sinh trong
+  bảng do chính người hỏi gửi lúc nãy (đo model thật: trước từ chối 2/2, sau chép đủ 3/3). Luật riêng tư
+  của trí nhớ dài hạn trong nhóm giữ nguyên.
 - **Log ghi số token của model đọc ảnh** (mô tả ảnh, trả lời về ảnh, chép trang PDF quét):
   trước đây sidecar không xin số token khi stream nên chi phí phần này không thấy ở đâu.
 - **Cần Node >= 24** (unpdf 2.x). Thêm phụ thuộc `@napi-rs/canvas` (render trang PDF,
