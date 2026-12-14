@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 // Module thuần (chỉ import type) - không chạm env/DB nên import tĩnh được
-import {
-  collectImagesWithinBudget,
-  historyToModelMessages,
-  senderTrustFrom,
-} from "./history-to-model-messages.js";
+import { historyToModelMessages, senderTrustFrom } from "./history-to-model-messages.js";
 import type { StoredMessage } from "../conversation/history-store.js";
 
 /**
@@ -143,75 +139,28 @@ describe("history-to-model-messages", () => {
     assert.match(textPart!.text!, /Hải: xem ảnh này \[gửi kèm 1 ảnh\]$/);
   });
 
-  it("chế độ describe (keepPixels=false): thay pixel bằng text mô tả, KHÔNG gọi loader ảnh", () => {
-    let loaderCalls = 0;
-    const out = historyToModelMessages(
-      [userMsg("vé số [gửi kèm 1 ảnh]", ["media/a/t/ve-0.jpg"])],
-      3,
-      () => {
-        loaderCalls++;
-        return fakeLoader("x");
-      },
-      TZ,
-      { describe: (relPath) => `vé số Đà Lạt, số 123456 (${relPath})`, keepPixels: false },
-    );
+  it("có kế hoạch ảnh: chỉ ảnh mang trạng thái pixel được đính, bỏ qua trần số tấm", () => {
+    const keHoach = new Map([
+      ["media/a/t/1-0.jpg", "ngoai-ngan-sach" as const],
+      ["media/a/t/2-0.jpg", "pixel" as const],
+    ]);
+    const out = historyToModelMessages([userMsg("1 [gửi kèm 1 ảnh]", ["media/a/t/1-0.jpg"]), userMsg("2 [gửi kèm 1 ảnh]", ["media/a/t/2-0.jpg"])], 0, fakeLoader, TZ, { keHoach });
+    assert.equal(typeof out[0]!.content, "string", "ảnh ngoài ngân sách: chỉ còn thẻ chữ");
+    assert.deepEqual(imagePartsOf(out[1]!), ["b64:media/a/t/2-0.jpg"]);
+  });
 
+  it("tin trả lời một tin có ảnh: ảnh gốc đứng trước dòng tin, kèm chữ dẫn", () => {
+    const traLoi: StoredMessage = {
+      ...userMsg("ảnh này là gì"),
+      trichDan: { msgIdGoc: "g1", nguoiId: "u", ten: "Hải", chu: "", ts: null, laBot: false, idTinGoc: 7 },
+    };
+    const out = historyToModelMessages([traLoi], 0, fakeLoader, TZ, {
+      keHoach: new Map([["media/a/t/goc.jpg", "pixel" as const]]),
+      anhTinGoc: (td) => (td.idTinGoc === 7 ? ["media/a/t/goc.jpg"] : []),
+    });
     const content = out[0]!.content as { type: string; text?: string }[];
-    assert.equal(loaderCalls, 0, "describe mode không được nạp pixel");
-    assert.equal(content.filter((p) => p.type === "file").length, 0);
-    assert.match(content[0]!.text!, /^\[Máy đọc ảnh phụ mô tả ảnh đính kèm \(có thể đọc sai dấu ở tên riêng, chữ hiếm\): vé số Đà Lạt, số 123456/);
-  });
-
-  it("chế độ describe: ảnh chưa có mô tả rơi về text thuần sẵn có", () => {
-    const out = historyToModelMessages(
-      [userMsg("cũ [gửi kèm 1 ảnh]", ["media/a/t/cu-0.jpg"])],
-      3,
-      fakeLoader,
-      TZ,
-      { describe: () => null, keepPixels: false },
-    );
-    assert.equal(typeof out[0]!.content, "string");
-    assert.match(String(out[0]!.content), /gửi kèm 1 ảnh/);
-  });
-
-  it("chế độ hybrid (keepPixels=true): CẢ pixel LẪN mô tả cùng vào content", () => {
-    const out = historyToModelMessages(
-      [userMsg("vé [gửi kèm 1 ảnh]", ["media/a/t/hy-0.jpg"])],
-      3,
-      fakeLoader,
-      TZ,
-      { describe: () => "vé số Đà Lạt 654321", keepPixels: true },
-    );
-
-    const content = out[0]!.content as { type: string; text?: string; data?: string }[];
-    assert.deepEqual(imagePartsOf(out[0]!), ["b64:media/a/t/hy-0.jpg"], "pixel phải còn");
-    assert.ok(
-      content.some((p) => p.type === "text" && /Máy đọc ảnh phụ mô tả ảnh đính kèm \(có thể đọc sai dấu ở tên riêng, chữ hiếm\): vé số Đà Lạt 654321/.test(p.text!)),
-      "mô tả phải kèm theo",
-    );
-  });
-
-  it("chế độ hybrid: chưa có mô tả thì vẫn còn pixel (thành viên vision không bị thiệt)", () => {
-    const out = historyToModelMessages(
-      [userMsg("vé [gửi kèm 1 ảnh]", ["media/a/t/hy-1.jpg"])],
-      3,
-      fakeLoader,
-      TZ,
-      { describe: () => null, keepPixels: true },
-    );
-    assert.deepEqual(imagePartsOf(out[0]!), ["b64:media/a/t/hy-1.jpg"]);
-  });
-
-  it("collectImagesWithinBudget trả đúng các ảnh sẽ vào context theo ngân sách", () => {
-    const history = [
-      userMsg("1", ["media/a/t/1-0.jpg"]),
-      userMsg("2", ["media/a/t/2-0.jpg", "media/a/t/2-1.jpg"]),
-      userMsg("3", ["media/a/t/3-0.jpg"]),
-    ];
-    const paths = collectImagesWithinBudget(history, 2);
-    // Ưu tiên tin mới: ảnh của tin 3 + 1 ảnh đầu của tin 2
-    assert.deepEqual(paths.sort(), ["media/a/t/2-0.jpg", "media/a/t/3-0.jpg"]);
-    assert.deepEqual(collectImagesWithinBudget(history, 0), []);
+    assert.deepEqual(content.map((p) => p.type), ["text", "file", "text"]);
+    assert.match(content[0]!.text!, /ảnh của tin đang được trả lời/);
   });
 });
 

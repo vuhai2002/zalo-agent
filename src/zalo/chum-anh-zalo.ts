@@ -32,3 +32,26 @@ export function docChumAnh(p: Record<string, unknown>): ChumAnh | undefined {
 export function nhanViTriTrongChum(c: ChumAnh): string {
   return `${c.viTri + 1}/${c.tong}`;
 }
+
+/**
+ * Xếp các tấm của cùng một chùm theo vị trí người gửi sắp, đặt cả chùm ở chỗ tấm đầu tiên tới; tin
+ * không thuộc chùm giữ nguyên chỗ. Ổn định và tất định: CÙNG hàm cho dòng lịch sử lẫn tin của lượt
+ * hiện tại, để lượt sau dựng lại đúng thứ tự lượt này đã gửi model (khớp tiền tố cache).
+ */
+export function xepChumTheoViTri<T extends { chumAnh?: ChumAnh }>(ds: T[]): T[] {
+  const theoChum = new Map<string, T[]>();
+  for (const m of ds) if (m.chumAnh) theoChum.set(m.chumAnh.id, [...(theoChum.get(m.chumAnh.id) ?? []), m]);
+  if (theoChum.size === 0) return ds;
+  const daXep = new Set<string>();
+  const ra: T[] = [];
+  for (const m of ds) {
+    if (!m.chumAnh) {
+      ra.push(m);
+      continue;
+    }
+    if (daXep.has(m.chumAnh.id)) continue;
+    daXep.add(m.chumAnh.id);
+    ra.push(...[...theoChum.get(m.chumAnh.id)!].sort((a, b) => a.chumAnh!.viTri - b.chumAnh!.viTri));
+  }
+  return ra;
+}

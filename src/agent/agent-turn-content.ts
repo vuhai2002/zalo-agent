@@ -1,93 +1,92 @@
 import type { ModelMessage, UserContent } from "ai";
-import { isSidecarConfigured } from "../config/runtime-vision-settings.js";
-import type { StoredMessage } from "../conversation/history-store.js";
-import { getImageDescription } from "../conversation/image-description-store.js";
-import { loadStoredImage } from "../conversation/media-store.js";
-import { downloadImageAsBase64 } from "../shared/download-image.js";
-import type { ParsedMessage } from "../zalo/zalo-message-parser.js";
-import {
-  collectImagesWithinBudget,
-  historyToModelMessages,
-  senderTrustFrom,
-  type HistoryImageRendering,
-} from "./history-to-model-messages.js";
+import { docTinTheoId, type StoredMessage } from "../conversation/history-store.js";
+import { imagePathsOf, loadStoredImage, tokenAnhDaLuu } from "../conversation/media-store.js";
+import { describeForHistory, type ParsedMessage } from "../zalo/zalo-message-parser.js";
+import { kieuChoChuDaCat } from "../zalo/kieu-chu-zalo.js";
+import { xepChumTheoViTri } from "../zalo/chum-anh-zalo.js";
+import { historyToModelMessages, senderTrustFrom } from "./history-to-model-messages.js";
+import { phanCuaTinNguoiDung, type DongCanDung } from "./phan-cua-tin-nguoi-dung.js";
+import { lapKeHoachAnh, type TraAnhTinGoc, type TrangThaiAnh } from "./ke-hoach-anh-cua-luot.js";
 import type { ModelOverride } from "./llm-provider.js";
 import type { TinCayTacGia } from "./reply-quote-line.js";
 import { classifyModelVision } from "./model-vision-detection.js";
 import { nganSachAnToan } from "./token-estimate.js";
 import { catNguCanhTheoNganSach, type KetQuaCat } from "./trim-context-to-budget.js";
-import { describeImage, ensureDescriptionsFor } from "./vision-sidecar.js";
-
 import { botTimeZone, getTuning } from "../config/runtime-tuning-settings.js";
-import { dongTinCuaLuot } from "./batch-to-user-lines.js";
 import { loiNhacSauGianDoan, loiNhacTraLoiTre } from "./loi-nhac-tra-loi-tre.js";
 
 /**
- * Dựng input cho 1 lượt agent theo 4 chế độ ảnh (mô hình auto|native|text của
- * Hermes, thêm blind khi không có sidecar và hybrid cho combo của 9Router):
+ * Dựng input cho 1 lượt agent. Ảnh chỉ còn HAI chế độ (người dùng chốt 2026-12-14: bỏ hẳn model phụ
+ * mô tả ảnh, model chính đọc được ảnh thì chỉ gửi ảnh + prompt):
  *
- * - native:   model chính đọc được ảnh - đính pixel như trước giờ.
- * - describe: model chính KHÔNG đọc được ảnh nhưng có sidecar - thay pixel
- *             bằng text mô tả (sidecar mô tả 1 lần, cache DB).
- * - hybrid:   model là COMBO trộn thành viên có/không vision - đính CẢ pixel
- *             LẪN mô tả: thành viên vision thấy pixel, lượt rơi vào thành viên
- *             mù (fallback, hoặc ảnh history không kích hoạt auto-switch của
- *             router) bị lột pixel nhưng mô tả text sống sót.
- * - blind:    không đọc được ảnh, không có sidecar - bỏ ảnh, chèn ghi chú để
- *             bot nói thật thay vì im lặng hoặc bịa.
+ * - native: model chính đọc pixel.
+ * - blind:  model chính KHÔNG đọc được ảnh (router khai vision=false, hoặc provider vừa từ chối ảnh) -
+ *           bỏ ảnh, chèn ghi chú để bot nói thật thay vì im lặng hoặc bịa.
+ *
+ * Bỏ chế độ mô tả vì đo trên ảnh thật (ca 12/12): model phụ mô tả tốn 12-17s TRƯỚC mỗi lượt có ảnh
+ * mới, và bản mô tả đọc sai tên riêng còn dắt model chính chép theo. Router khai mọi model GPT đọc
+ * được ảnh, prod 18/18 lượt do một model vision trả lời.
  */
-
-export type ImageContextMode = "native" | "describe" | "hybrid" | "blind";
+export type ImageContextMode = "native" | "blind";
 
 export async function resolveImageContextMode(override?: ModelOverride): Promise<ImageContextMode> {
-  const kind = await classifyModelVision(override);
-  const sidecar = isSidecarConfigured();
-  switch (kind) {
-    case "no-vision":
-      return sidecar ? "describe" : "blind";
-    case "combo":
-      // Không có sidecar thì hybrid không làm được gì hơn native - router
-      // auto-switch vẫn tự đẩy thành viên vision lên đầu khi lượt có ảnh
-      return sidecar ? "hybrid" : "native";
-    default:
-      // vision + unknown: lạc quan như hành vi cũ
-      return "native";
-  }
+  // vision / combo / unknown: lạc quan, đính pixel (provider từ chối thì agent-loop lùi về blind)
+  return (await classifyModelVision(override)) === "no-vision" ? "blind" : "native";
 }
 
 const blindImageNote = (count: number): string =>
   `[Người dùng gửi kèm ${count} ảnh nhưng bạn KHÔNG xem được ảnh trực tiếp - ` +
   "nói thật điều đó và nhờ họ mô tả bằng chữ nếu cần nội dung ảnh để trả lời.]";
 
-const DESCRIBE_FAILED_NOTE =
-  "[Có ảnh đính kèm nhưng hệ thống đọc ảnh đang trục trặc, chưa mô tả được - " +
-  "nói thật với người dùng nếu cần nội dung ảnh để trả lời.]";
+/**
+ * Tin của lượt -> ĐÚNG hình dạng dòng lịch sử mà chính tin này sẽ có ở lượt sau: nội dung như
+ * `ghiTinDenVaoHistory` ghi (và như chép lời tin thoại ghi lại - cùng `describeForHistory`), ảnh là
+ * các đường dẫn đã lưu, định dạng cắt theo chữ như lúc ghi. Lệch một byte là tiền tố request của lượt
+ * sau khác lượt này và router trượt cache đúng phần đắt nhất (chùm ảnh vừa gửi).
+ */
+export function dongTuTinLuot(m: ParsedMessage): DongCanDung {
+  const anhHong = m.images.flatMap((i) => (!i.localPath && i.loi ? [i.loi] : []));
+  return {
+    ...(m.historyRowId !== undefined ? { id: m.historyRowId } : {}),
+    role: "user",
+    content: describeForHistory(m),
+    senderName: m.senderName,
+    senderId: m.senderId,
+    images: imagePathsOf(m.images),
+    createdAt: m.sentAt,
+    ...(m.denTre === true ? { denTre: true } : {}),
+    ...(m.dinhDang ? { dinhDang: kieuChoChuDaCat(m.dinhDang, m.text) } : {}),
+    ...(m.trichDan ? { trichDan: m.trichDan } : {}),
+    ...(m.chumAnh ? { chumAnh: m.chumAnh } : {}),
+    ...(anhHong.length > 0 ? { anhHong } : {}),
+  };
+}
 
-function historyRendering(imageMode: ImageContextMode): HistoryImageRendering | undefined {
-  if (imageMode === "describe") return { describe: getImageDescription, keepPixels: false };
-  if (imageMode === "hybrid") return { describe: getImageDescription, keepPixels: true };
-  return undefined;
+/** Ảnh đã lưu của tin GỐC mà một tin trả lời trỏ tới - tra thẳng dòng tin gốc, kể cả ngoài cửa sổ lịch sử */
+function taoTraAnhTinGoc(accountId: string, threadId: string): TraAnhTinGoc {
+  return (td) => (td.idTinGoc !== undefined ? (docTinTheoId(accountId, threadId, td.idTinGoc)?.images ?? []) : []);
 }
 
 /**
- * History + batch hiện tại -> messages hoàn chỉnh cho generateText, ảnh đã xử
- * lý đúng chế độ. Trả kèm imageMode để agent-loop ghi log chẩn đoán được.
- *
- * @param forceMode ép chế độ thay vì tự phát hiện - đường reactive fallback:
- * lượt native bị provider từ chối ảnh (4xx) thì agent-loop dựng lại input ở
- * describe/blind rồi thử lại, không đợi cache detect hết hạn.
+ * Ngân sách TOKEN dành cho ảnh của một request: một phần ngân sách an toàn của cửa sổ model. 0 = không
+ * giới hạn (caller truyền trần 0 tường minh), khi đó chỉ còn trần số tấm lịch sử.
+ */
+function nganSachAnhCua(tranToken: number): number {
+  return tranToken > 0 ? Math.floor((nganSachAnToan(tranToken) * getTuning("IMAGE_CONTEXT_BUDGET_PERCENT")) / 100) : 0;
+}
+
+/**
+ * @param forceMode ép chế độ thay vì tự phát hiện - đường reactive fallback: lượt native bị provider
+ * từ chối ảnh (4xx) thì agent-loop dựng lại input ở blind rồi thử lại, không đợi cache detect hết hạn.
  */
 export async function buildTurnMessages(params: {
   history: StoredMessage[];
   batch: ParsedMessage[];
-  /**
-   * id các dòng lịch sử KHÔNG thuộc lượt này - tin đang chờ trong hàng gộp.
-   * Xem `AgentTurnParams.layIdDangCho`.
-   */
+  /** id các dòng lịch sử KHÔNG thuộc lượt này - tin đang chờ trong hàng gộp. Xem `AgentTurnParams.layIdDangCho`. */
   idBoQua?: number[];
   /**
-   * Trần SỐ TIN lịch sử SAU KHI lọc. Caller phải đọc dư từ DB (dư đúng bằng số
-   * dòng sắp bị lọc) rồi truyền trần thật vào đây; bỏ trống hoặc 0 = không cắt.
+   * Trần SỐ TIN lịch sử SAU KHI lọc. Caller phải đọc dư từ DB (dư đúng bằng số dòng sắp bị lọc) rồi
+   * truyền trần thật vào đây; bỏ trống hoặc 0 = không cắt.
    */
   tranLichSu?: number;
   override?: ModelOverride;
@@ -95,104 +94,96 @@ export async function buildTurnMessages(params: {
   /** Có thì tin của người ngoài danh sách bị gắn nhãn chưa xác minh trong history */
   allowlist?: { mode: "all" | "list"; userIds: string[] };
   /**
-   * Trần token phần input - CỬA SỔ của model, không phải ngân sách đã trừ hao
-   * (hàm tự trừ qua `nganSachAnToan`).
-   *
-   * BẮT BUỘC, không optional: để optional với mặc định 0 thì quên truyền nghĩa
-   * là tắt ngân sách một cách âm thầm - đúng lỗi đã dính ở đường dựng lại input
-   * sau khi provider từ chối ảnh. Không muốn giới hạn thì truyền 0 tường minh.
+   * Trần token phần input - CỬA SỔ của model, không phải ngân sách đã trừ hao (hàm tự trừ qua
+   * `nganSachAnToan`). BẮT BUỘC: để optional với mặc định 0 thì quên truyền là tắt ngân sách âm thầm -
+   * đúng lỗi đã dính ở đường dựng lại input sau khi provider từ chối ảnh. Không giới hạn thì truyền 0.
    */
   tranToken: number;
-  /**
-   * Bước mô tả trước các ảnh lịch sử sắp vào context. Có seam vì đường thật gọi
-   * sidecar qua mạng, mà bất biến cần ghim ở đây KHÔNG phải "mô tả đúng" - nó là
-   * "mô tả đúng DANH SÁCH ảnh mà phần render sẽ dùng".
-   *
-   * Bất biến đó từng vỡ và vỡ CÂM: bước mô tả chạy trên lịch sử chưa lọc còn
-   * phần render chạy trên bản đã lọc, nên ngân sách mô tả rơi vào ảnh của chính
-   * lượt này, ảnh cũ không bao giờ được mô tả, mà chế độ `describe` lại bỏ luôn
-   * pixel - dòng đó xuống model thành chữ trần, không dấu vết nào của tấm ảnh.
-   */
-  moTaTruoc?: typeof ensureDescriptionsFor;
 }): Promise<{
   messages: ModelMessage[];
   imageMode: ImageContextMode;
   /** null = không phải cắt gì. Có giá trị thì agent-loop ghi log cảnh báo. */
   daCat: KetQuaCat["daCat"];
+  /**
+   * Số tin user CUỐI mảng là tin của lượt này (mỗi tin của cụm một tin, như lịch sử). Mọi chỗ cần
+   * "câu hỏi" (vùng bảo vệ khỏi cắt, lượt chốt) lấy cả khối này, không lấy mỗi phần tử cuối.
+   */
+  soTinCuaLuot: number;
 }> {
   const imageMode = params.forceMode ?? (await resolveImageContextMode(params.override));
-  // blind: ngân sách ảnh history = 0, content tự rơi về text "[gửi kèm N ảnh]"
-  const imageLimit = imageMode === "blind" ? 0 : getTuning("HISTORY_IMAGE_CONTEXT_LIMIT");
+  const timeZone = botTimeZone();
+  const trust = params.allowlist ? senderTrustFrom(params.allowlist) : undefined;
+  const dau = params.batch[0];
+  const anhTinGoc = dau ? taoTraAnhTinGoc(dau.accountId, dau.threadId) : undefined;
 
-  // Lọc MỘT lần rồi dùng chung cho cả bước mô tả ảnh lẫn bước dựng tin. Hai bên
-  // chạy trên hai danh sách khác nhau là ngân sách ảnh rơi vào tấm này còn phần
-  // render lại cần tấm kia: ảnh cũ không bao giờ được mô tả, mà chế độ
-  // `describe` thì cũng bỏ luôn pixel - dòng đó xuống model thành chữ trần,
-  // không một dấu vết nào của tấm ảnh, và hỏng CÂM.
-  const lichSu = locLichSuChoLuot(params);
+  // Chùm ảnh xếp theo vị trí người gửi sắp (57% chùm tới lệch thứ tự) - CÙNG hàm cho lịch sử và
+  // lượt, để lượt sau dựng lại đúng thứ tự lượt này đã dựng
+  const lichSu = xepChumTheoViTri(locLichSuChoLuot(params));
+  const luot = xepChumTheoViTri(params.batch.map(dongTuTinLuot));
 
-  if (imageMode === "describe" || imageMode === "hybrid") {
-    // Mô tả TRƯỚC các ảnh history sắp vào context - gồm cả ảnh passive-listen
-    // chưa từng qua lượt agent nào (nhóm gửi vé số rồi mới @mention bot).
-    // Build messages phía dưới chỉ đọc cache sync.
-    const moTa = params.moTaTruoc ?? ensureDescriptionsFor;
-    await moTa(collectImagesWithinBudget(lichSu, imageLimit), loadStoredImage);
-  }
+  const keHoach =
+    imageMode === "blind"
+      ? new Map<string, TrangThaiAnh>()
+      : lapKeHoachAnh({
+          luot,
+          lichSu,
+          anhTinGoc,
+          nganSachToken: nganSachAnhCua(params.tranToken),
+          tranAnhLichSu: getTuning("HISTORY_IMAGE_CONTEXT_LIMIT"),
+          tokenCua: tokenAnhDaLuu,
+        });
 
-  const messages = historyToModelMessages(
-    lichSu,
-    imageLimit,
-    loadStoredImage,
-    botTimeZone(),
-    historyRendering(imageMode),
-    params.allowlist ? senderTrustFrom(params.allowlist) : undefined,
-  );
-  // Cả batch của lượt này gộp thành ĐÚNG MỘT tin user - nên vùng bảo vệ khỏi
-  // bị cắt là 1 tin cuối. Con số này phải khớp với dòng push ngay dưới; đổi
-  // cách gộp batch thì phải đổi theo.
-  const noiDungLuot = await buildCurrentTurnContent(params.batch, imageMode, params.allowlist ? senderTrustFrom(params.allowlist) : undefined);
-  // Lượt có tin lấy bù đã mang `loiNhacTraLoiTre` (cùng luật); các lượt sau thì
-  // nhắc riêng nếu lịch sử còn tin tới lúc gián đoạn - không có thì model xin lỗi oan
+  const messages = historyToModelMessages(lichSu, 0, loadStoredImage, timeZone, { keHoach, anhTinGoc }, trust);
+  const trangThai = (p: string): TrangThaiAnh => keHoach.get(p) ?? "ngoai-ngan-sach";
+  const tinLuot: ModelMessage[] = luot.map((dong) => ({
+    role: "user",
+    content: phanCuaTinNguoiDung(dong, { timeZone, senderTrust: trust, loadImage: loadStoredImage, trangThai, anhTinGoc, laLuotHienTai: true }),
+  }));
+
+  // Ghi chú đuôi lượt (mù ảnh, trả lời trễ, sau gián đoạn) nối vào CUỐI tin cuối: chỉ tin cuối lệch
+  // hình dạng với lịch sử lượt sau, các tin trước (và ảnh của chúng) vẫn trùng tiền tố
+  const duoi: string[] = [];
+  const soAnh = params.batch.reduce((n, m) => n + m.images.length, 0);
+  if (imageMode === "blind" && soAnh > 0) duoi.push(blindImageNote(soAnh));
+  const loiNhac = loiNhacTraLoiTre(params.batch, new Date(), getTuning("LAY_BU_NGUONG_XIN_LOI_PHUT"), timeZone);
+  if (loiNhac) duoi.push(loiNhac);
+  // Lượt có tin lấy bù đã mang `loiNhacTraLoiTre` (cùng luật); các lượt sau thì nhắc riêng nếu lịch
+  // sử còn tin tới lúc gián đoạn - không có thì model xin lỗi oan
   const nhacSau = params.batch.some((m) => m.layBu) ? null : loiNhacSauGianDoan(lichSu);
-  if (nhacSau && typeof noiDungLuot !== "string") noiDungLuot.push({ type: "text", text: nhacSau });
-  messages.push({ role: "user", content: noiDungLuot });
+  if (nhacSau) duoi.push(nhacSau);
+  const cuoi = tinLuot.at(-1);
+  if (cuoi && duoi.length > 0) cuoi.content = noiThemChu(cuoi.content as UserContent, duoi);
+  messages.push(...tinLuot);
 
-  // Ngân sách suy từ trần bằng `nganSachAnToan` - MỘT hàm dùng chung với điều
-  // kiện dừng trong lượt (`vuotTranToken`) và với lượt chốt. Trước đây chỗ này
-  // tự nhân 0.7 còn điều kiện dừng so với 100% trần, nên hai nửa của cùng một
-  // tính năng hiểu con số theo hai nghĩa khác nhau.
+  // Ngân sách suy từ trần bằng `nganSachAnToan` - MỘT hàm dùng chung với điều kiện dừng trong lượt
+  // (`vuotTranToken`) và với lượt chốt.
+  const soTinCuaLuot = Math.max(1, tinLuot.length);
   const { tinNhan, daCat } = catNguCanhTheoNganSach({
     tinNhan: messages,
     tranToken: nganSachAnToan(params.tranToken),
-    soTinBaoVeCuoi: 1,
+    soTinBaoVeCuoi: soTinCuaLuot,
     coAnh: getTuning("ZALO_IMAGE_QUALITY"),
   });
-  return { messages: tinNhan, imageMode, daCat };
+  return { messages: tinNhan, imageMode, daCat, soTinCuaLuot };
+}
+
+function noiThemChu(c: UserContent, them: string[]): UserContent {
+  const phan = typeof c === "string" ? [{ type: "text" as const, text: c }] : [...c];
+  return [...phan, ...them.map((text) => ({ type: "text" as const, text }))];
 }
 
 /**
- * Phần lịch sử THẬT của lượt: bỏ đi những dòng không thuộc về nó, rồi cắt lại
- * đúng trần số tin.
+ * Phần lịch sử THẬT của lượt: bỏ những dòng không thuộc về nó, rồi cắt lại đúng trần số tin.
  *
  * Bỏ hai nhóm:
+ *   1. Tin của CHÍNH batch này. Tin người dùng ghi NGAY LÚC NHẬN (`record-incoming-message.ts`), nên
+ *      lúc lượt đọc lịch sử thì câu hỏi của nó đã nằm sẵn trong đó; không lọc là model đọc hai lần.
+ *   2. Tin ĐANG CHỜ trong hàng gộp (`idBoQua`): sẽ được `layTinChen` kéo vào giữa lượt kèm nhãn, hoặc
+ *      thuộc lượt sau - đều không phải lịch sử của lượt này.
  *
- *   1. Tin của CHÍNH batch này. Tin người dùng nay ghi NGAY LÚC NHẬN
- *      (`record-incoming-message.ts`), nên lúc lượt đọc lịch sử thì câu hỏi của
- *      nó đã nằm sẵn trong đó; không lọc là model đọc cùng câu hỏi hai lần.
- *   2. Tin ĐANG CHỜ trong hàng gộp (`idBoQua`). Chúng hoặc sẽ được `layTinChen`
- *      kéo vào giữa lượt kèm nhãn "vừa có tin mới", hoặc thuộc về lượt sau -
- *      cả hai đều không phải lịch sử của lượt này.
- *
- * Lọc theo id DÒNG chứ không theo nội dung: hai người nhắn y hệt nhau, hay một
- * người hỏi lại đúng câu cũ, đều là chuyện thường và không được nuốt mất.
- *
- * CẮT LẠI sau khi lọc là phần dễ quên nhất. `getRecentMessages` trả về N tin
- * MỚI NHẤT, mà mấy dòng vừa lọc nằm ngay trong số đó - caller phải xin dư rồi
- * để hàm này cắt về đúng trần, không thì cửa sổ lịch sử teo đi đúng bằng cỡ
- * batch và không ai thấy.
- *
- * Không có gì để lọc (test gọi thẳng, hoặc lượt theo lịch với tin tổng hợp) thì
- * chỉ còn bước cắt - đúng hành vi cũ.
+ * Lọc theo id DÒNG chứ không theo nội dung: hai người nhắn y hệt nhau là chuyện thường. CẮT LẠI sau
+ * khi lọc là phần dễ quên nhất: `getRecentMessages` trả N tin MỚI NHẤT, mà mấy dòng vừa lọc nằm ngay
+ * trong số đó - caller phải xin dư rồi để hàm này cắt về đúng trần.
  */
 function locLichSuChoLuot(params: {
   history: StoredMessage[];
@@ -202,69 +193,42 @@ function locLichSuChoLuot(params: {
 }): StoredMessage[] {
   const boQua = new Set<number>(params.idBoQua ?? []);
   for (const m of params.batch) if (m.historyRowId !== undefined) boQua.add(m.historyRowId);
-
-  const conLai =
-    boQua.size === 0
-      ? params.history
-      : params.history.filter((h) => h.id === undefined || !boQua.has(h.id));
-
+  const conLai = boQua.size === 0 ? params.history : params.history.filter((h) => h.id === undefined || !boQua.has(h.id));
   const tran = params.tranLichSu ?? 0;
   return tran > 0 ? conLai.slice(-tran) : conLai;
 }
 
-/** Gộp toàn bộ ảnh + text trong batch thành content của 1 lượt user */
+/**
+ * Gộp các tin (tin chen giữa lượt) thành nội dung của MỘT tin user: mỗi tin ảnh trước rồi dòng chữ,
+ * cùng hàm dựng với lịch sử. Ảnh theo ngân sách token riêng (`nganSachAnh`, 0 = không giới hạn): tin
+ * chen là chùm 50 ảnh thì lấy tới hết ngân sách, tấm thừa có ghi chú - không bỏ sạch ảnh như bản cũ.
+ */
 export async function buildCurrentTurnContent(
   batch: ParsedMessage[],
   imageMode: ImageContextMode,
   /** Phân biệt người lạ cho nhãn người viết tin được trả lời - cùng luật dòng lịch sử */
   trust?: TinCayTacGia,
+  nganSachAnh = 0,
 ): Promise<UserContent> {
+  const timeZone = botTimeZone();
+  const dau = batch[0];
+  const anhTinGoc = dau ? taoTraAnhTinGoc(dau.accountId, dau.threadId) : undefined;
+  const dong = xepChumTheoViTri(batch.map(dongTuTinLuot));
+  const keHoach =
+    imageMode === "blind"
+      ? new Map<string, TrangThaiAnh>()
+      : lapKeHoachAnh({ luot: dong, lichSu: [], anhTinGoc, nganSachToken: nganSachAnh, tranAnhLichSu: 0, tokenCua: tokenAnhDaLuu });
+  const trangThai = (p: string): TrangThaiAnh => keHoach.get(p) ?? "ngoai-ngan-sach";
+
   const parts: Exclude<UserContent, string> = [];
-  let totalImages = 0;
-
-  for (const msg of batch) {
-    for (const image of msg.images) {
-      totalImages++;
-      // blind: không tải, không đính - chỉ chèn 1 ghi chú tổng ở dưới
-      if (imageMode === "blind") continue;
-
-      // Ảnh đã persist trước đó (message-turn-processor) thì đọc từ đĩa - không
-      // tải lại; persist lỗi thì rơi về tải thẳng từ URL Zalo như cũ
-      const stored = image.localPath ? loadStoredImage(image.localPath) : null;
-      const downloaded = stored ?? (await downloadImageAsBase64(image.url));
-      if (!downloaded) continue;
-
-      // describe/hybrid: sidecar mô tả (cache theo localPath)
-      if (imageMode === "describe" || imageMode === "hybrid") {
-        const description = await describeImage({ ...downloaded, cacheKey: image.localPath });
-        if (description) {
-          parts.push({ type: "text", text: `[Máy đọc ảnh phụ mô tả ảnh người dùng vừa gửi (có thể đọc sai dấu ở tên riêng, chữ hiếm): ${description}]` });
-        } else if (imageMode === "describe") {
-          // describe mà không mô tả được = model chính hoàn toàn mù ảnh này
-          parts.push({ type: "text", text: DESCRIBE_FAILED_NOTE });
-        }
-        // hybrid không cần note lỗi: pixel vẫn được đính ngay bên dưới
-      }
-
-      if (imageMode === "native" || imageMode === "hybrid") {
-        // Part "file" thay cho "image": kiểu image bị AI SDK v7 đánh dấu
-        // deprecated (in cảnh báo mỗi ảnh) và sẽ xóa ở bản sau
-        parts.push({ type: "file", data: downloaded.base64, mediaType: downloaded.mediaType });
-      }
-    }
+  for (const d of dong) {
+    const c = phanCuaTinNguoiDung(d, { timeZone, senderTrust: trust, loadImage: loadStoredImage, trangThai, anhTinGoc, laLuotHienTai: true });
+    parts.push(...(typeof c === "string" ? [{ type: "text" as const, text: c }] : c));
   }
-
-  if (imageMode === "blind" && totalImages > 0) {
-    parts.push({ type: "text", text: blindImageNote(totalImages) });
-  }
-
-  parts.push({ type: "text", text: dongTinCuaLuot(batch, trust) });
-
-  // Tin lấy bù trễ (bot không nghe lúc người ta gửi): nhắc mở đầu bằng một câu
-  // xin lỗi vui. Hàm này dùng chung cho tin chen giữa lượt nên tin lấy bù bị kéo
-  // vào như tin chen cũng được nhắc.
-  const loiNhac = loiNhacTraLoiTre(batch, new Date(), getTuning("LAY_BU_NGUONG_XIN_LOI_PHUT"), botTimeZone());
+  const soAnh = batch.reduce((n, m) => n + m.images.length, 0);
+  if (imageMode === "blind" && soAnh > 0) parts.push({ type: "text", text: blindImageNote(soAnh) });
+  // Tin lấy bù trễ (bot không nghe lúc người ta gửi) kéo vào như tin chen cũng được nhắc
+  const loiNhac = loiNhacTraLoiTre(batch, new Date(), getTuning("LAY_BU_NGUONG_XIN_LOI_PHUT"), timeZone);
   if (loiNhac) parts.push({ type: "text", text: loiNhac });
-
   return parts;
 }

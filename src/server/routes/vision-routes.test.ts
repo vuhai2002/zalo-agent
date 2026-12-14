@@ -107,11 +107,11 @@ describe("/api/vision", () => {
     assert.equal(res.status, 400);
   });
 
-  it("PATCH mode off có hiệu lực ngay: imageMode chuyển sang describe (đang có sidecar)", async () => {
+  it("PATCH mode off có hiệu lực ngay: imageMode chuyển sang blind (không còn chế độ mô tả bằng model phụ)", async () => {
     await patchVision({ mode: "off" });
     const data = await getVision();
     assert.equal(data.mode, "off");
-    assert.equal(data.imageMode, "describe");
+    assert.equal(data.imageMode, "blind");
   });
 
   it("DELETE /sidecar xóa SẠCH cả key - sidecar tắt, imageMode rơi về blind", async () => {

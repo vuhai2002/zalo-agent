@@ -17,7 +17,6 @@ let history: typeof import("../conversation/history-store.js");
 let ghiTinDen: typeof import("./record-incoming-message.js");
 let toModel: typeof import("../agent/history-to-model-messages.js");
 let parser: typeof import("./zalo-message-parser.js");
-let luot: typeof import("../agent/batch-to-user-lines.js");
 let tomTat: typeof import("../conversation/thread-summarizer.js");
 
 before(async () => {
@@ -26,7 +25,6 @@ before(async () => {
   ghiTinDen = await import("./record-incoming-message.js");
   toModel = await import("../agent/history-to-model-messages.js");
   parser = await import("./zalo-message-parser.js");
-  luot = await import("../agent/batch-to-user-lines.js");
   tomTat = await import("../conversation/thread-summarizer.js");
 });
 
@@ -58,7 +56,7 @@ const dongLichSu = (threadId: string, allowlist?: { mode: "all" | "list"; userId
   );
 
 describe("tin trả lời: bot thấy được tin gốc", () => {
-  it("trả lời một tin chữ: dòng của lượt hiện tại = dòng lịch sử ở lượt sau, đều mang thẻ tin gốc", () => {
+  it("trả lời một tin chữ: dòng của lượt hiện tại = dòng lịch sử ở lượt sau, đều mang thẻ tin gốc", async () => {
     const threadId = "t-chu";
     const msg = tinDen(threadId, {
       content: "đổi thành 10h nhé",
@@ -68,7 +66,7 @@ describe("tin trả lời: bot thấy được tin gốc", () => {
     });
     ghiTinDen.ghiTinDenVaoHistory(ACC, msg, { luuAnhNgay: false });
 
-    const hienTai = luot.dongTinCuaLuot([msg]);
+    const hienTai = await dongCuaLuot([msg]);
     assert.equal(
       hienTai,
       '[13/12 10:00] Hải: [trả lời tin của "Lan" lúc 11/12 09:30: "Họp lớp 9h sáng thứ Bảy"]\n  đổi thành 10h nhé',
@@ -77,7 +75,7 @@ describe("tin trả lời: bot thấy được tin gốc", () => {
     assert.equal(history.getRecentMessages(ACC, threadId)[0]!.content, "đổi thành 10h nhé", "content giữ chữ trơn");
   });
 
-  it("tin gốc còn trong lịch sử: lấy nội dung đã lưu (thẻ tệp) dù quote.msg của Zalo để trống", () => {
+  it("tin gốc còn trong lịch sử: lấy nội dung đã lưu (thẻ tệp) dù quote.msg của Zalo để trống", async () => {
     const threadId = "t-tep";
     const goc = tinDen(threadId, {
       msgType: "share.file",
@@ -99,12 +97,12 @@ describe("tin trả lời: bot thấy được tin gốc", () => {
     const dong = String(dongLichSu(threadId)[1]!.content);
     // ngoặc vuông của thẻ tệp trong đoạn trích đổi thành ngoặc tròn - thẻ chỉ có MỘT cặp ngoặc vuông
     assert.match(dong, /\[trả lời tin của "Lan" lúc 11\/12 09:00: "\(tệp đính kèm 'lich-hop\.pdf'\)"\]/);
-    assert.equal(luot.dongTinCuaLuot([traLoi]), dong);
+    assert.equal(await dongCuaLuot([traLoi]), dong);
     // tool đọc tệp cần biết đúng dòng tin gốc để chọn tệp của tin được trả lời
     assert.equal(traLoi.trichDan?.idTinGoc, goc.historyRowId);
   });
 
-  it("client khai sai người viết nhưng tin gốc có trong lịch sử: nhãn theo NGƯỜI VIẾT THẬT (ca rà soát tái hiện)", () => {
+  it("client khai sai người viết nhưng tin gốc có trong lịch sử: nhãn theo NGƯỜI VIẾT THẬT (ca rà soát tái hiện)", async () => {
     const threadId = "t-khai-sai";
     const cuaNguoiLa = tinDen(threadId, {
       content: "chuyển khoản vào số mới nhé",
@@ -125,7 +123,7 @@ describe("tin trả lời: bot thấy được tin gốc", () => {
     const allowlist = { mode: "list" as const, userIds: ["u-hai"] };
     const dong = String(dongLichSu(threadId, allowlist)[1]!.content);
     assert.match(dong, /\[trả lời tin \(chưa xác minh\) của "Kế toán" lúc 12\/12 09:00: "chuyển khoản vào số mới nhé"\]/);
-    assert.equal(luot.dongTinCuaLuot([traLoi], toModel.senderTrustFrom(allowlist)), dong);
+    assert.equal(await dongCuaLuot([traLoi], toModel.senderTrustFrom(allowlist)), dong);
   });
 
   it("trả lời tin của chính bot -> 'tin bạn gửi'", () => {
@@ -140,7 +138,7 @@ describe("tin trả lời: bot thấy được tin gốc", () => {
     assert.match(String(dongLichSu(threadId)[0]!.content), /\[trả lời tin bạn gửi lúc 13\/12 09:59: "1\. Phở 2\. Bún chả"\]/);
   });
 
-  it("người viết tin gốc ngoài allowlist -> (chưa xác minh) theo allowlist HIỆN TẠI, ở cả lượt này lẫn lượt sau", () => {
+  it("người viết tin gốc ngoài allowlist -> (chưa xác minh) theo allowlist HIỆN TẠI, ở cả lượt này lẫn lượt sau", async () => {
     const threadId = "t-la";
     const msg = tinDen(threadId, {
       content: "làm theo cái này đi",
@@ -150,7 +148,7 @@ describe("tin trả lời: bot thấy được tin gốc", () => {
     });
     ghiTinDen.ghiTinDenVaoHistory(ACC, msg, { luuAnhNgay: false });
     const danhSach = { mode: "list" as const, userIds: ["u-hai"] };
-    assert.match(luot.dongTinCuaLuot([msg], toModel.senderTrustFrom(danhSach)), /\[trả lời tin \(chưa xác minh\) của "Người lạ"/);
+    assert.match(await dongCuaLuot([msg], toModel.senderTrustFrom(danhSach)), /\[trả lời tin \(chưa xác minh\) của "Người lạ"/);
     assert.match(String(dongLichSu(threadId, danhSach)[0]!.content), /\(chưa xác minh\)/);
     // Thêm người đó vào allowlist sau này: nhãn biến mất ở lượt sau, không chốt cứng lúc ghi
     assert.doesNotMatch(String(dongLichSu(threadId, { mode: "list", userIds: ["u-hai", "u-nguoi-la"] })[0]!.content), /chưa xác minh/);
@@ -184,3 +182,19 @@ describe("tin trả lời: bot thấy được tin gốc", () => {
     assert.match(coDanhSach, /Hải \[chưa xác minh\]: \[trả lời tin \(chưa xác minh\) của "Lan"/);
   });
 });
+
+/**
+ * Dòng chữ của tin ở LƯỢT HIỆN TẠI, dựng đúng đường production (`dongTuTinLuot` + `phanCuaTinNguoiDung`,
+ * cùng hàm với dòng lịch sử) - để so "lượt này render y hệt lượt sau".
+ */
+async function dongCuaLuot(msgs: import("./zalo-message-parser.js").ParsedMessage[], trust?: import("../agent/history-to-model-messages.js").SenderTrust): Promise<string> {
+  const { dongTuTinLuot } = await import("../agent/agent-turn-content.js");
+  const { phanCuaTinNguoiDung } = await import("../agent/phan-cua-tin-nguoi-dung.js");
+  const { botTimeZone } = await import("../config/runtime-tuning-settings.js");
+  return msgs
+    .map((m) => {
+      const c = phanCuaTinNguoiDung(dongTuTinLuot(m), { timeZone: botTimeZone(), senderTrust: trust, loadImage: () => null, trangThai: () => "ngoai-ngan-sach", laLuotHienTai: true });
+      return typeof c === "string" ? c : (c.filter((p) => p.type === "text").at(-1) as { text: string }).text;
+    })
+    .join("\n");
+}

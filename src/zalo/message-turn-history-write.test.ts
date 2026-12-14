@@ -190,9 +190,10 @@ describe("ghi lịch sử ngay lúc nhận - model không thấy tin lặp", () 
 
 describe("cửa sổ lịch sử không teo theo cỡ batch", () => {
   /** Số tin vai `user`/`assistant` model thấy, trừ tin của chính lượt này */
+  /** Đếm đúng các dòng lịch sử cũ (mỗi tin của lượt giờ là một tin riêng, nên không trừ "1 tin cuối" được nữa) */
   function soTinLichSu(prompt: unknown[]): number {
-    const ds = prompt as { role: string }[];
-    return ds.filter((m) => m.role === "user" || m.role === "assistant").length - 1;
+    const ds = prompt as { role: string; content: unknown }[];
+    return ds.filter((m) => m.role === "user" && JSON.stringify(m.content).includes("tin cũ")).length;
   }
 
   it(`batch nhiều tin: model VẪN thấy đủ ${TRAN_LICH_SU} tin cũ`, async () => {

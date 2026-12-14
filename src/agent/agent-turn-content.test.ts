@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { ParsedMessage } from "../zalo/zalo-message-parser.js";
 import { cleanupTestEnv, setupTestEnv } from "../shared/test-env-setup.js";
@@ -8,22 +6,14 @@ import { cleanupTestEnv, setupTestEnv } from "../shared/test-env-setup.js";
 let dataDir: string;
 let content: typeof import("./agent-turn-content.js");
 let visionStore: typeof import("../config/runtime-vision-settings.js");
-let descriptionStore: typeof import("../conversation/image-description-store.js");
 let database: typeof import("../conversation/database.js");
 let tuning: typeof import("../config/runtime-tuning-settings.js");
 let history: typeof import("./history-to-model-messages.js");
-
-// 1x1 PNG hợp lệ để loadStoredImage đọc từ đĩa thật
-const PNG_BYTES = Buffer.from(
-  "iVBORw0KGgoAAAABAAAAAQCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-  "base64",
-);
 
 before(async () => {
   dataDir = setupTestEnv();
   content = await import("./agent-turn-content.js");
   visionStore = await import("../config/runtime-vision-settings.js");
-  descriptionStore = await import("../conversation/image-description-store.js");
   database = await import("../conversation/database.js");
   tuning = await import("../config/runtime-tuning-settings.js");
   history = await import("./history-to-model-messages.js");
@@ -33,14 +23,6 @@ after(() => {
   database.closeDatabase();
   cleanupTestEnv(dataDir);
 });
-
-/** Tạo file media thật trong data dir tạm, trả về đường dẫn tương đối */
-function writeMediaFile(relPath: string): string {
-  const abs = path.join(dataDir, relPath);
-  fs.mkdirSync(path.dirname(abs), { recursive: true });
-  fs.writeFileSync(abs, PNG_BYTES);
-  return relPath;
-}
 
 function msgWithImages(
   text: string,
@@ -73,7 +55,12 @@ function msgTu(senderName: string, text: string, sentAt: string, isGroup = true)
   return { ...msgWithImages(text, []), senderName, sentAt, isGroup, senderId: `u-${senderName}` };
 }
 
-/** Phần text CUỐI của content - phần chữ mà `dongTinCuaLuot` dựng */
+/** Các dòng chữ của content nối lại (mỗi tin của cụm một part chữ) */
+function cacDong(parts: { type: string; text?: string }[]): string {
+  return parts.filter((p) => p.type === "text").map((p) => p.text).join("\n");
+}
+
+/** Phần text CUỐI của content */
 function chuCuaLuot(parts: { type: string; text?: string }[]): string {
   const text = parts.filter((p) => p.type === "text");
   return text[text.length - 1]!.text!;
@@ -129,9 +116,9 @@ describe("buildCurrentTurnContent", () => {
       ),
     );
 
-    assert.equal(parts.length, 2, "1 ghi chú ảnh + 1 text chính");
-    assert.match(parts[0]!.text!, /gửi kèm 2 ảnh nhưng bạn KHÔNG xem được/);
-    assert.match(parts[1]!.text!, /dò giúp em/);
+    assert.equal(parts.length, 2, "1 dòng tin + 1 ghi chú ảnh ở cuối");
+    assert.match(parts[0]!.text!, /dò giúp em/);
+    assert.match(parts[1]!.text!, /gửi kèm 2 ảnh nhưng bạn KHÔNG xem được/);
   });
 
   it("blind: tin không có ảnh thì không chèn ghi chú", async () => {
@@ -140,68 +127,6 @@ describe("buildCurrentTurnContent", () => {
     assert.match(parts[0]!.text!, /chào/);
   });
 
-  it("describe: mô tả trúng cache -> text part, KHÔNG có pixel", async () => {
-    const relPath = writeMediaFile("media/acc/t1/desc-0.png");
-    descriptionStore.saveImageDescription(relPath, "vé số Đà Lạt 111222", "test");
-
-    const parts = partsOf(
-      await content.buildCurrentTurnContent(
-        [msgWithImages("dò vé", [{ url: "http://x/a.png", localPath: relPath }])],
-        "describe",
-      ),
-    );
-
-    assert.equal(parts.filter((p) => p.type === "file").length, 0);
-    assert.match(parts[0]!.text!, /Máy đọc ảnh phụ mô tả ảnh người dùng vừa gửi \(có thể đọc sai dấu ở tên riêng, chữ hiếm\): vé số Đà Lạt 111222/);
-  });
-
-  it("describe: sidecar không mô tả được -> note lỗi trung thực, không im lặng", async () => {
-    // Sidecar chưa cấu hình + không có cache -> describeImage trả null
-    visionStore.updateVisionSettings({ sidecarBaseUrl: "", sidecarModel: "", sidecarApiKey: "" });
-    const relPath = writeMediaFile("media/acc/t1/desc-fail-0.png");
-
-    const parts = partsOf(
-      await content.buildCurrentTurnContent(
-        [msgWithImages("dò vé", [{ url: "http://x/b.png", localPath: relPath }])],
-        "describe",
-      ),
-    );
-
-    assert.match(parts[0]!.text!, /hệ thống đọc ảnh đang trục trặc/);
-  });
-
-  it("hybrid: CẢ pixel LẪN mô tả cùng vào content", async () => {
-    const relPath = writeMediaFile("media/acc/t1/hy-0.png");
-    descriptionStore.saveImageDescription(relPath, "hóa đơn 500k", "test");
-
-    const parts = partsOf(
-      await content.buildCurrentTurnContent(
-        [msgWithImages("xem giúp", [{ url: "http://x/c.png", localPath: relPath }])],
-        "hybrid",
-      ),
-    );
-
-    assert.equal(parts.filter((p) => p.type === "file").length, 1, "pixel phải còn");
-    assert.ok(
-      parts.some((p) => p.type === "text" && /Máy đọc ảnh phụ mô tả ảnh người dùng vừa gửi \(có thể đọc sai dấu ở tên riêng, chữ hiếm\): hóa đơn 500k/.test(p.text!)),
-      "mô tả phải kèm theo",
-    );
-  });
-
-  it("hybrid: không mô tả được thì vẫn còn pixel, KHÔNG chèn note lỗi", async () => {
-    visionStore.updateVisionSettings({ sidecarBaseUrl: "", sidecarModel: "", sidecarApiKey: "" });
-    const relPath = writeMediaFile("media/acc/t1/hy-1.png");
-
-    const parts = partsOf(
-      await content.buildCurrentTurnContent(
-        [msgWithImages("xem giúp", [{ url: "http://x/d.png", localPath: relPath }])],
-        "hybrid",
-      ),
-    );
-
-    assert.equal(parts.filter((p) => p.type === "file").length, 1);
-    assert.ok(!parts.some((p) => p.type === "text" && /trục trặc/.test(p.text ?? "")));
-  });
 });
 
 /**
@@ -231,7 +156,7 @@ describe("buildCurrentTurnContent - nhãn giờ và tên người gửi", () => 
     );
 
     assert.equal(
-      chuCuaLuot(parts),
+      cacDong(parts),
       "[08/08 00:12] Hải: bot ơi tra giúp giá vàng\n[08/08 00:12] Nam: cho mình hỏi thêm tỉ giá USD",
     );
   });
@@ -239,7 +164,7 @@ describe("buildCurrentTurnContent - nhãn giờ và tên người gửi", () => 
   it("lời của người trước KHÔNG bị gán cho người sau", async () => {
     // Bản cũ nối phẳng rồi dán tên tin CUỐI, cho ra "Nam: bot ơi tra giúp giá
     // vàng\ncho mình hỏi thêm tỉ giá USD" - đúng câu của Hải mang tên Nam.
-    const chu = chuCuaLuot(
+    const chu = cacDong(
       partsOf(
         await content.buildCurrentTurnContent(
           [
@@ -277,7 +202,8 @@ describe("buildCurrentTurnContent - nhãn giờ và tên người gửi", () => 
         "blind",
       ),
     );
-    assert.equal(chuCuaLuot(parts), "[08/08 00:12] Hải: (gửi ảnh, không kèm chữ)");
+    // Cùng thẻ chữ dòng lịch sử sẽ có ("[gửi kèm 1 ảnh]") - lượt này và lượt sau render y hệt
+    assert.equal(parts[0]!.text, "[08/08 00:12] Hải: [gửi kèm 1 ảnh]");
   });
 
   it("nhãn giờ theo BOT_TIMEZONE trên dashboard, không phải giờ máy chạy bot", async () => {
@@ -395,32 +321,6 @@ describe("buildTurnMessages - lọc tin của chính lượt ra khỏi lịch s�
     assert.equal(chu.filter((c) => c.includes("xuất ra Word")).length, 0, "tin đang chờ không thuộc lịch sử lượt này");
   });
 
-  it("bước mô tả ảnh chạy trên CÙNG danh sách với phần render", async () => {
-    // Hai bên chạy trên hai danh sách khác nhau là ngân sách mô tả rơi vào ảnh
-    // của chính lượt này, ảnh cũ không bao giờ được mô tả, mà chế độ `describe`
-    // cũng bỏ luôn pixel - dòng đó xuống model thành chữ trần, không dấu vết
-    // nào của tấm ảnh. Hỏng CÂM, không log, không note.
-    const daXinMoTa: string[][] = [];
-    const cuaBatch = { ...lichSu(20, "ảnh của lượt này [gửi kèm 1 ảnh]"), images: ["media/a/t/moi-0.jpg"] };
-    const cu = { ...lichSu(10, "ảnh cũ [gửi kèm 1 ảnh]"), images: ["media/a/t/cu-0.jpg"] };
-
-    await content.buildTurnMessages({
-      history: [cu, cuaBatch],
-      batch: [{ ...msgTu("Hải", "xem giúp", "2026-08-07T17:12:00.000Z", false), historyRowId: 20 }],
-      forceMode: "describe",
-      tranToken: 0,
-      moTaTruoc: async (paths) => {
-        daXinMoTa.push(paths);
-      },
-    });
-
-    assert.deepEqual(
-      daXinMoTa[0],
-      ["media/a/t/cu-0.jpg"],
-      "ảnh của chính lượt này đã có pixel trong nội dung lượt - xin mô tả cho nó là tiêu mất ngân sách của ảnh cũ",
-    );
-  });
-
   it("CẮT LẠI sau khi lọc: batch to không được làm teo cửa sổ lịch sử", async () => {
     // Ca đắt nhất của cả bản vá. `getRecentMessages` trả N tin MỚI NHẤT, mà tin
     // của batch nằm ngay trong số đó. Lọc rồi không cắt lại là cửa sổ 20 tin
@@ -444,8 +344,8 @@ describe("buildTurnMessages - lọc tin của chính lượt ra khỏi lịch s�
       tranToken: 0,
     });
 
-    // Trừ 1 tin cuối là nội dung của chính lượt này
-    const soTinLichSu = messages.length - 1;
+    // Mỗi tin của lượt là một tin riêng (như lịch sử) - trừ đúng số tin của lượt
+    const soTinLichSu = messages.length - soTinBatch;
     assert.equal(soTinLichSu, TRAN, `mong ${TRAN} tin cũ, nhận ${soTinLichSu}`);
     assert.ok(
       chuCuaTinNhan(messages).some((c) => c.includes("tin cũ 0")),
@@ -476,19 +376,11 @@ describe("buildTurnMessages - lọc tin của chính lượt ra khỏi lịch s�
 });
 
 describe("resolveImageContextMode + buildTurnMessages", () => {
-  it("mode off: có sidecar -> describe, không sidecar -> blind (không gọi mạng)", async () => {
+  it("mode off -> blind, mode on -> native; không còn chế độ mô tả bằng model phụ (không gọi mạng)", async () => {
     visionStore.updateVisionSettings({ mode: "off" });
-
-    visionStore.updateVisionSettings({
-      sidecarBaseUrl: "https://gemini.test/v1beta/openai",
-      sidecarModel: "gemini-3.5-flash-lite",
-      sidecarApiKey: "AIza-x",
-    });
-    assert.equal(await content.resolveImageContextMode(), "describe");
-
-    visionStore.updateVisionSettings({ sidecarBaseUrl: "", sidecarModel: "", sidecarApiKey: "" });
     assert.equal(await content.resolveImageContextMode(), "blind");
-
+    visionStore.updateVisionSettings({ mode: "on" });
+    assert.equal(await content.resolveImageContextMode(), "native");
     visionStore.updateVisionSettings({ mode: "auto" });
   });
 

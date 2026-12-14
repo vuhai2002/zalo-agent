@@ -16,6 +16,11 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 - **Ảnh gửi dạng tệp** (giữ nét gốc): nhận tới 50 MB (chỉnh được), đọc cả HEIC của iPhone; tệp quá nặng
   hoặc định dạng chưa đọc được (tif) thì bot nói rõ. Trước đây ảnh dạng tệp trên 8 MB mất âm thầm, còn
   HEIC/tif rơi nhầm sang đường đọc tài liệu.
+- **Đọc ảnh chỉ bằng model chính**: bỏ bước model phụ mô tả ảnh trước mỗi lượt (12-17 giây mỗi ảnh mới, và
+  bản mô tả đọc sai tên riêng còn dắt model chính chép theo). Mỗi ảnh đi ngay trước dòng chữ của chính tin
+  đó, tấm trong chùm mang nhãn "ảnh 3/12 của chùm"; bấm Trả lời một ảnh cũ thì bot thấy đúng ảnh đó. Bot
+  xem lại được nhiều ảnh cũ theo ngân sách token (trước đây chỉ 1 ảnh), và hình dạng tin của lượt khớp
+  từng byte với lịch sử ở lượt sau để router trúng cache phần ảnh.
 - Ảnh nhận được thu nhỏ về cạnh dài 1536px (chỉnh được) và lưu một bản JPEG trước khi đọc: ảnh điện
   thoại cỡ lớn tốn 3.700-8.300 token mỗi tấm, giờ khoảng 2.000.
 

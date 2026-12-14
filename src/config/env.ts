@@ -148,7 +148,12 @@ const envSchema = z.object({
   // MỖI ảnh tốn ~1500-2500 token và bị gửi lại ở MỌI step của lượt agent, nên
   // để 3 là đắt gấp 3 lần cần thiết cho nhu cầu thường gặp (hỏi lại về ảnh
   // vừa gửi). Mặc định 1; 0 = tắt hẳn.
-  HISTORY_IMAGE_CONTEXT_LIMIT: z.coerce.number().int().min(0).max(20).default(1),
+  // Trần SỐ TẤM ảnh lịch sử còn pixel (trần phụ; trần chính là ngân sách token bên dưới). Từng là 1:
+  // chùm vài ảnh ở lượt trước chỉ còn tấm cuối để hỏi tiếp.
+  HISTORY_IMAGE_CONTEXT_LIMIT: z.coerce.number().int().min(0).max(200).default(60),
+  // Phần trăm ngân sách an toàn của cửa sổ dành cho ẢNH mỗi request (ảnh của lượt lấy trước, phần còn
+  // lại cho ảnh lịch sử từ mới về cũ). Cửa sổ 256k: 256k x 0,7 x 60% ~ 107k token ~ 50 ảnh 1536px.
+  IMAGE_CONTEXT_BUDGET_PERCENT: z.coerce.number().int().min(10).max(90).default(60),
   // Cỡ ảnh lấy từ payload Zalo: normal (mặc định, đủ đọc chữ số, rẻ),
   // hd (nét nhất, đắt gấp mấy lần), thumb (rẻ nhất nhưng hay mất chữ số).
   ZALO_IMAGE_QUALITY: z.enum(["thumb", "normal", "hd"]).default("normal"),

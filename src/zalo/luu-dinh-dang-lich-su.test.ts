@@ -81,8 +81,7 @@ describe("lịch sử giữ định dạng chữ", () => {
     assert.match(dongLichSu, /Lan: <do>\*\*Họp\*\*<\/do> lúc 9h$/);
     // Lượt hiện tại render Y HỆT lượt sau (lúc tin đã thành lịch sử) - lệch là tiền tố
     // chung giữa hai request bị cắt tại đó và model thấy một tin hai hình dạng
-    const { dongTinCuaLuot } = await import("../agent/batch-to-user-lines.js");
-    assert.equal(dongTinCuaLuot([msg]), dongLichSu);
+    assert.equal(await dongCuaLuot([msg]), dongLichSu);
   });
 
   it("tin không có định dạng: không ghi cột, đọc ra không có trường dinhDang", async () => {
@@ -91,3 +90,19 @@ describe("lịch sử giữ định dạng chữ", () => {
     assert.equal("dinhDang" in history.getRecentMessages(ACC, threadId)[0]!, false);
   });
 });
+
+/**
+ * Dòng chữ của tin ở LƯỢT HIỆN TẠI, dựng đúng đường production (`dongTuTinLuot` + `phanCuaTinNguoiDung`,
+ * cùng hàm với dòng lịch sử) - để so "lượt này render y hệt lượt sau".
+ */
+async function dongCuaLuot(msgs: import("./zalo-message-parser.js").ParsedMessage[], trust?: import("../agent/history-to-model-messages.js").SenderTrust): Promise<string> {
+  const { dongTuTinLuot } = await import("../agent/agent-turn-content.js");
+  const { phanCuaTinNguoiDung } = await import("../agent/phan-cua-tin-nguoi-dung.js");
+  const { botTimeZone } = await import("../config/runtime-tuning-settings.js");
+  return msgs
+    .map((m) => {
+      const c = phanCuaTinNguoiDung(dongTuTinLuot(m), { timeZone: botTimeZone(), senderTrust: trust, loadImage: () => null, trangThai: () => "ngoai-ngan-sach", laLuotHienTai: true });
+      return typeof c === "string" ? c : (c.filter((p) => p.type === "text").at(-1) as { text: string }).text;
+    })
+    .join("\n");
+}

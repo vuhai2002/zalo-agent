@@ -2,7 +2,6 @@ import { stepCountIs, streamText, type ModelMessage, type StepResult } from "ai"
 import type { API } from "zca-js";
 import type { AccountConfig } from "../config/account-store.js";
 import { getAgentForAccount } from "../config/agent-store.js";
-import { isSidecarConfigured } from "../config/runtime-vision-settings.js";
 import { getRecentMessages } from "../conversation/history-store.js";
 import { getMemoriesForContext } from "../conversation/memory-store.js";
 import { danhSachGhiChu } from "../conversation/verbatim-note-store.js";
@@ -237,8 +236,7 @@ export async function runAgentTurn({
   const history = isolated
     ? []
     : getRecentMessages(account.id, latest.threadId, tranLichSu + batch.length + idDangCho.length);
-  // Ảnh xử lý theo chế độ: native (model tự đọc) / describe (sidecar mô tả) /
-  // hybrid (combo: cả hai) / blind (bỏ ảnh, dặn bot nói thật)
+  // Ảnh: native (model chính đọc pixel) / blind (model mù - bỏ ảnh, dặn bot nói thật)
   // Trần token hiệu lực: agent đặt riêng thắng cấu hình chung - cùng nếp với
   // maxSteps và reasoningEffort. Ở agent vì trần phụ thuộc cửa sổ của MODEL.
   const tranToken = agent.contextWindow ?? getTuning("LLM_CONTEXT_WINDOW");
@@ -258,6 +256,8 @@ export async function runAgentTurn({
   });
   let messages = built.messages;
   let imageMode = built.imageMode;
+  // Số tin CUỐI `messages` là tin của lượt này (mỗi tin của cụm một tin, như lịch sử) - xem `soTinCuaLuot`
+  let soTinCuaLuot = built.soTinCuaLuot;
   if (built.daCat) {
     log.warn(
       { ...built.daCat, tranToken },
@@ -571,8 +571,10 @@ export async function runAgentTurn({
     // tự): cắt còn 5 tin và KHÔNG còn câu hỏi. Model nhận lệnh "trả lời NGAY
     // BÂY GIỜ" mà không biết người dùng hỏi gì - đúng thứ lượt chốt sinh ra để
     // tránh. Và ca này chỉ nổ ở lượt nặng, tức đúng lúc vừa đốt hết 8 step.
-    const cauHoi = messages[messages.length - 1];
-    const truocCauHoi = messages.slice(0, -1);
+    // Câu hỏi là CẢ KHỐI tin của lượt (chùm ảnh + câu hỏi là nhiều tin), không phải mỗi phần tử cuối:
+    // để các tấm ảnh vào phần bị cắt thì lượt chốt trả lời mà không còn thấy ảnh người ta hỏi
+    const cauHoi = messages.slice(-soTinCuaLuot);
+    const truocCauHoi = messages.slice(0, -soTinCuaLuot);
 
     // Tin chen đi vào ĐUÔI ĐƯỢC BẢO VỆ cùng câu hỏi và lời nhắc, KHÔNG vào
     // phần bị cắt. Nó là thứ mới nhất và thường là thứ SỬA yêu cầu; cắt nó đi
@@ -588,7 +590,7 @@ export async function runAgentTurn({
     // nó trả lời - để trong phần bị cắt thì vừa sai thứ tự vừa là thứ bị cắt đầu tiên
     const tinChen = tinChenDaKeo.length > 0 ? await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken, trustTacGia) : null;
     const tinChenChot = tinChen ? [daLamTruoc.length > 0 ? ganNhanBanNhapChuaGui(tinChen) : tinChen] : [];
-    const duoiBaoVe = [...(cauHoi ? [cauHoi] : []), ...daLamTruoc, ...tinChenChot, nhacChot];
+    const duoiBaoVe = [...cauHoi, ...daLamTruoc, ...tinChenChot, nhacChot];
     const chuaChoSan = uocLuongTokenTinNhan(
       duoiBaoVe,
       TOKEN_MOI_ANH_THEO_CO[getTuning("ZALO_IMAGE_QUALITY")],
@@ -642,7 +644,7 @@ export async function runAgentTurn({
    * provider từ chối lượt có ảnh bằng 4xx.
    */
   const thuLaiKhongPixel = async (err: unknown) => {
-    const fallbackMode: ImageContextMode = isSidecarConfigured() ? "describe" : "blind";
+    const fallbackMode: ImageContextMode = "blind";
     log.warn(
       { imageMode, fallbackMode, err: forLog(err, 200) },
       "Provider từ chối lượt có ảnh (4xx) - thử lại không kèm pixel",
@@ -650,6 +652,9 @@ export async function runAgentTurn({
     const rebuilt = await buildTurnMessages({
       history,
       batch,
+      // Cùng bộ lọc với lần dựng đầu: thiếu thì tin đang chờ bị đọc hai lần và lịch sử không cắt về trần
+      idBoQua: idDangCho,
+      tranLichSu,
       override: agent,
       forceMode: fallbackMode,
       allowlist: account.allowlist,
@@ -658,6 +663,7 @@ export async function runAgentTurn({
       tranToken,
     });
     imageMode = rebuilt.imageMode;
+    soTinCuaLuot = rebuilt.soTinCuaLuot;
     // Gắn lại SAU khi đã đổi `imageMode`: tin chen phải được dựng theo chế độ
     // MỚI, không thì lượt vừa bị từ chối vì ảnh lại nhận thêm ảnh.
     messages = rebuilt.messages;
@@ -715,7 +721,7 @@ export async function runAgentTurn({
       const { tinNhan: hep, daCat } = catNguCanhTheoNganSach({
         tinNhan: messages,
         tranToken: Math.floor(nganSachAnToan(tranToken) / 2),
-        soTinBaoVeCuoi: 1,
+        soTinBaoVeCuoi: soTinCuaLuot,
         coAnh: getTuning("ZALO_IMAGE_QUALITY"),
       });
       log.warn({ ...daCat }, "Provider báo tràn ngữ cảnh - cắt sâu hơn rồi thử lại 1 lần");
@@ -763,8 +769,7 @@ export async function runAgentTurn({
         // (endpoint ngoài 9Router không khai capability, detect đoán lạc quan) ->
         // ghi nhớ model mù + dựng lại input không pixel rồi thử lại 1 lần.
         // Combo qua 9Router không rơi vào đây - router lột ảnh êm, không lỗi.
-        const pixelModes: ImageContextMode[] = ["native", "hybrid"];
-        if (!pixelModes.includes(imageMode) || !hasImageParts(messages) || !isImageRejectionError(err)) {
+        if (imageMode !== "native" || !hasImageParts(messages) || !isImageRejectionError(err)) {
           // KHÔNG phải lỗi ảnh: phân loại rồi chữa đúng bệnh. Nhánh này phải nằm
           // SAU nhánh ảnh ở trên - lỗi ảnh cũng là 400, để bộ phân loại chạy trước
           // thì nó ra "unknown" và đường bỏ pixel không bao giờ chạy.
@@ -821,9 +826,8 @@ export async function runAgentTurn({
         // dưới ước theo `messages` (KHÔNG có tin chen) còn số thật thì có - lượt
         // nào khác 0 là lượt phải loại khỏi việc hiệu chỉnh hai hằng số ước lượng.
         soTinChen: tinChenDaKeo.length,
-        // native = model tự đọc ảnh; describe = sidecar mô tả; hybrid = combo
-        // nhận cả pixel + mô tả; blind = bỏ ảnh. Lượt bị reactive fallback thì
-        // đây là chế độ THẬT đã chạy (describe/blind), không phải chế độ ban đầu.
+        // native = model tự đọc ảnh; blind = bỏ ảnh. Lượt bị reactive fallback thì
+        // đây là chế độ THẬT đã chạy (blind), không phải chế độ ban đầu.
         imageMode,
         steps: result.steps.length,
         finishReason: result.finishReason,

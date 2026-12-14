@@ -89,8 +89,10 @@ export async function dungTinChen(
   tinMoi: ParsedMessage[],
   imageMode: ImageContextMode,
   trust?: TinCayTacGia,
+  /** Ngân sách token cho ảnh của tin chen; 0 = không giới hạn */
+  nganSachAnh = 0,
 ): Promise<ModelMessage> {
-  const noiDung = await buildCurrentTurnContent(tinMoi, imageMode, trust);
+  const noiDung = await buildCurrentTurnContent(tinMoi, imageMode, trust, nganSachAnh);
   // `UserContent` cho phép cả chuỗi trần lẫn mảng part. Thực tế hàm trên luôn
   // trả mảng, nhưng xử lý cả hai nhánh để đổi kiểu trả về ở đó không âm thầm
   // làm mất nhãn - đó là thứ duy nhất nói cho model biết đây là tin chen ngang.
@@ -126,10 +128,12 @@ export async function dungTinChenTrongNganSach(
   tranToken: number,
   trust?: TinCayTacGia,
 ): Promise<ModelMessage> {
-  const tinChen = await dungTinChen(moi, imageMode, trust);
+  const tran = Math.floor(nganSachAnToan(tranToken) * TY_LE_TRAN_TIN_CHEN);
+  // Ảnh lấy TỚI KHI ĐẦY trần (tấm thừa có ghi chú), không bỏ sạch: chùm 50 ảnh tới đúng lúc lượt
+  // đang chạy mà bỏ hết ảnh thì bot trả lời về một chùm nó không hề thấy
+  const tinChen = await dungTinChen(moi, imageMode, trust, Math.max(0, tran));
   const coAnh = getTuning("ZALO_IMAGE_QUALITY");
   const uocLuong = uocLuongTokenTinNhan([tinChen], TOKEN_MOI_ANH_THEO_CO[coAnh]);
-  const tran = Math.floor(nganSachAnToan(tranToken) * TY_LE_TRAN_TIN_CHEN);
   if (tran <= 0 || uocLuong <= tran) return tinChen;
 
   log.warn(

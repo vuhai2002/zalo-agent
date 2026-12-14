@@ -431,6 +431,18 @@ describe("runAgentTurn - chạm trần step", () => {
     assert.equal(ket.text, "Chốt lại: hôm nay thứ tư.");
   });
 
+  it("lượt chốt giữ CẢ KHỐI tin của lượt (cụm nhiều tin) trong đuôi được bảo vệ, không chỉ tin cuối", async () => {
+    // Cụm 2 tin: tin đầu mang yêu cầu chính. Bản cũ coi "câu hỏi" là phần tử cuối nên tin đầu nằm
+    // trong phần bị cắt, ĐỨNG TRƯỚC toàn bộ tool call của các step.
+    const batch = [{ ...tinNhan(), text: "YÊU CẦU CHÍNH: chép bảng", msgId: "b1" }, { ...tinNhan(), text: "nhanh giúp nha", msgId: "b2" }];
+    const { calls } = await chayLuot([goiTool, goiTool, () => traLoi("Chốt.")], batch);
+    const chot = calls[2]!;
+    assert.equal(chot.tools?.length ?? 0, 0, "phải là lượt chốt");
+    // Đuôi = 2 tin của lượt + lời nhắc chốt
+    assert.match(promptDuoi(chot, 3), /YÊU CẦU CHÍNH: chép bảng/);
+    assert.match(promptDuoi(chot, 3), /nhanh giúp nha/);
+  });
+
   it("GUARD chống lặp dừng vòng TRƯỚC trần step, và vẫn chạy lượt chốt", async () => {
     // Tool không tồn tại -> AI SDK sinh `tool-error` ở `content` (KHÔNG vào
     // `toolResults`), đúng nguồn mà guard phải đọc. Gọi y hệt nhiều lần là
