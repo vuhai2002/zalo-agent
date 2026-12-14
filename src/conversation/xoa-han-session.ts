@@ -23,7 +23,7 @@ import { xoaNguCanhThread } from "./wipe-thread-context.js";
  *
  * DB này KHÔNG có khóa ngoại (0 foreign key trên cả 14 bảng) nên không có
  * cascade - phải xóa tay từng bảng. Tái dùng `xoaNguCanhThread` để không sót
- * bảng nào (messages, agent_steps, media, image_descriptions, counters).
+ * bảng nào (messages, agent_steps, media, counters).
  */
 
 const log = createLogger("xoa-session");

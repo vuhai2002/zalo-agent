@@ -163,8 +163,7 @@ async function xuLyLuot(
     // AWAIT chứ không fire-and-forget: `localPath` phải có TRƯỚC khi dựng nội
     // dung cho model, và trước khi ghi history. Thiếu nó thì history chỉ còn
     // dòng chữ "[gửi kèm N ảnh]" mà không đường dẫn nào - lượt sau bot không
-    // nạp lại được ảnh, sidecar phải mô tả lại từ đầu mỗi lần vì cache khóa
-    // theo chính `localPath`, và ảnh coi như mất hẳn khi URL Zalo hết hạn.
+    // nạp lại được ảnh, và ảnh coi như mất hẳn khi URL Zalo hết hạn.
     await luuAnh(config.id, moi);
     ganAnhVaoHistory(moi);
     // Tin thoại chen giữa lượt cũng phải có lời TRƯỚC khi vào ngữ cảnh model

@@ -7,7 +7,6 @@ import { cleanupTestEnv, setupTestEnv } from "../../shared/test-env-setup.js";
 // Kéo theo env + DB nên phải setupTestEnv trước, import động sau
 let dataDir: string;
 let registry: typeof import("./tool-registry.js");
-let visionStore: typeof import("../../config/runtime-vision-settings.js");
 let imageStore: typeof import("../../config/runtime-image-settings.js");
 let tuning: typeof import("../../config/runtime-tuning-settings.js");
 let llmStore: typeof import("../../config/runtime-llm-settings.js");
@@ -15,7 +14,6 @@ let llmStore: typeof import("../../config/runtime-llm-settings.js");
 before(async () => {
   dataDir = setupTestEnv();
   registry = await import("./tool-registry.js");
-  visionStore = await import("../../config/runtime-vision-settings.js");
   imageStore = await import("../../config/runtime-image-settings.js");
   llmStore = await import("../../config/runtime-llm-settings.js");
   tuning = await import("../../config/runtime-tuning-settings.js");
@@ -63,18 +61,6 @@ function makeContext(disabledTools: string[], agentDisabled: string[] = []) {
   };
 }
 
-function unconfigureSidecar(): void {
-  visionStore.updateVisionSettings({ sidecarBaseUrl: "", sidecarModel: "", sidecarApiKey: "" });
-}
-
-function configureSidecar(): void {
-  visionStore.updateVisionSettings({
-    sidecarBaseUrl: "https://gemini.test/v1beta/openai",
-    sidecarModel: "gemini-3.5-flash-lite",
-    sidecarApiKey: "AIza-x",
-  });
-}
-
 /**
  * Các tool chỉ vào schema khi hạ tầng riêng của chúng đã sẵn sàng. `kb_search`
  * thuộc nhóm này: fixture `fakeAgentProfile()` không gán nguồn Kho tri thức
@@ -98,7 +84,6 @@ function configureImageGen(): void {
 
 describe("tool-registry", () => {
   it("mặc định (không tắt gì) build đủ catalog TRỪ các tool chưa có hạ tầng", () => {
-    unconfigureSidecar();
     imageStore.clearImageSettings();
     const tools = registry.buildAgentTools(makeContext([]));
     const expected = registry.TOOL_KEYS.filter((k) => !GATED_TOOLS.includes(k));
@@ -110,12 +95,10 @@ describe("tool-registry", () => {
   });
 
   it("không còn tool đọc ảnh bằng model phụ: model chính đọc ảnh thẳng trong lượt", () => {
-    configureSidecar();
     const tools = registry.buildAgentTools(makeContext([]));
     assert.equal(tools.read_image, undefined);
     assert.equal(tools.chep_chu_anh, undefined);
     assert.ok(!registry.TOOL_KEYS.includes("read_image") && !registry.TOOL_KEYS.includes("chep_chu_anh"));
-    unconfigureSidecar();
   });
 
   it("tool bị tắt biến mất khỏi schema - model không biết nó tồn tại", () => {
@@ -147,7 +130,6 @@ describe("tool-registry", () => {
   });
 
   it("key lạ trong disabledTools không làm crash, không ảnh hưởng tool khác", () => {
-    unconfigureSidecar();
     imageStore.clearImageSettings();
     const tools = registry.buildAgentTools(makeContext(["khong-ton-tai"]));
     // 2 tool có điều kiện vắng vì chưa cấu hình, phần còn lại đủ
@@ -177,7 +159,6 @@ describe("tool-registry", () => {
   });
 
   it("hai bên tắt hai tool KHÁC nhau thì mất cả hai - đây là phép giao, không phải ghi đè", () => {
-    unconfigureSidecar();
     imageStore.clearImageSettings();
     const tools = registry.buildAgentTools(makeContext(["send_file"], ["web_search"]));
     assert.equal(tools.send_file, undefined, "account tắt send_file");
@@ -192,14 +173,12 @@ describe("tool-registry", () => {
   });
 
   it("không bên nào tắt thì đủ bộ - đối chứng cho 4 ca trên", () => {
-    unconfigureSidecar();
     imageStore.clearImageSettings();
     const tools = registry.buildAgentTools(makeContext([], []));
     assert.equal(Object.keys(tools).length, registry.TOOL_KEYS.length - GATED_TOOLS.length);
   });
 
   it("key lạ trong danh sách tắt của AGENT cũng không làm crash", () => {
-    unconfigureSidecar();
     imageStore.clearImageSettings();
     const tools = registry.buildAgentTools(makeContext([], ["khong-ton-tai-2"]));
     assert.equal(Object.keys(tools).length, registry.TOOL_KEYS.length - GATED_TOOLS.length);
@@ -230,7 +209,6 @@ describe("tool-registry", () => {
     // bị loại vì runsInScheduledTurn, không phải vì thiếu cấu hình - nếu không
     // cấu hình thì test này không phân biệt được 2 nguyên nhân (vắng mặt do
     // isolated hay do chưa sẵn sàng).
-    configureSidecar();
     configureImageGen();
     configureRouter();
     const tools = registry.buildAgentTools({ ...makeContext([]), isolated: true });
@@ -240,13 +218,11 @@ describe("tool-registry", () => {
     // Tool KHÔNG bị loại (vd get_datetime, web_search) vẫn phải còn nguyên
     assert.ok(tools.get_datetime, "tool không liên quan tới isolated vẫn phải có mặt");
     assert.ok(tools.web_search, "web_search không nằm trong danh sách loại");
-    unconfigureSidecar();
     imageStore.clearImageSettings();
     llmStore.clearLlmSettings();
   });
 
   it("isolated không truyền (mặc định) hoặc false thì đủ cả 9 tool - hành vi lượt tin nhắn không đổi", () => {
-    configureSidecar();
     configureImageGen();
     configureRouter();
     const macDinh = registry.buildAgentTools(makeContext([]));
@@ -256,7 +232,6 @@ describe("tool-registry", () => {
         assert.ok(tools[key], `${key} phải còn khi không cô lập (đã cấu hình đủ hạ tầng)`);
       }
     }
-    unconfigureSidecar();
     imageStore.clearImageSettings();
     llmStore.clearLlmSettings();
   });

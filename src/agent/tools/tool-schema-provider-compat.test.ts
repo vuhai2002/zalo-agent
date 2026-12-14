@@ -22,7 +22,6 @@ import { cleanupTestEnv, setupTestEnv } from "../../shared/test-env-setup.js";
 
 let dataDir: string;
 let registry: typeof import("./tool-registry.js");
-let visionStore: typeof import("../../config/runtime-vision-settings.js");
 let imageStore: typeof import("../../config/runtime-image-settings.js");
 let kbSourceStore: typeof import("../../knowledge/kb-source-store.js");
 let kbChunkStore: typeof import("../../knowledge/kb-chunk-store.js");
@@ -32,20 +31,14 @@ let aiMod: typeof import("ai");
 before(async () => {
   dataDir = setupTestEnv();
   registry = await import("./tool-registry.js");
-  visionStore = await import("../../config/runtime-vision-settings.js");
   imageStore = await import("../../config/runtime-image-settings.js");
   kbSourceStore = await import("../../knowledge/kb-source-store.js");
   kbChunkStore = await import("../../knowledge/kb-chunk-store.js");
   kbBinding = await import("../../knowledge/kb-agent-binding.js");
   aiMod = await import("ai");
 
-  // Bật hạ tầng của 3 tool có cửa kiểm, để bộ quét thấy ĐỦ 14 tool chứ không
-  // âm thầm bỏ sót đúng tool đang hỏng
-  visionStore.updateVisionSettings({
-    sidecarBaseUrl: "https://vision.test/v1",
-    sidecarModel: "m",
-    sidecarApiKey: "k",
-  });
+  // Bật hạ tầng của các tool có cửa kiểm, để bộ quét thấy ĐỦ tool chứ không âm thầm bỏ sót
+  // đúng tool đang hỏng
   imageStore.updateImageSettings({ baseUrl: "https://router.test", model: "m", apiKey: "k" });
 
   // kb_search chỉ vào schema khi agent test (id "agent-test", xem fakeAgentProfile)

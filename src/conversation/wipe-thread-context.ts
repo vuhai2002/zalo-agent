@@ -1,5 +1,4 @@
 import { db } from "./database.js";
-import { xoaMoTaAnhTheoDuongDan } from "./image-description-store.js";
 import { xoaMediaCuaThread } from "./media-store.js";
 import { createLogger } from "../shared/logger.js";
 import { trongGiaoDich } from "../shared/db-transaction.js";
@@ -48,7 +47,6 @@ export type KetQuaXoaNguCanh = {
   /** Số step trace đã xóa. Dòng đếm token (`agent_turns`) GIỮ NGUYÊN - xem `xoaBuocAgent` */
   buocAgent: number;
   anh: number;
-  moTaAnh: number;
   triNho: number;
   soDemChuDong: number;
   /** Tệp đính kèm (link tải + chữ đã trích) của thread */
@@ -122,7 +120,7 @@ export function xoaNguCanhThread(
   threadId: string,
   tuyChon: TuyChonXoa = {},
 ): KetQuaXoaNguCanh {
-  const ketQua = trongGiaoDich(db, (): Omit<KetQuaXoaNguCanh, "anh" | "moTaAnh"> => {
+  const ketQua = trongGiaoDich(db, (): Omit<KetQuaXoaNguCanh, "anh"> => {
     const buocAgent = Number(xoaBuocAgent.run(accountId, threadId).changes);
     const tinNhan = Number(xoaTinNhan.run(accountId, threadId).changes);
     const soDemChuDong = Number(xoaSoDemChuDong.run(accountId, threadId).changes);
@@ -141,9 +139,8 @@ export function xoaNguCanhThread(
   // Ngoài giao dịch, và CỐ Ý chạy sau: file mất mà DB còn dòng chỉ là ảnh hỏng,
   // còn DB xóa rồi mà file còn thì dọn rác định kỳ sẽ lo (media có TTL sẵn).
   const duongDanAnh = xoaMediaCuaThread(accountId, threadId);
-  const moTaAnh = xoaMoTaAnhTheoDuongDan(duongDanAnh);
 
-  const day = { ...ketQua, anh: duongDanAnh.length, moTaAnh };
+  const day = { ...ketQua, anh: duongDanAnh.length };
   log.info({ accountId, threadId, ...day, xoaTriNho: Boolean(tuyChon.xoaTriNho) }, "Đã xóa ngữ cảnh thread");
   return day;
 }

@@ -45,7 +45,7 @@ export const imageRoutes = new Hono()
     return c.json({ ok: true, ...getImageSettingsForApi() });
   })
 
-  // Vẽ thật một ảnh nhỏ. Khác nút test của sidecar (chỉ tốn 1 ảnh 1x1), lần
+  // Vẽ thật một ảnh nhỏ. Khác nút test kết nối LLM, lần
   // này TỐN TIỀN và mất ~1 phút - nhưng đây là cách duy nhất chứng minh tên
   // model đúng: /v1/models của router không liệt kê model vẽ ảnh nên không có
   // gì để đối chiếu ngoài việc gọi thử.

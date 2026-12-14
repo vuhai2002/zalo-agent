@@ -7,7 +7,6 @@ import { startDailyTask } from "../shared/daily-task-schedule.js";
 import { uocTokenAnh } from "../agent/token-estimate.js";
 import { readImageSize } from "../zalo/zalo-image-variant.js";
 import { createLogger } from "../shared/logger.js";
-import { pruneExpiredImageDescriptions } from "./image-description-store.js";
 import { getTuning } from "../config/runtime-tuning-settings.js";
 
 const log = createLogger("media-store");
@@ -27,10 +26,6 @@ export function imagePathsOf(images: { localPath?: string }[]): string[] {
 /**
  * Xóa toàn bộ ảnh đã tải của MỘT thread, trả về danh sách `relPath` vừa xóa.
  *
- * Trả danh sách chứ không trả số lượng vì `image_descriptions` khóa theo
- * `rel_path` và KHÔNG có cột account/thread - đây là đường duy nhất biết được
- * mô tả nào thuộc thread nào. Nên phải liệt kê TRƯỚC khi xóa thư mục; đảo thứ
- * tự là mất dấu và mô tả ảnh nằm lại vĩnh viễn.
  *
  * Dùng đúng `sanitizeSegment` của đường ghi, không tự ghép tay: lệch một phép
  * chuẩn hóa là xóa nhầm thư mục khác hoặc không xóa gì mà vẫn báo thành công.
@@ -134,15 +129,8 @@ export function startMediaCleanupSchedule(): void {
   // async thì promise reject lọt ra ngoài thành unhandled rejection
   startDailyTask("media-cleanup", () => {
     const removed = cleanupExpiredMedia();
-    // Mô tả ảnh của sidecar dọn cùng nhịp: quá hạn thì cả pixel lẫn mô tả cùng đi
-    const prunedDescriptions = pruneExpiredImageDescriptions(getTuning("MEDIA_RETENTION_DAYS"));
     // Trace step agent dọn cùng nhịp - bảng phình nhanh nhất trong DB
     const prunedTraces = pruneOldTraces();
-    if (removed > 0 || prunedDescriptions > 0 || prunedTraces > 0) {
-      log.info(
-        { removed, prunedDescriptions, prunedTraces },
-        "Đã dọn file media + mô tả ảnh + trace hết hạn",
-      );
-    }
+    if (removed > 0 || prunedTraces > 0) log.info({ removed, prunedTraces }, "Đã dọn file media + trace hết hạn");
   });
 }

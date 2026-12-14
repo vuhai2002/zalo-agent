@@ -5,9 +5,9 @@ import { decryptSecret, encryptSecret, maskSecret } from "./secret-cipher.js";
 /**
  * Cấu hình tool vẽ ảnh, sửa được từ modal Settings của dòng tool trên trang
  * Tools. Lưu bảng runtime_settings dùng chung, ưu tiên DB -> env, key mã hóa
- * AES-256-GCM (cùng luật với runtime-vision-settings).
+ * AES-256-GCM (cùng luật với runtime-llm-settings).
  *
- * Khác sidecar đọc ảnh ở một điểm quan trọng: KHÔNG tự dò được model. Endpoint
+ * Điểm quan trọng: KHÔNG tự dò được model. Endpoint
  * /v1/models của router chỉ liệt kê model chat - model vẽ ảnh nằm ở registry
  * Media Providers riêng nên không có `capabilities` để hỏi. Người dùng phải tự
  * gõ tên model, và kiểm chứng bằng nút Test (gọi thật một lần).

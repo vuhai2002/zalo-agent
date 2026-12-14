@@ -11,7 +11,7 @@ import { ModalField, modalButton, ToolModalShell } from "./tool-settings-modal-s
  * Không trình bày dạng chuỗi nhiều bậc như web_search/vision vì đây chỉ có MỘT
  * nguồn: không có bậc dự phòng nào để rơi xuống khi provider vẽ ảnh hỏng.
  *
- * Nút Test ở đây khác nút Test của sidecar: nó vẽ THẬT một ảnh nên mất khoảng 1
+ * Nút Test ở đây khác nút Test kết nối LLM: nó vẽ THẬT một ảnh nên mất khoảng 1
  * phút và tốn tiền. Phải làm vậy vì /v1/models của router chỉ liệt kê model
  * chat - không có cách nào đối chiếu tên model vẽ ảnh ngoài việc gọi thử.
  */
@@ -71,7 +71,7 @@ export function ImageSettingsModal({
 
   async function clearSettings() {
     // Mất key thật (phải xin lại từ nhà cung cấp) nên hỏi trước - cùng nếp với
-    // xóa cấu hình sidecar
+    // xóa cấu hình LLM
     const ok = await confirm({
       title: "Xóa cấu hình vẽ ảnh?",
       message: "Cả API key cũng bị xóa. Bot sẽ không vẽ được ảnh cho tới khi bạn cấu hình lại.",

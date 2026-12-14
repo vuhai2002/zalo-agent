@@ -130,15 +130,6 @@ function runMigrations(): void {
       expires_at INTEGER NOT NULL
     );
 
-    -- Cache mô tả ảnh do vision sidecar sinh ra (khi model chính không đọc được
-    -- ảnh). Key theo đường dẫn file trong data/media - mỗi ảnh chỉ mô tả 1 lần.
-    CREATE TABLE IF NOT EXISTS image_descriptions (
-      rel_path TEXT PRIMARY KEY,
-      description TEXT NOT NULL,
-      model TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-    );
-
     CREATE TABLE IF NOT EXISTS agent_turns (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       account_id TEXT NOT NULL,
@@ -328,6 +319,11 @@ function runMigrations(): void {
   // Mốc đầu cửa sổ lịch sử gửi model (id tin): lượt chỉ NỐI THÊM vào sau mốc để router trúng cache
   // tiền tố cả phần ảnh; dời mốc theo bậc - xem `cua-so-lich-su-neo.ts`. 0 = chưa đặt
   addColumnIfMissing("threads", "history_anchor_id", "INTEGER NOT NULL DEFAULT 0");
+
+  // Bỏ model phụ mô tả ảnh (model chính đọc pixel thẳng): dọn bảng cache mô tả và cấu hình của nó.
+  // Xóa CẢ dòng API key - không để secret mồ côi trong DB. Idempotent: chạy lại không làm gì.
+  db.exec("DROP TABLE IF EXISTS image_descriptions");
+  db.exec("DELETE FROM runtime_settings WHERE key IN ('vision_sidecar_base_url', 'vision_sidecar_model', 'vision_sidecar_api_key')");
 
   // Phản hồi tức thì: thả reaction + báo "đang nhập" khi bot bắt đầu xử lý
   addColumnIfMissing("accounts", "auto_react_enabled", "INTEGER NOT NULL DEFAULT 1");

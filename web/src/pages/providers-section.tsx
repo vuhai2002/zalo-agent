@@ -1,6 +1,7 @@
 import { SecretInput } from "../shared/secret-input";
 import { SelectMenu } from "../shared/select-menu";
 import { BASE_URL_PRESETS, laUrlGemini, timPreset, TU_NHAP } from "./llm-base-url-presets";
+import { CheDoDocAnhField } from "./che-do-doc-anh-field";
 import { useProviderForm } from "./use-provider-form";
 
 /**
@@ -150,6 +151,7 @@ export function ProvidersSection() {
           )}
         </div>
       </div>
+      <CheDoDocAnhField />
       {confirmDialog}
     </div>
   );

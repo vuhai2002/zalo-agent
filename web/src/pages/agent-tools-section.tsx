@@ -101,8 +101,8 @@ export function AgentToolsSection({
     );
   }
 
-  // Chỉ đếm tool CÓ HẠ TẦNG. `read_image`/`create_image` chưa cấu hình
-  // sidecar/endpoint, hoặc `kb_search` chưa có nguồn Kho tri thức nào gán cho
+  // Chỉ đếm tool CÓ HẠ TẦNG. `create_image` chưa cấu hình endpoint vẽ ảnh, hoặc
+  // `kb_search` chưa có nguồn Kho tri thức nào gán cho
   // agent này, đều là `available: false` - đếm chúng vào là hint khoe sai số
   // công cụ trong khi model không hề nhận được.
   const dungDuoc = tools.filter((t) => t.available !== false);

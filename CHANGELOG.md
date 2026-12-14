@@ -34,6 +34,10 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   byte rác mang đầu ảnh hợp lệ mà gửi thẳng cho model thì provider từ chối và bot tự đánh dấu model
   "không đọc được ảnh" 10 phút cho mọi account.
 
+- **Dashboard: ô "Model chính đọc ảnh" (Tự dò / Bật / Tắt) chuyển về trang Providers**, cạnh model, kèm
+  badge "Đọc ảnh trực tiếp" / "Không đọc được ảnh". Bỏ toàn bộ mục model phụ mô tả ảnh (base URL, model, key,
+  nút thử, nút xóa) và 3 biến môi trường `VISION_SIDECAR_*`. Lúc khởi động sau khi nâng cấp, bot tự xóa bảng
+  `image_descriptions` và 3 dòng cấu hình model phụ trong DB (gồm cả API key - không để khóa mồ côi).
 - **PDF quét chép bằng model chính, song song có thử lại**: ảnh từng trang gửi cho model chính (bỏ model
   phụ), 8 trang cùng lúc (chỉnh được, tối đa 16) theo đường ống - render trang sau trong lúc đọc trang trước
   (đo 5 trang A4: tuần tự 118 giây, song song 24 giây). Trang lỗi tạm (siết nhịp, 5xx, hết giờ, mạng) thử

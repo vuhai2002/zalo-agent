@@ -135,13 +135,6 @@ const envSchema = z.object({
   // này thì coi như đọc được - giữ hành vi cũ). on/off = ép tay, dùng khi endpoint
   // không phải 9Router mà model thật sự không có vision.
   LLM_VISION_MODE: z.enum(["auto", "on", "off"]).default("auto"),
-  // Model phụ "đọc ảnh thuê" khi model chính không có vision: mô tả ảnh thành text
-  // 1 lần (cache trong DB), model chính đọc text. Gemini free tier qua endpoint
-  // OpenAI-compatible là lựa chọn tiêu chuẩn (GoClaw cũng dùng gemini làm mắt).
-  // Cấu hình được từ dashboard (trang Providers) - env chỉ là giá trị khởi điểm.
-  VISION_SIDECAR_BASE_URL: z.preprocess(emptyToUndefined, z.string().startsWith("http").optional()),
-  VISION_SIDECAR_MODEL: z.string().default(""),
-  VISION_SIDECAR_API_KEY: z.string().default(""),
 
   HISTORY_CONTEXT_LIMIT: z.coerce.number().int().min(1).max(200).default(20),
   // Ảnh cũ trong history được nạp lại vào context để model "nhớ" ảnh đã nhận.
@@ -228,7 +221,7 @@ const envSchema = z.object({
   // Tool vẽ ảnh. Endpoint OpenAI-compatible /v1/images/generations (9Router,
   // OpenAI, hoặc gateway bất kỳ nói cùng giao thức). Cấu hình được từ dashboard
   // (Settings của dòng tool trên trang Tools) - env chỉ là giá trị khởi điểm.
-  // KHÔNG tự dò được model như sidecar: /v1/models chỉ liệt kê model chat.
+  // KHÔNG tự dò được model: /v1/models chỉ liệt kê model chat.
   IMAGE_GEN_BASE_URL: z.preprocess(emptyToUndefined, z.string().startsWith("http").optional()),
   IMAGE_GEN_MODEL: z.string().default(""),
   IMAGE_GEN_API_KEY: z.string().default(""),

@@ -94,14 +94,6 @@ async function main(): Promise<void> {
     }
   }
 
-  // `EVAL_SIDECAR_MODEL=cx/...`: bật model phụ đọc ảnh như production (chế độ ảnh "hybrid" với model
-  // combo) - không bật thì eval chỉ đo model chính tự nhìn ảnh, KHÁC đường production. Dùng chung router + khóa LLM.
-  if (process.env.EVAL_SIDECAR_MODEL && process.env.LLM_BASE_URL && process.env.LLM_API_KEY) {
-    const vision = await import("../src/config/runtime-vision-settings.js");
-    vision.updateVisionSettings({ sidecarBaseUrl: process.env.LLM_BASE_URL, sidecarApiKey: process.env.LLM_API_KEY, sidecarModel: process.env.EVAL_SIDECAR_MODEL });
-    console.log(`Model phụ đọc ảnh: ${process.env.EVAL_SIDECAR_MODEL}`);
-  }
-
   const accountStore = await import("../src/config/account-store.js");
   const agentStore = await import("../src/config/agent-store.js");
   const threadStore = await import("../src/conversation/thread-store.js");

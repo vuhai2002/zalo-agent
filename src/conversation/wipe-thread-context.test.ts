@@ -22,7 +22,6 @@ let history: typeof import("./history-store.js");
 let threads: typeof import("./thread-store.js");
 let memories: typeof import("./memory-store.js");
 let traces: typeof import("../agent/agent-trace-store.js");
-let imageDesc: typeof import("./image-description-store.js");
 let database: typeof import("./database.js");
 
 const ACC = "acc-1";
@@ -37,7 +36,6 @@ before(async () => {
   threads = await import("./thread-store.js");
   memories = await import("./memory-store.js");
   traces = await import("../agent/agent-trace-store.js");
-  imageDesc = await import("./image-description-store.js");
   database = await import("./database.js");
 });
 
@@ -83,7 +81,6 @@ beforeEach(() => {
   }
   // Dọn cả FILE, không chỉ DB: ảnh case trước gieo nằm lại trên đĩa thì case
   // "thread chưa từng có ảnh" đếm nhầm ảnh của case khác rồi đỏ oan
-  database.db.exec("DELETE FROM image_descriptions");
   fs.rmSync(path.join(dataDir, "media"), { recursive: true, force: true });
   gieoThread(ACC, TH);
   gieoThread(ACC, TH_KHAC);
@@ -197,28 +194,23 @@ describe("xoaNguCanhThread - ảnh trên đĩa và mô tả ảnh", () => {
     const abs = path.join(dataDir, rel);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     fs.writeFileSync(abs, Buffer.from([0xff, 0xd8]));
-    imageDesc.saveImageDescription(rel, "mô tả ảnh", "model-test");
     return rel;
   }
 
-  it("xóa file ảnh VÀ mô tả ảnh của thread đó", () => {
+  it("xóa file ảnh của thread đó, ảnh thread khác còn nguyên", () => {
     const cua1 = gieoAnh(ACC, TH, "a-0.jpg");
     const cuaKhac = gieoAnh(ACC, TH_KHAC, "b-0.jpg");
 
     const ket = wipe.xoaNguCanhThread(ACC, TH);
 
     assert.equal(ket.anh, 1);
-    assert.equal(ket.moTaAnh, 1);
     assert.equal(fs.existsSync(path.join(dataDir, cua1)), false, "file phải bị xóa");
-    assert.equal(imageDesc.getImageDescription(cua1), null, "mô tả phải bị xóa");
     assert.equal(fs.existsSync(path.join(dataDir, cuaKhac)), true, "ảnh thread khác phải còn");
-    assert.equal(imageDesc.getImageDescription(cuaKhac), "mô tả ảnh", "mô tả thread khác phải còn");
   });
 
   it("thread chưa từng có ảnh thì không nổ, trả 0", () => {
     const ket = wipe.xoaNguCanhThread(ACC, TH_KHAC);
     assert.equal(ket.anh, 0);
-    assert.equal(ket.moTaAnh, 0);
   });
 });
 

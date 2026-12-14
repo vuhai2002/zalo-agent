@@ -418,22 +418,11 @@ export const api = {
     }),
 
   vision: () => request<VisionSettings>("/api/vision"),
-  updateVision: (update: {
-    mode?: "auto" | "on" | "off";
-    sidecarBaseUrl?: string;
-    sidecarModel?: string;
-    sidecarApiKey?: string;
-  }) =>
+  updateVision: (update: { mode?: "auto" | "on" | "off" }) =>
     request<VisionSettings & { ok: true }>("/api/vision", {
       method: "PATCH",
       body: JSON.stringify(update),
     }),
-  testVisionSidecar: () =>
-    request<{ ok: boolean; reply?: string; error?: string }>("/api/vision/test", {
-      method: "POST",
-    }),
-  clearVisionSidecar: () =>
-    request<VisionSettings & { ok: true }>("/api/vision/sidecar", { method: "DELETE" }),
 
   // Log toàn hệ thống đọc từ file - chỉ đọc, không có đường xóa
   logs: (q: {
@@ -775,19 +764,8 @@ export type ProviderSettings = {
 export type VisionSettings = {
   /** Model chính có đọc được ảnh không: auto = tự hỏi router */
   mode: "auto" | "on" | "off";
-  sidecar: {
-    baseUrl: string;
-    model: string;
-    apiKeyMasked: string;
-    /** apiKeyMasked trống vẫn ra chuỗi "chưa cấu hình" nên phải có cờ riêng */
-    hasApiKey: boolean;
-    configured: boolean;
-  };
-  /**
-   * Chế độ ảnh đang hiệu lực: native = model tự đọc, describe = sidecar mô tả,
-   * hybrid = combo nhận cả pixel + mô tả, blind = bỏ ảnh
-   */
-  imageMode: "native" | "describe" | "hybrid" | "blind";
+  /** Chế độ ảnh đang hiệu lực: native = model chính đọc pixel, blind = bỏ ảnh */
+  imageMode: "native" | "blind";
 };
 
 /** Một lượt agent trong danh sách trace */

@@ -269,12 +269,8 @@ describe("dashboard-server", () => {
     // Tool không phụ thuộc hạ tầng ngoài luôn available
     assert.equal(data.items.find((t) => t.key === "web_search")?.available, true);
     assert.equal(data.items.find((t) => t.key === "web_search")?.unavailableHint, undefined);
-    // read_image chưa có sidecar -> UI phải biết để không hiện "bật" giả
-    const readImage = data.items.find((t) => t.key === "read_image");
-    assert.equal(readImage?.available, false);
-    assert.match(readImage?.unavailableHint ?? "", /Settings/);
-    // Cấu hình đọc ảnh mở từ chính dòng này (không còn nằm ở trang Providers)
-    assert.equal(readImage?.hasSettings, true);
+    // Không còn tool đọc ảnh bằng model phụ - model chính đọc ảnh thẳng trong lượt
+    assert.equal(data.items.find((t) => t.key === "read_image"), undefined);
   });
 
   it("PATCH /api/tools/fetch bật/tắt bậc Jina Reader", async () => {

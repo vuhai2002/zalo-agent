@@ -7,7 +7,6 @@ import type {
   ManagedAgent,
   SearchSettings,
   ToolCatalogItem,
-  VisionSettings,
 } from "../dashboard-api-client";
 import { api } from "../dashboard-api-client";
 import { PageHeader } from "../layout/page-header";
@@ -20,7 +19,6 @@ import { Badge, ToggleKnob } from "../shared/ui-bits";
 import { ImageSettingsModal } from "./image-settings-modal";
 import { TranscribeSettingsModal } from "./transcribe-settings-modal";
 import { ToolChainSettingsModal } from "./tool-chain-settings-modal";
-import { VisionSettingsModal } from "./vision-settings-modal";
 
 /**
  * Trang Tools theo mẫu Built-in Tools của GoClaw: tool nhóm theo mức rủi ro,
@@ -33,22 +31,10 @@ const GROUP_META: Record<ToolCatalogItem["group"], { title: string; hint: string
   action: { title: "Hành động", hint: "Gửi/sửa thứ gì đó trên Zalo - cân nhắc theo account" },
 };
 
-/** Chế độ ảnh đang hiệu lực - hiện ngay trên dòng read_image cho khỏi phải đoán */
-const IMAGE_MODE_BADGE: Record<
-  VisionSettings["imageMode"],
-  { tone: "green" | "blue" | "amber"; text: string }
-> = {
-  native: { tone: "green", text: "Model tự đọc ảnh" },
-  describe: { tone: "blue", text: "Sidecar mô tả ảnh" },
-  hybrid: { tone: "blue", text: "Ảnh + mô tả từ sidecar" },
-  blind: { tone: "amber", text: "Bot không đọc được ảnh" },
-};
-
 export function ToolsPage() {
   const [tools, setTools] = useState<ToolCatalogItem[]>([]);
   const [search, setSearch] = useState<SearchSettings | null>(null);
   const [fetchSettings, setFetchSettings] = useState<FetchSettings | null>(null);
-  const [vision, setVision] = useState<VisionSettings | null>(null);
   const [imageGen, setImageGen] = useState<ImageGenSettings | null>(null);
   const [transcribe, setTranscribe] = useState<TranscribeSettings | null>(null);
   const [settingsFor, setSettingsFor] = useState<ToolCatalogItem | null>(null);
@@ -61,7 +47,7 @@ export function ToolsPage() {
   const [error, setError] = useState("");
 
   /**
-   * Nạp lại catalog: cấu hình sidecar/vẽ ảnh đổi thì `available` của tool đổi
+   * Nạp lại catalog: cấu hình vẽ ảnh / chép lời đổi thì `available` của tool đổi
    * theo, VÀ loại kênh của account đang chọn quyết định tool nào bị chặn cứng
    * (tài khoản bot không gửi được file, không thả được cảm xúc...).
    */
@@ -71,7 +57,6 @@ export function ToolsPage() {
     Promise.all([
       api.tools(undefined, accountId),
       api.accountsAdmin.list(),
-      api.vision(),
       api.imageGen(),
       api.transcribe(),
       // Tách lỗi riêng: nhãn "agent đang tắt" là thông tin PHỤ, còn
@@ -82,11 +67,10 @@ export function ToolsPage() {
       // theo agent vừa sinh ra để sửa - mà không có dấu hiệu nào.
       api.agentsAdmin.list().catch(() => null),
     ])
-      .then(([toolsRes, accountsRes, visionRes, imageRes, transcribeRes, agentsRes]) => {
+      .then(([toolsRes, accountsRes, imageRes, transcribeRes, agentsRes]) => {
         setTools(toolsRes.items);
         setSearch(toolsRes.search);
         setFetchSettings(toolsRes.fetch);
-        setVision(visionRes);
         setImageGen(imageRes);
         setTranscribe(transcribeRes);
         setAccounts(accountsRes.items);
@@ -227,11 +211,6 @@ export function ToolsPage() {
                               : "DuckDuckGo (miễn phí)"}
                           </Badge>
                         )}
-                        {tool.key === "read_image" && vision && (
-                          <Badge tone={IMAGE_MODE_BADGE[vision.imageMode].tone}>
-                            {IMAGE_MODE_BADGE[vision.imageMode].text}
-                          </Badge>
-                        )}
                         {tool.key === "create_image" && imageGen?.configured && (
                           <Badge tone="blue" dot={false}>
                             {imageGen.model}
@@ -300,18 +279,6 @@ export function ToolsPage() {
         ))
       )}
 
-      {settingsFor?.key === "read_image" && vision && (
-        <VisionSettingsModal
-          vision={vision}
-          onClose={() => setSettingsFor(null)}
-          onSaved={(next) => {
-            setVision(next);
-            // Cấu hình sidecar đổi -> read_image available đổi theo
-            void reloadTools();
-          }}
-        />
-      )}
-
       {settingsFor?.key === "create_image" && imageGen && (
         <ImageSettingsModal
           settings={imageGen}
@@ -339,7 +306,7 @@ export function ToolsPage() {
       {/* Danh sách tường minh, KHÔNG dùng "mọi key còn lại": thêm tool có
           settings riêng mà quên loại trừ ở đây là nó mở nhầm modal chuỗi web */}
       {settingsFor &&
-        !["read_image", "create_image", "nghe_noi_dung"].includes(settingsFor.key) &&
+        !["create_image", "nghe_noi_dung"].includes(settingsFor.key) &&
         search &&
         fetchSettings && (
           <ToolChainSettingsModal
