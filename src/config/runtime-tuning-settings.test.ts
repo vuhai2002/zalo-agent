@@ -85,6 +85,16 @@ describe("getTuning - DB đè env", () => {
  * đặt trần lượt thấp hơn trần vẽ ảnh là giết ngang lượt vẽ hợp lệ.
  */
 describe("validateTuning - ràng buộc chéo", () => {
+  it("mức giữ lịch sử phải chứa nổi cửa sổ neo (tới 3N tin + một chùm ảnh) - không xóa tin bot đang đọc", () => {
+    // 3 x 200 + 60 = 660 -> cần giữ ít nhất 330
+    const hong = tuning.validateTuning({ HISTORY_CONTEXT_LIMIT: 200, HISTORY_MAX_MESSAGES_PER_THREAD: 250 });
+    assert.ok(hong.some((l) => /ít nhất 330 tin/.test(l)), JSON.stringify(hong));
+    const ok = tuning.validateTuning({ HISTORY_CONTEXT_LIMIT: 200, HISTORY_MAX_MESSAGES_PER_THREAD: 330 });
+    assert.ok(!ok.some((l) => /Giữ lịch sử mỗi cuộc trò chuyện/.test(l)));
+    // Giá trị prod (25) với mặc định 500 thì hợp lệ
+    assert.ok(!tuning.validateTuning({ HISTORY_CONTEXT_LIMIT: 25 }).some((l) => /Giữ lịch sử/.test(l)));
+  });
+
   it("trần lượt phải lớn hơn trần vẽ ảnh", () => {
     const loi = tuning.validateTuning({ LLM_TURN_TIMEOUT_MS: 300_000, IMAGE_GEN_TIMEOUT_MS: 600_000 });
     // Kiểm đúng câu lỗi thay vì đếm: các luật khác cũng chạy trên cùng bộ giá

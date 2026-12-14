@@ -1,4 +1,5 @@
 import { getRecentMessages } from "../../conversation/history-store.js";
+import { TRAN_TONG_CHUM, xepChumTheoViTri } from "../../zalo/chum-anh-zalo.js";
 import type { ToolContext } from "./index.js";
 
 /**
@@ -7,16 +8,18 @@ import type { ToolContext } from "./index.js";
  */
 
 /**
- * Trần số ảnh gần đây agent chọn được qua imageIndex. Chính sách tự đặt: đủ
- * rộng cho "ảnh thứ 3 tính từ dưới lên", đủ hẹp để model không phải đếm mò
- * trong danh sách dài. Không đọc file nào cho tới khi model chọn nên trần này
- * không tốn gì.
+ * Trần số ảnh gần đây agent chọn được qua imageIndex: bằng cỡ chùm tối đa, để tấm 1/12 của một chùm 12 ảnh
+ * vẫn chọn được (trần 10 cũ thì không). Không đọc file nào cho tới khi model chọn nên trần này không tốn gì.
  */
-export const RECENT_IMAGE_LIMIT = 10;
+export const RECENT_IMAGE_LIMIT = TRAN_TONG_CHUM;
 
 /**
  * Gom đường dẫn ảnh MỚI NHẤT TRƯỚC: batch của lượt hiện tại rồi tới history.
  * Xuất riêng để test không cần dựng tool.
+ *
+ * Theo ĐÚNG thứ tự model thấy: chùm ảnh sắp theo vị trí (`xepChumTheoViTri`, cùng hàm lúc dựng lượt) chứ
+ * không theo thứ tự tới - 57% chùm tới lệch thứ tự, đánh số theo thứ tự tới thì "sửa ảnh cuối" sửa nhầm
+ * tấm khác rồi gửi thẳng vào chat.
  *
  * Batch nay CŨNG nằm trong history (tin ghi ngay lúc nhận), nên duyệt batch
  * trước rồi bỏ trùng là cách giữ đúng thứ tự "mới nhất trước" mà không đếm hai
@@ -24,12 +27,13 @@ export const RECENT_IMAGE_LIMIT = 10;
  */
 export function collectRecentImagePaths(ctx: ToolContext): string[] {
   const paths: string[] = [];
-  for (let i = ctx.batch.length - 1; i >= 0; i--) {
-    for (const image of ctx.batch[i]!.images) {
+  const batch = xepChumTheoViTri(ctx.batch);
+  for (let i = batch.length - 1; i >= 0; i--) {
+    for (const image of batch[i]!.images) {
       if (image.localPath) paths.push(image.localPath);
     }
   }
-  const history = getRecentMessages(ctx.account.id, ctx.message.threadId);
+  const history = xepChumTheoViTri(getRecentMessages(ctx.account.id, ctx.message.threadId, RECENT_IMAGE_LIMIT + 20));
   for (let i = history.length - 1; i >= 0; i--) {
     paths.push(...(history[i]!.images ?? []));
   }

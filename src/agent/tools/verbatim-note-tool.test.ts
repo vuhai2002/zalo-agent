@@ -75,6 +75,19 @@ beforeEach(() => {
   nguoiDungNhan(DM, `${THONG_BAO}\n\nghi nhớ tin này nhé`);
 });
 
+describe("verbatim_note - dò đúng phần lịch sử model đang thấy (cửa sổ neo)", () => {
+  it("thông báo nằm sau mốc nhưng cách hơn 2N tin (nhóm tán gẫu sau khi dời mốc): vẫn khớp", async () => {
+    const t = "g-neo";
+    (await import("../../conversation/thread-store.js")).recordThreadActivity({ accountId: ACC, threadId: t, threadType: 1, displayName: "", lastSenderName: "Khánh" });
+    const idThongBao = history.appendMessage(ACC, t, { role: "user", content: THONG_BAO, senderId: "u1", senderName: "Khánh" });
+    database.db.prepare("UPDATE threads SET history_anchor_id = ? WHERE account_id = ? AND thread_id = ?").run(idThongBao, ACC, t);
+    // N mặc định của test = 20: 45 tin sau thông báo, vẫn dưới 3N nên model còn thấy nó
+    for (let i = 0; i < 45; i++) history.appendMessage(ACC, t, { role: "user", content: `tán gẫu ${i}`, senderId: "u2", senderName: "Lan" });
+    const kq = await chay(message({ threadId: t, isGroup: true, threadType: ThreadType.Group }), { action: "luu", tieu_de: "Thông báo", noi_dung: THONG_BAO });
+    assert.equal(typeof kq, "string", `phải lưu được, không phải lỗi: ${JSON.stringify(kq)}`);
+  });
+});
+
 describe("verbatim_note - tin có định dạng (màu, tiêu đề, danh sách)", () => {
   /**
    * Model thấy tin có màu ở dạng đã dựng lại (`# <do>...</do>`, `**...**`, "- ") nên

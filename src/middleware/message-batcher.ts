@@ -80,11 +80,22 @@ export function ghiNhanTamChum(threadKey: string, msg: Pick<ParsedMessage, "send
     if (tamDaThay.size < 2000) break;
     tamDaThay.delete(k);
   }
-  const khoa = `${khoaGopCua(threadKey, msg.senderId)}:${msg.chumAnh.id}`;
+  const khoaGop = khoaGopCua(threadKey, msg.senderId);
+  const khoa = `${khoaGop}:${msg.chumAnh.id}`;
+  // Batch của người này đang chờ gộp vì chùm CHƯA đủ (nhịp `ALBUM_WAIT_MS`)?
+  const dang = pending.get(khoaGop);
+  const dangChoChum = Boolean(dang?.timer) && conChumChuaDu(dang!.messages, khoaGop);
   const cu = tamDaThay.get(khoa);
   const viTri = cu && cu.han >= bayGio ? cu.viTri : new Set<number>();
   viTri.add(msg.chumAnh.viTri);
   tamDaThay.set(khoa, { viTri, han: bayGio + HAN_SO_TAM_MS });
+  // Tấm ghi thụ động vừa làm chùm ĐỦ: hết lý do chờ dài - đặt lại về nhịp gộp thường tính từ tấm này. Không
+  // đặt lại thì nhóm bắt @mention mà tấm có @ tới TRƯỚC các tấm khác (Zalo gửi chùm lệch thứ tự) là lượt
+  // chờ oan trọn `ALBUM_WAIT_MS` (mặc định 30 giây) dù chùm đã tới đủ.
+  if (dang?.timer && dangChoChum && !conChumChuaDu(dang.messages, khoaGop)) {
+    clearTimeout(dang.timer);
+    dang.timer = setTimeout(() => flush(khoaGop), dang.debounceMs);
+  }
 }
 
 /**
@@ -140,6 +151,8 @@ type PendingBatch = {
   handler: BatchHandler;
   /** Số tin đã bị bỏ vì chạm trần - gộp lại báo một lần lúc chốt batch */
   soTinBoQua: number;
+  /** Nhịp gộp thường của batch này - để đặt lại timer khi chùm vừa đủ tấm (`ghiNhanTamChum`) */
+  debounceMs: number;
 };
 
 /**
@@ -203,6 +216,7 @@ export function enqueueMessage(
     if (existing.timer) clearTimeout(existing.timer);
     existing.messages.push(message);
     existing.handler = handler;
+    existing.debounceMs = debounceMs;
     existing.timer = setTimeout(() => flush(khoaGop), nhipCho(existing.messages, debounceMs, khoaGop));
     return true;
   }
@@ -212,6 +226,7 @@ export function enqueueMessage(
     messages: [message],
     handler,
     soTinBoQua: 0,
+    debounceMs,
     timer: setTimeout(() => flush(khoaGop), nhipCho([message], debounceMs, khoaGop)),
   });
   return true;
@@ -299,7 +314,7 @@ export function traTinVeHangCho(threadKey: string, senderId: string, messages: P
     moiHon.messages.unshift(...messages);
     return;
   }
-  pending.set(khoaGop, { threadKey, messages: [...messages], handler, soTinBoQua: 0, timer: null });
+  pending.set(khoaGop, { threadKey, messages: [...messages], handler, soTinBoQua: 0, debounceMs: getTuning("MESSAGE_BATCH_DEBOUNCE_MS"), timer: null });
 }
 
 /**

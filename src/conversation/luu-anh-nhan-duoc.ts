@@ -52,10 +52,36 @@ type ViecLuu = {
   chuanHoa: ImageNormalizer;
   xong: () => void;
   promise: Promise<void>;
+  /** Thế hệ của cuộc chat lúc xếp việc - khác thế hệ hiện tại = ngữ cảnh đã bị xóa, không ghi ảnh nữa */
+  theHe: number;
 };
 const hangLuot: ViecLuu[] = [];
 const hangNen: ViecLuu[] = [];
 let dangChay = false;
+/** Việc đang chạy (đã ra khỏi hàng) - lượt không ảnh vẫn phải đợi nó nếu cùng cuộc chat */
+let viecDangChay: ViecLuu | null = null;
+/** Thế hệ từng cuộc chat: tăng mỗi lần xóa ngữ cảnh (`huyLuuAnhCuaThread`) */
+const theHe = new Map<string, number>();
+const khoaThread = (accountId: string, threadId: string) => `${accountId}\u0000${threadId}`;
+const theHeCua = (accountId: string, threadId: string) => theHe.get(khoaThread(accountId, threadId)) ?? 0;
+
+/**
+ * Xóa ngữ cảnh một cuộc chat (`wipe-thread-context.ts`): bỏ mọi việc lưu ảnh của nó còn xếp hàng, và việc
+ * đang chạy dở thì thôi ghi ảnh xuống. Không có bước này thì hàng đợi (tồn đọng tới 300 ảnh nền) dựng lại
+ * thư mục media vừa xóa và ghi ảnh của cuộc chat người ta vừa bảo xóa - nằm đó tới hết hạn lưu 7 ngày.
+ */
+export function huyLuuAnhCuaThread(accountId: string, threadId: string): void {
+  const k = khoaThread(accountId, threadId);
+  theHe.set(k, (theHe.get(k) ?? 0) + 1);
+  for (const hang of [hangLuot, hangNen]) {
+    for (let i = hang.length - 1; i >= 0; i--) {
+      const v = hang[i]!;
+      if (v.accountId !== accountId || v.threadId !== threadId) continue;
+      hang.splice(i, 1);
+      v.xong();
+    }
+  }
+}
 /** Trần số ảnh ghi thụ động đang chờ lưu (cả máy) */
 const TRAN_ANH_NEN_CHO = 300;
 /**
@@ -71,14 +97,17 @@ async function chayHangDoi(): Promise<void> {
   dangChay = true;
   try {
     for (let v = hangLuot.shift() ?? hangNen.shift(); v; v = hangLuot.shift() ?? hangNen.shift()) {
+      viecDangChay = v;
       try {
-        await luuNgay(v.accountId, v.messages, v.download, v.chuanHoa);
+        await luuNgay(v.accountId, v.messages, v.download, v.chuanHoa, () => theHeCua(v.accountId, v.threadId) === v.theHe);
       } catch (err) {
         log.warn({ accountId: v.accountId, err }, "Lưu ảnh hỏng cả việc");
       }
+      viecDangChay = null;
       v.xong();
     }
   } finally {
+    viecDangChay = null;
     dangChay = false;
   }
 }
@@ -94,8 +123,24 @@ export function persistBatchImages(
   chuanHoa: ImageNormalizer = chuanHoaCacAnh,
   tuyChon: { nen?: boolean } = {},
 ): Promise<void> {
+  const threadId = messages[0]?.threadId;
+  if (threadId === undefined) return Promise.resolve();
+  if (!tuyChon.nen) {
+    // Ảnh ghi thụ động của CHÍNH cuộc chat này (tấm chùm không có @, ảnh gốc của tin được trả lời) phải
+    // lưu xong TRƯỚC khi lượt dựng nội dung: kéo chúng lên trước việc của lượt - KỂ CẢ lượt không kèm ảnh
+    // nào ("@bot đọc mấy ảnh trên" sau một chùm ghi thụ động; trả lời một ảnh vừa ghi thụ động). Không kéo
+    // thì lượt đọc lịch sử lúc cột ảnh còn trống, model thấy "[gửi kèm 1 ảnh]" không hình của ảnh vừa gửi.
+    const cungThread = (v: ViecLuu) => v.accountId === accountId && v.threadId === threadId;
+    const keo: ViecLuu[] = [];
+    for (let i = hangNen.length - 1; i >= 0; i--) if (cungThread(hangNen[i]!)) keo.unshift(...hangNen.splice(i, 1));
+    hangLuot.push(...keo);
+    if (soAnh(messages) === 0) {
+      // Lượt không ảnh: không xếp việc nào, chỉ đợi việc cùng cuộc chat (đang chạy + vừa kéo lên)
+      const cho = [...(viecDangChay && cungThread(viecDangChay) ? [viecDangChay.promise] : []), ...keo.map((v) => v.promise)];
+      return Promise.all(cho).then(() => undefined);
+    }
+  }
   if (soAnh(messages) === 0) return Promise.resolve();
-  const threadId = messages[0]!.threadId;
   if (tuyChon.nen && messages.length > 1 && soAnh(messages) > TRAN_ANH_MOT_VIEC_NEN) {
     const cacPhan: PersistableMessage[][] = [[]];
     for (const m of messages) {
@@ -104,15 +149,6 @@ export function persistBatchImages(
       else cuoi.push(m);
     }
     return Promise.all(cacPhan.map((p) => persistBatchImages(accountId, p, download, chuanHoa, tuyChon))).then(() => undefined);
-  }
-  if (!tuyChon.nen) {
-    // Ảnh ghi thụ động của CHÍNH cuộc chat này (tấm chùm không có @, ảnh gốc của tin được trả lời) phải
-    // lưu xong TRƯỚC khi lượt dựng nội dung: kéo chúng lên trước việc của lượt. Không kéo thì lượt chen
-    // lên trước chúng và model thấy "[gửi kèm 1 ảnh]" không hình của ảnh vừa gửi vài giây trước.
-    for (let i = hangNen.length - 1; i >= 0; i--) {
-      const v = hangNen[i]!;
-      if (v.accountId === accountId && v.threadId === threadId) hangLuot.push(...hangNen.splice(i, 1));
-    }
   }
   if (tuyChon.nen) {
     const cu = hangNen.find(
@@ -136,7 +172,7 @@ export function persistBatchImages(
   }
   let xong!: () => void;
   const promise = new Promise<void>((r) => (xong = r));
-  (tuyChon.nen ? hangNen : hangLuot).push({ accountId, threadId, messages: [...messages], download, chuanHoa, xong, promise });
+  (tuyChon.nen ? hangNen : hangLuot).push({ accountId, threadId, messages: [...messages], download, chuanHoa, xong, promise, theHe: theHeCua(accountId, threadId) });
   void chayHangDoi();
   return promise;
 }
@@ -151,7 +187,14 @@ const DUOI_KHONG_DOC_DUOC = new Set(["tif", "tiff"]);
  * vào từng ảnh lưu được. Ảnh hỏng gắn `loi` (quá nặng, định dạng chưa hỗ trợ, tải hỏng...) để dòng tin nói
  * rõ. Gom từng nhóm nhỏ thay vì tải hết rồi mới xử lý: chùm 50 ảnh dạng tệp giữ hết trong RAM là OOM.
  */
-async function luuNgay(accountId: string, messages: PersistableMessage[], download: ImageDownloader, chuanHoa: ImageNormalizer): Promise<void> {
+async function luuNgay(
+  accountId: string,
+  messages: PersistableMessage[],
+  download: ImageDownloader,
+  chuanHoa: ImageNormalizer,
+  /** false = ngữ cảnh cuộc chat vừa bị xóa: thôi tải, không ghi ảnh */
+  conHieuLuc: () => boolean = () => true,
+): Promise<void> {
   let cho: AnhChoLuu[] = [];
   let byte = 0;
   const xuLyCho = async () => {
@@ -165,6 +208,7 @@ async function luuNgay(accountId: string, messages: PersistableMessage[], downlo
     } catch (err) {
       log.warn({ accountId, err }, "Chuẩn hóa ảnh hỏng cả nhóm");
     }
+    if (!conHieuLuc()) return;
     nhom.forEach((c, i) => luuMotAnh(c, kq[i] ?? { ok: false, lyDo: "khong-doc-duoc" }));
   };
 
@@ -183,7 +227,7 @@ async function luuNgay(accountId: string, messages: PersistableMessage[], downlo
       return [];
     }),
   );
-  for (let i = 0; i < viec.length; ) {
+  for (let i = 0; i < viec.length && conHieuLuc(); ) {
     // Một ĐOẠN LIỀN: ảnh dạng tệp đi một mình, tin ảnh gom tới khi gặp ảnh dạng tệp hoặc đủ lô
     const lo = [viec[i]!];
     while (!viec[i]!.image.laTep && lo.length < TAI_SONG_SONG && i + lo.length < viec.length && !viec[i + lo.length]!.image.laTep) {

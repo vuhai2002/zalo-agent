@@ -1,5 +1,6 @@
 import { db } from "./database.js";
 import { xoaMediaCuaThread } from "./media-store.js";
+import { huyLuuAnhCuaThread } from "./luu-anh-nhan-duoc.js";
 import { createLogger } from "../shared/logger.js";
 import { trongGiaoDich } from "../shared/db-transaction.js";
 
@@ -138,6 +139,9 @@ export function xoaNguCanhThread(
 
   // Ngoài giao dịch, và CỐ Ý chạy sau: file mất mà DB còn dòng chỉ là ảnh hỏng,
   // còn DB xóa rồi mà file còn thì dọn rác định kỳ sẽ lo (media có TTL sẵn).
+  // Việc lưu ảnh còn xếp hàng / đang chạy của cuộc chat này thôi ghi, rồi mới xóa thư mục: không thì hàng
+  // đợi dựng lại thư mục vừa xóa với ảnh của cuộc chat người ta vừa bảo xóa
+  huyLuuAnhCuaThread(accountId, threadId);
   const duongDanAnh = xoaMediaCuaThread(accountId, threadId);
 
   const day = { ...ketQua, anh: duongDanAnh.length };

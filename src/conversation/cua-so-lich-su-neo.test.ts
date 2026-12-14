@@ -38,6 +38,38 @@ function motLuot(t: string, i: number): number[] {
 }
 
 describe("cửa sổ lịch sử neo", () => {
+  const tamChum = (t: string, nguoi: string, chum: string, viTri: number, tong: number) =>
+    store.appendMessage("acc", t, { role: "user", content: "", senderName: nguoi, senderId: nguoi, chumAnh: { id: chum, viTri, tong } });
+
+  it("dời mốc KHÔNG cắt đôi chùm ảnh: chùm lớn hơn N còn đủ mọi tấm ở lượt hỏi tiếp", () => {
+    const t = "t-chum-lon";
+    taoThread(t);
+    ghi(t, "chào");
+    ghi(t, "chào bạn", "assistant");
+    // 14 tấm: lớn hơn cả trần đọc cũ 3N + dư = 13, không chỉ lớn hơn N
+    const cacTam = Array.from({ length: 14 }, (_, i) => tamChum(t, "u1", "C14", i, 14));
+    ghi(t, "đây là 14 ảnh");
+    ghi(t, "Mình đã xem 14 ảnh.", "assistant");
+    neo.doiMocSauLuot("acc", t, N); // 18 tin > 2N=8: dời mốc, tin thứ N mới nhất là một tấm chùm
+    assert.equal(neo.docMocLichSu("acc", t), cacTam[0], "mốc lùi về tấm ĐẦU của chùm");
+    ghi(t, "ảnh số 1 ghi gì?");
+    const lichSu = ids(neo.layLichSuTheoMoc("acc", t, N, 1));
+    for (const id of cacTam) assert.ok(lichSu.includes(id), "đủ mọi tấm của chùm");
+  });
+
+  it("người khác khai TRÙNG mã chùm không kéo được mốc lùi về tin của họ", () => {
+    const t = "t-chum-gia";
+    taoThread(t);
+    const gia = tamChum(t, "la", "C5", 0, 5);
+    for (let i = 0; i < 5; i++) ghi(t, `tin ${i}`);
+    const that = Array.from({ length: 5 }, (_, i) => tamChum(t, "u1", "C5", i, 5));
+    ghi(t, "đáp", "assistant");
+    neo.doiMocSauLuot("acc", t, N);
+    const moc = neo.docMocLichSu("acc", t);
+    assert.equal(moc, that[0], "chỉ lùi trong chùm của CÙNG người gửi");
+    assert.ok(moc > gia);
+  });
+
   it("các lượt liên tiếp chỉ NỐI THÊM; quá 2N thì dời mốc về N sau lượt, rồi lại nối thêm", () => {
     const t = "t-noi-them";
     taoThread(t);

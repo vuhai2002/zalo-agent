@@ -214,6 +214,29 @@ describe("xoaNguCanhThread - ảnh trên đĩa và mô tả ảnh", () => {
   });
 });
 
+describe("xoaNguCanhThread - ảnh còn trong hàng đợi lưu", () => {
+  it("việc lưu ảnh đang chạy dở của thread vừa xóa KHÔNG dựng lại thư mục media", async () => {
+    const luu = await import("./luu-anh-nhan-duoc.js");
+    let mo!: () => void;
+    const cua = new Promise<void>((r) => (mo = r));
+    let daGoi = false;
+    const download = async () => {
+      daGoi = true;
+      await cua;
+      return { data: Buffer.from("x"), mediaType: "image/jpeg" };
+    };
+    const chuanHoa = async (bufs: Buffer[]) => bufs.map((b) => ({ ok: true as const, data: b, mediaType: "image/jpeg", rong: 1, cao: 1 }));
+    const tin = { threadId: "thread-dang-luu", msgId: "m1", images: [{ url: "u" }] as { url: string; localPath?: string }[] };
+    const p = luu.persistBatchImages(ACC, [tin], download, chuanHoa);
+    for (let i = 0; i < 5 && !daGoi; i++) await new Promise((r) => setImmediate(r));
+    wipe.xoaNguCanhThread(ACC, "thread-dang-luu");
+    mo();
+    await p;
+    assert.equal(tin.images[0]!.localPath, undefined);
+    assert.equal(fs.existsSync(path.join(dataDir, "media", ACC, "thread-dang-luu")), false, "thư mục media của thread vừa xóa không mọc lại");
+  });
+});
+
 describe("xoaNguCanhThread - trace agent", () => {
   it("xóa step theo turn, không để step mồ côi", () => {
     const turnId = 777_001;

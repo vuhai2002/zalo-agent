@@ -151,7 +151,7 @@ export function ProvidersSection() {
           )}
         </div>
       </div>
-      <CheDoDocAnhField />
+      <CheDoDocAnhField lamMoiKhi={settings} />
       {confirmDialog}
     </div>
   );

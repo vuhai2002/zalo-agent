@@ -5,6 +5,7 @@ import { isValidTimezone } from "../shared/current-datetime.js";
 import { uocTokenTuKyTu } from "../shared/ky-tu-moi-token.js";
 import { env } from "./env.js";
 import { TUNING_DEFS, type TuningKey } from "./tuning-definitions.js";
+import { TRAN_TONG_CHUM } from "../zalo/chum-anh-zalo.js";
 
 /**
  * Giá trị hiệu lực của các tham số chỉnh được: DB (nhập từ dashboard) đè lên
@@ -165,6 +166,18 @@ const LUAT_CHEO: { keys: TuningKey[]; check: (so: (k: TuningKey) => number) => s
       so("EXTRACT_MAX_RSS_MB") < so("KB_EXTRACT_MAX_RAM_MB") + 96
         ? `Trần RSS tiến trình đọc tài liệu (${so("EXTRACT_MAX_RSS_MB")} MB) phải lớn hơn trần heap (${so("KB_EXTRACT_MAX_RAM_MB")} MB) ít nhất 96 MB, nếu không mọi tài liệu đều bị dừng vì vượt RAM.`
         : null,
+  },
+  {
+    // Cửa sổ neo cho model thấy tới 3N tin (cộng một chùm ảnh vắt qua mốc), mà bước dọn lịch sử chỉ giữ tin
+    // chưa vào bản tóm tắt tới trần cứng 2x mức lưu: mức lưu nhỏ quá thì tin ĐANG nằm trong cửa sổ bị xóa
+    // trước khi được tóm tắt - mốc dời qua là mất hẳn
+    keys: ["HISTORY_CONTEXT_LIMIT", "HISTORY_MAX_MESSAGES_PER_THREAD"],
+    check: (so) => {
+      const canIt = Math.ceil((3 * so("HISTORY_CONTEXT_LIMIT") + TRAN_TONG_CHUM) / 2);
+      return so("HISTORY_MAX_MESSAGES_PER_THREAD") < canIt
+        ? `Giữ lịch sử mỗi cuộc trò chuyện (${so("HISTORY_MAX_MESSAGES_PER_THREAD")} tin) phải ít nhất ${canIt} tin với số tin nạp lại ${so("HISTORY_CONTEXT_LIMIT")}: bot có lúc đọc lại tới gấp 3 số đó, giữ ít hơn thì tin bot đang đọc bị xóa trước khi kịp vào bản tóm tắt.`
+        : null;
+    },
   },
   {
     keys: ["ATTACHMENT_OCR_PREFETCH_PAGES", "ATTACHMENT_OCR_MAX_PAGES_PER_FILE"],

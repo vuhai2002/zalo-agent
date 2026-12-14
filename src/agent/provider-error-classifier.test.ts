@@ -160,6 +160,12 @@ describe("KHÔNG được giẫm chân bộ phân loại lỗi ảnh", () => {
     assert.equal(phanLoaiLoiProvider(loiAnh), "unknown", "bộ mới KHÔNG nhận ra lỗi ảnh - đúng như thiết kế");
   });
 
+  it("400 TRÀN NGỮ CẢNH ở lượt có ảnh không bị coi là model mù (không đánh dấu mù cả máy, không tắt OCR)", () => {
+    const tran = loiApi(400, "This model's maximum context length is 256000 tokens");
+    assert.equal(phanLoaiLoiProvider(tran), "context_overflow");
+    assert.equal(isImageRejectionError(tran), false, "để agent-loop cắt ngữ cảnh rồi thử lại, không lùi blind");
+  });
+
   it("401 và 429 không bị nhánh ảnh bắt, nên hai bộ không tranh nhau", () => {
     assert.equal(isImageRejectionError(loiApi(401, "x")), false);
     assert.equal(isImageRejectionError(loiApi(429, "x")), false);

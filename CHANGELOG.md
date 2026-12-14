@@ -18,7 +18,10 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   8 MB mất âm thầm, còn HEIC/tif rơi nhầm sang đường đọc tài liệu. Mọi ảnh (cả tin ảnh ghi thụ động trong
   nhóm) đi qua MỘT hàng đợi lưu ảnh chung cả máy: tải tuần tự, chỉ từ CDN Zalo, chỉ https, có hạn chót tổng;
   việc của lượt đang chờ trả lời đi trước. Không có nó, một thành viên nhóm thả chục ảnh dạng tệp cỡ lớn
-  là đủ vượt bộ nhớ container.
+  là đủ vượt bộ nhớ container. Lượt chỉ có chữ ("@bot đọc mấy ảnh trên" sau một chùm chưa tag bot, bấm Trả lời
+  một ảnh vừa gửi) cũng đợi ảnh của chính cuộc chat lưu xong; xóa ngữ cảnh cuộc chat thì việc lưu ảnh còn dở
+  của nó dừng, không ghi lại ảnh. Nhóm bắt @mention mà tấm có @ tới trước các tấm khác thì không còn chờ oan
+  30 giây khi chùm đã đủ.
 - **Đọc ảnh chỉ bằng model chính**: bỏ bước model phụ mô tả ảnh trước mỗi lượt (12-17 giây mỗi ảnh mới, và
   bản mô tả đọc sai tên riêng còn dắt model chính chép theo). Mỗi ảnh đi ngay trước dòng chữ của chính tin
   đó, tấm trong chùm mang nhãn "ảnh 3/12 của chùm"; bấm Trả lời một ảnh cũ thì bot thấy đúng ảnh đó. Bot
@@ -29,7 +32,8 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 - **Lịch sử gửi model là cửa sổ NEO**: mọi tin từ một mốc tới nay, mốc dời theo bậc (quá 2N tin thì về
   còn N, ngay trước bước tóm tắt), thay vì N tin mới nhất. Cửa sổ trượt đổi đầu request mỗi lượt nên router
   không trúng cache phần lịch sử (đo: nối thêm trúng 85% cả ảnh, trượt còn 2.688 token); giờ chỉ trượt
-  một lần mỗi bậc. Dòng bối cảnh nhóm trong system prompt không còn tên người vừa tag bot (tên đổi là mất
+  một lần mỗi bậc. Mốc không cắt đôi chùm ảnh (chùm 50 ảnh rồi hỏi "ảnh số 5" vẫn thấy đủ); `verbatim_note`
+  dò đúng phần model đang thấy; trang Cấu hình chặn mức giữ lịch sử nhỏ hơn cửa sổ đọc lại. Dòng bối cảnh nhóm trong system prompt không còn tên người vừa tag bot (tên đổi là mất
   cache cả lịch sử phía sau).
 - Ảnh nhận được thu nhỏ về cạnh dài 1536px (chỉnh được) và lưu một bản JPEG do bot nén lại trước khi
   đọc: ảnh điện thoại cỡ lớn tốn 3.700-8.300 token mỗi tấm, giờ khoảng 2.000. Ảnh đã nhỏ cũng nén lại -
@@ -46,6 +50,9 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   lại tối đa 2 lần, bị siết nhịp thì tự giảm song song; bản bị cắt đọc lại với trần gấp đôi; trang vẫn hỏng
   thì không lưu, lần hỏi sau đọc lại đúng trang đó. Bỏ hai tool `read_image` và `chep_chu_anh`: model chính
   đã thấy ảnh trong lượt; luật chép nguyên văn (theo nét, đánh dấu (?) chữ không chắc) giữ nguyên.
+  Lỗi tràn ngữ cảnh ở lượt có ảnh không còn bị coi là "model không đọc được ảnh" (trước đây làm mù mọi
+  account 10 phút và tắt luôn OCR). `create_image` đánh số ảnh đúng thứ tự trong chùm và chọn được tới 60 ảnh.
+  Agent/account cũ từng tắt `read_image` không còn bị lỗi "Dữ liệu không hợp lệ" khi lưu.
 
 - **Bot hiểu tin TRẢ LỜI**: người dùng bấm "Trả lời" một tin trên Zalo (kể cả tin từ nhiều ngày
   trước, đã trôi khỏi lịch sử) thì bot thấy tin gốc: ai viết, lúc nào, nội dung (ảnh/video/tệp có

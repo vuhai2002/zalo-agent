@@ -47,6 +47,92 @@ function downloaderCoCua() {
 }
 
 describe("hàng đợi lưu ảnh chung", () => {
+  /** Promise đã xong chưa, sau vài vòng event loop (không đợi nó) */
+  async function daXong(p: Promise<unknown>): Promise<boolean> {
+    let xong = false;
+    void p.then(() => (xong = true));
+    for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+    return xong;
+  }
+
+  it("lượt KHÔNG kèm ảnh vẫn đợi ảnh ghi thụ động của CHÍNH cuộc chat đang xếp hàng (\"@bot đọc mấy ảnh trên\")", async () => {
+    const d = downloaderCoCua();
+    const chan = luu.persistBatchImages("acc", [tin("t-khac", "chan", [{ url: "chan" }])], d.download, okChuanHoa);
+    const tam = tin("tg1", "tam", [{ url: "tam" }]);
+    const nen = luu.persistBatchImages("acc", [tam], d.download, okChuanHoa, { nen: true });
+    const luot = luu.persistBatchImages("acc", [tin("tg1", "hoi", [])], d.download, okChuanHoa);
+    // Đo cờ trước, mở cửa trong finally: assert hỏng giữa chừng mà cửa còn đóng thì hàng đợi CHUNG kẹt
+    // và mọi test sau trong file treo theo
+    let xongSom = true;
+    try {
+      xongSom = await daXong(luot);
+    } finally {
+      await d.moHet();
+    }
+    await Promise.all([chan, nen, luot]);
+    assert.equal(xongSom, false, "ảnh nền cùng cuộc chat chưa lưu thì lượt chưa được đi tiếp");
+    assert.ok(tam.images[0]!.localPath, "lượt đi tiếp lúc ảnh ghi thụ động đã có đường dẫn");
+  });
+
+  it("lượt không ảnh đợi cả việc nền cùng cuộc chat ĐANG CHẠY dở", async () => {
+    const d = downloaderCoCua();
+    const tam = tin("tg2", "tam", [{ url: "tam2" }]);
+    const nen = luu.persistBatchImages("acc", [tam], d.download, okChuanHoa, { nen: true });
+    for (let i = 0; i < 5 && d.soCho() === 0; i++) await new Promise((r) => setImmediate(r));
+    const daBatDau = d.soCho() === 1;
+    if (!daBatDau) await d.moHet();
+    assert.ok(daBatDau, "việc nền đã bắt đầu tải");
+    const luot = luu.persistBatchImages("acc", [tin("tg2", "hoi", [])], d.download, okChuanHoa);
+    let xongSom = true;
+    try {
+      xongSom = await daXong(luot);
+    } finally {
+      await d.moHet();
+    }
+    await Promise.all([nen, luot]);
+    assert.equal(xongSom, false, "việc cùng cuộc chat đang chạy dở thì lượt chưa được đi tiếp");
+    assert.ok(tam.images[0]!.localPath);
+  });
+
+  it("xóa ngữ cảnh cuộc chat: việc đang chạy dở thôi ghi ảnh, việc xếp hàng bị bỏ; cuộc chat khác vẫn lưu", async () => {
+    const d = downloaderCoCua();
+    const a = tin("tx", "a", [{ url: "xa" }]);
+    const b = tin("tx", "b", [{ url: "xb" }]);
+    const k = tin("ty", "k", [{ url: "yk" }]);
+    const dang = luu.persistBatchImages("acc", [a], d.download, okChuanHoa);
+    for (let i = 0; i < 5 && d.soCho() === 0; i++) await new Promise((r) => setImmediate(r));
+    const xep = luu.persistBatchImages("acc", [b], d.download, okChuanHoa, { nen: true });
+    const khac = luu.persistBatchImages("acc", [k], d.download, okChuanHoa);
+    luu.huyLuuAnhCuaThread("acc", "tx");
+    // Việc xếp hàng của cuộc chat vừa xóa xong NGAY (lượt nào đang chờ nó không phải đợi việc đang kẹt)
+    let xepXongNgay = false;
+    try {
+      xepXongNgay = await daXong(xep);
+    } finally {
+      await d.moHet();
+    }
+    await Promise.all([dang, xep, khac]);
+    assert.equal(a.images[0]!.localPath, undefined, "việc đang chạy dở không ghi ảnh của cuộc chat vừa xóa");
+    assert.equal(b.images[0]!.localPath, undefined);
+    assert.ok(!d.thuTu.includes("xb"), "việc xếp hàng bị bỏ, không tải");
+    assert.ok(k.images[0]!.localPath, "cuộc chat khác không bị ảnh hưởng");
+    assert.equal(xepXongNgay, true);
+  });
+
+  it("lượt không ảnh của cuộc chat KHÁC không phải đợi việc nền đang kẹt", async () => {
+    const d = downloaderCoCua();
+    const nen = luu.persistBatchImages("acc", [tin("tg3", "tam", [{ url: "tam3" }])], d.download, okChuanHoa, { nen: true });
+    const luot = luu.persistBatchImages("acc", [tin("tg4", "hoi", [])], d.download, okChuanHoa);
+    let xongNgay = false;
+    try {
+      xongNgay = await daXong(luot);
+    } finally {
+      await d.moHet();
+    }
+    await Promise.all([nen, luot]);
+    assert.equal(xongNgay, true, "không bị việc của cuộc chat khác giữ lại");
+  });
+
   it("hai việc của hai cuộc chat KHÔNG chạy chồng nhau (đỉnh RAM chỉ là một việc)", async () => {
     const d = downloaderCoCua();
     const p1 = luu.persistBatchImages("acc", [tin("t1", "a", [{ url: "a" }])], d.download, okChuanHoa);

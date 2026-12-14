@@ -26,6 +26,8 @@ export type KetQuaOcr = { trang: TrangOcr[]; boQua: { so: number; lyDo: LyDoBoQu
 
 /** Trần số trang render trong MỘT lần chạy tiến trình con (~1-2 MB JPEG mỗi trang qua IPC) */
 export const TRAN_TRANG_MOI_CUM_RENDER = 8;
+/** Cụm render ít nhất chừng này trang (bản trước cố định 5), kể cả khi chỉ đọc 1 trang mỗi lúc */
+const TRAN_TRANG_TOI_THIEU_MOI_CUM = 5;
 /** Chờ trước lần thử lại thứ 1, thứ 2 (nhân hệ số lệch 0,75-1,25) */
 export const CHO_THU_LAI_MS = [1_000, 3_000] as const;
 
@@ -64,7 +66,9 @@ export async function ocrCacTrang(buf: Buffer, soTrang: number[], nguoiGuiKey: s
   const random = d.random ?? Math.random;
   const trang: TrangOcr[] = [];
   const songSong = Math.max(1, d.songSong);
-  const kichCum = Math.min(songSong, TRAN_TRANG_MOI_CUM_RENDER);
+  // Cỡ cụm render KHÔNG buộc vào số trang đọc song song: hạ song song xuống 1 (router hay trả 429) mà cụm
+  // cũng còn 1 trang thì mỗi trang là một lần sinh tiến trình con + nạp lại cả PDF + chiếm khe trích xuất chung
+  const kichCum = Math.min(TRAN_TRANG_MOI_CUM_RENDER, Math.max(TRAN_TRANG_TOI_THIEU_MOI_CUM, songSong));
 
   // Hàng trang đã render chờ đọc + cơ chế đánh thức (đọc chờ render, render chờ bớt hàng)
   const cho: { so: number; jpeg: Uint8Array }[] = [];
@@ -105,6 +109,12 @@ export async function ocrCacTrang(buf: Buffer, soTrang: number[], nguoiGuiKey: s
         if (kq.truncated && !tranGapDoi) {
           tranGapDoi = true;
           continue;
+        }
+        // Bị cắt mà RỖNG (suy luận ăn hết trần, kể cả trần gấp đôi) KHÔNG phải trang trắng: lưu "[trang trống]"
+        // là lần hỏi sau không đọc lại trang đó nữa - coi như hỏng (không lưu, hoàn suất)
+        if (kq.truncated && !kq.text.trim()) {
+          hong(so);
+          return;
         }
         // Rỗng mà không lỗi = trang trắng thật: coi như đã chép, không hoàn suất
         trang.push({ so, chu: kq.text.trim() ? kq.text : "[trang trống]", cut: kq.truncated });

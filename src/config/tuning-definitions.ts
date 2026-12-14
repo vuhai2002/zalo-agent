@@ -289,7 +289,7 @@ const TUNING_BY_KEY = {
     kind: "number",
     group: "context",
     label: "Số tin nhắn nạp lại",
-    hint: "Bot đọc lại bấy nhiêu tin gần nhất mỗi lượt. Tăng thì bot nhớ dai hơn nhưng mỗi lượt tốn thêm token, và mỗi bước đều gửi lại toàn bộ.",
+    hint: "Bot đọc lại ít nhất bấy nhiêu tin gần nhất, có lúc tới gấp 3 (lịch sử chỉ nối thêm cho tới khi quá gấp đôi rồi mới cắt về mức này, để nhà cung cấp dùng lại bộ nhớ đệm). Tăng thì bot nhớ dai hơn nhưng mỗi lượt tốn thêm token, và mỗi bước đều gửi lại toàn bộ.",
     min: 1,
     max: 200,
     unit: "tin",

@@ -2,6 +2,8 @@ import { tool } from "ai";
 import { z } from "zod";
 import { getTuning } from "../../config/runtime-tuning-settings.js";
 import { getRecentMessages } from "../../conversation/history-store.js";
+import { docMocLichSu } from "../../conversation/cua-so-lich-su-neo.js";
+import { TRAN_TONG_CHUM } from "../../zalo/chum-anh-zalo.js";
 import { layNguyenVanTinDuocTraLoi } from "./verbatim-note-tin-duoc-tra-loi.js";
 import {
   danhSachGhiChu,
@@ -29,9 +31,11 @@ import { wrapUntrustedContent } from "./wrap-untrusted-content.js";
 const TEN_HOP_LE = /^[\p{L}\p{M}\p{N} ,.()/&+'-]{2,80}$/u;
 
 /**
- * Đối chiếu nguyên văn với tin gần đây. Gấp đôi cửa sổ lịch sử model đang thấy:
- * phủ cả tin của lượt này (đã ghi vào lịch sử lúc nhận) và tin chen. Model chỉ
- * chép được thứ nó đang thấy, nên đọc xa hơn cũng không giúp gì.
+ * Đối chiếu nguyên văn với ĐÚNG phần lịch sử model đang thấy: mọi tin từ mốc cửa sổ neo
+ * (`cua-so-lich-su-neo.ts`: N tới 3N tin, mốc lùi về đầu chùm thêm tối đa `TRAN_TONG_CHUM`), dư 2N cho tin
+ * của lượt này (đã ghi lúc nhận) và tin chen. Bản cũ dò "2N tin mới nhất" - đúng khi cửa sổ là N tin trượt,
+ * sai từ khi cửa sổ neo dài tới 3N: nhóm vừa dời mốc rồi 40 tin tán gẫu là model thấy thông báo mà tool
+ * báo "không khớp nguyên văn". Model chỉ chép được thứ nó đang thấy, nên đọc xa hơn mốc không giúp gì.
  *
  * HAI nguồn: chữ trơn (`content`) trước, trượt thì bản CÓ ĐỊNH DẠNG - đúng chữ model
  * đang thấy, vì tin có màu được dựng lại thành `<do>`, `**`, `# `, "- " cho model
@@ -41,8 +45,9 @@ const TEN_HOP_LE = /^[\p{L}\p{M}\p{N} ,.()/&+'-]{2,80}$/u;
  * `content` + `dinh_dang`, không phải chữ model chép), và 'doc' gửi lại ra đúng màu.
  */
 function khopTinGanDay(ctx: ToolContext, noiDung: string): KetQuaKhopNguyenVan {
-  const soDong = getTuning("HISTORY_CONTEXT_LIMIT") * 2;
-  const ds = getRecentMessages(ctx.account.id, ctx.message.threadId, soDong);
+  const n = getTuning("HISTORY_CONTEXT_LIMIT");
+  const moc = docMocLichSu(ctx.account.id, ctx.message.threadId);
+  const ds = getRecentMessages(ctx.account.id, ctx.message.threadId, 5 * n + TRAN_TONG_CHUM, moc);
   const tron = timDoanNguyenVan(noiDung, ds.map((m) => m.content));
   if (tron.ok || !ds.some((m) => m.dinhDang)) return tron;
   const coDinhDang = timDoanNguyenVan(noiDung, ds.map((m) => chuCoDinhDang(m.content, m.dinhDang)));

@@ -162,7 +162,7 @@ describe("tin trả lời: bot thấy được tin gốc", () => {
     assert.doesNotMatch(String(dongLichSu(threadId)[0]!.content), /trả lời tin/);
   });
 
-  it("bộ tóm tắt cũng thấy tin được trả lời (tin trôi khỏi cửa sổ vẫn còn nghĩa)", () => {
+  it("bộ tóm tắt cũng thấy tin được trả lời (tin trôi khỏi cửa sổ vẫn còn nghĩa)", async () => {
     const threadId = "t-tom-tat";
     const traLoi = tinDen(threadId, {
       content: "đổi thành 10h nhé",
@@ -171,9 +171,13 @@ describe("tin trả lời: bot thấy được tin gốc", () => {
       quote: { ownerId: "u-lan", globalMsgId: "x", msg: "Họp lớp 9h sáng thứ Bảy", fromD: "Lan", ts: Date.parse("2026-12-11T02:30:00Z") },
     });
     ghiTinDen.ghiTinDenVaoHistory(ACC, traLoi, { luuAnhNgay: false });
-    for (const i of [1, 2, 3]) {
+    for (const i of [1, 2, 3, 4]) {
       history.appendMessage(ACC, threadId, { role: "assistant", content: `trả lời ${i}` });
     }
+    // Router thật ghi dòng `threads` cho mọi tin tới (mốc cửa sổ nằm ở đó); rồi như bước sau lượt thật: 5 tin
+    // > 2N (N=2) thì mốc dời về còn N, tin trả lời trôi ra khỏi cửa sổ
+    (await import("../conversation/thread-store.js")).recordThreadActivity({ accountId: ACC, threadId, threadType: 0, displayName: "Hải", lastSenderName: "Hải" });
+    (await import("../conversation/cua-so-lich-su-neo.js")).doiMocSauLuot(ACC, threadId, 2);
     const { backlog, oldSummary } = tomTat.collectSummaryBacklog(ACC, threadId);
     const prompt = tomTat.buildSummaryPrompt(oldSummary, backlog);
     assert.match(prompt, /Hải: \[trả lời tin của "Lan" lúc 11\/12 09:30: "Họp lớp 9h sáng thứ Bảy"\]\n {2}đổi thành 10h nhé/);

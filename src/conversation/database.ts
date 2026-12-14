@@ -5,6 +5,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { dataDir } from "../config/env.js";
 import { taoBangKnowledgeBase } from "../knowledge/kb-schema.js";
+import { goToolDaBoKhoiDanhSachTat } from "./go-tool-da-bo-khoi-danh-sach-tat.js";
 import { taoBangMcp } from "../mcp/mcp-schema.js";
 import { taoBangFriendRequests } from "./friend-schema.js";
 import { taoBangVerbatimNotes } from "./verbatim-note-schema.js";
@@ -355,6 +356,8 @@ function runMigrations(): void {
   // Cũng lưu danh sách TẮT vì đúng lý do của dòng trên: làm danh sách BẬT thì
   // tool mới thêm vào code sẽ không tự có cho agent cũ.
   addColumnIfMissing("agents", "disabled_tools", "TEXT NOT NULL DEFAULT '[]'");
+  // Tool đã xóa cùng model phụ đọc ảnh còn nằm trong danh sách tắt cũ thì trang sửa agent/account bị 400
+  goToolDaBoKhoiDanhSachTat(db);
 
   // Trần token riêng cho agent này (NULL = theo LLM_CONTEXT_WINDOW ở Cấu hình).
   // Phải nằm ở agent chứ không chỉ ở cấu hình chung: trần phụ thuộc CỬA SỔ của

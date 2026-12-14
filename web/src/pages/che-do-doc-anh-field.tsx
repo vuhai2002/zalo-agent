@@ -21,17 +21,25 @@ const BADGE: Record<VisionSettings["imageMode"], { tone: "green" | "amber"; text
   blind: { tone: "amber", text: "Không đọc được ảnh" },
 };
 
-export function CheDoDocAnhField() {
+/**
+ * `lamMoiKhi`: cấu hình LLM vừa lưu (đổi object = vừa lưu / đặt lại) - tải lại để huy hiệu nói đúng model
+ * MỚI có đọc được ảnh không, không bắt người dùng tải lại trang.
+ */
+export function CheDoDocAnhField({ lamMoiKhi }: { lamMoiKhi?: unknown }) {
   const [vision, setVision] = useState<VisionSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
 
   useEffect(() => {
+    let conHieuLuc = true;
     api
       .vision()
-      .then(setVision)
-      .catch(() => setLoi("Không tải được chế độ đọc ảnh"));
-  }, []);
+      .then((v) => conHieuLuc && setVision(v))
+      .catch(() => conHieuLuc && setLoi("Không tải được chế độ đọc ảnh"));
+    return () => {
+      conHieuLuc = false;
+    };
+  }, [lamMoiKhi]);
 
   async function doi(mode: VisionSettings["mode"]) {
     setBusy(true);

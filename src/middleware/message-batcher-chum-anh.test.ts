@@ -124,6 +124,26 @@ describe("bộ gộp tin - chùm ảnh", () => {
     assert.ok(Date.now() - batDau < CHO_CHUM_MS, "chùm đã đủ tấm thì chốt theo nhịp gộp thường");
   });
 
+  it("tấm có @ tới TRƯỚC, các tấm thụ động tới sau làm chùm đủ: chốt theo nhịp gộp thường, không chờ oan", async () => {
+    const batches: ParsedMessage[][] = [];
+    const handler = async (b: ParsedMessage[]) => void batches.push(b);
+    const batDau = Date.now();
+    batcher.enqueueMessage("k-chum-at-truoc", tin("a3", { id: "CA", viTri: 3, tong: 4 }), handler, 30);
+    for (const v of [0, 1, 2]) batcher.ghiNhanTamChum("k-chum-at-truoc", tin(`a${v}`, { id: "CA", viTri: v, tong: 4 }));
+    await doiChoSoLuong(() => batches.length, 1, { moTa: "số lượt" });
+    assert.ok(Date.now() - batDau < CHO_CHUM_MS, "chùm đã đủ tấm thì không còn chờ ALBUM_WAIT_MS");
+  });
+
+  it("tấm thụ động tới mà chùm VẪN chưa đủ: vẫn chờ dài như cũ", async () => {
+    const batches: ParsedMessage[][] = [];
+    const handler = async (b: ParsedMessage[]) => void batches.push(b);
+    batcher.enqueueMessage("k-chum-thieu", tin("b3", { id: "CB", viTri: 3, tong: 4 }), handler, 30);
+    batcher.ghiNhanTamChum("k-chum-thieu", tin("b0", { id: "CB", viTri: 0, tong: 4 }));
+    await sleep(150);
+    assert.equal(batches.length, 0, "còn thiếu 2 tấm thì chưa chốt");
+    batcher.clearPendingBatches();
+  });
+
   it("trần tuyệt đối 120 tin mỗi batch, kể cả tấm chùm", async () => {
     assert.equal(batcher.TRAN_CUNG_BATCH, 120);
     let nhan = 0;

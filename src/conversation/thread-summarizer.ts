@@ -22,11 +22,6 @@ const log = createLogger("thread-summarizer");
  */
 
 // Thread chưa có mốc cửa sổ: tin thứ N mới nhất - mọi tin có id nhỏ hơn là "ngoài cửa sổ replay"
-const windowStartStmt = db.prepare(
-  `SELECT id FROM messages WHERE account_id = ? AND thread_id = ?
-   ORDER BY id DESC LIMIT 1 OFFSET ?`,
-);
-
 const backlogStmt = db.prepare(
   `SELECT id, role, sender_name, sender_id, content, den_tre, trich_dan FROM messages
    WHERE account_id = ? AND thread_id = ? AND id > ? AND id < ?
@@ -63,13 +58,11 @@ export function collectSummaryBacklog(
   const { summary: oldSummary, coversTo } = getThreadSummary(accountId, threadId);
 
   // Ranh giới "đã rớt khỏi cửa sổ" = MỐC của cửa sổ neo (`cua-so-lich-su-neo.ts`): tóm tắt và cửa sổ
-  // đổi cùng lúc. Thread chưa có mốc thì như cũ: tin thứ N mới nhất.
+  // đổi cùng lúc. Mốc 0 = CẢ lịch sử đang trong cửa sổ (bước dời mốc chạy ngay trước đây đã đặt mốc nếu
+  // quá 2N tin) - không có gì rớt ra; lấy "tin thứ N mới nhất" ở đây là tóm tắt trùng tin model vẫn thấy.
   const moc = docMocLichSu(accountId, threadId);
-  const windowStart =
-    moc > 0
-      ? { id: moc }
-      : (windowStartStmt.get(accountId, threadId, getTuning("HISTORY_CONTEXT_LIMIT") - 1) as { id: number } | undefined);
-  if (!windowStart) return { backlog: [], oldSummary, coversTo };
+  if (moc === 0) return { backlog: [], oldSummary, coversTo };
+  const windowStart = { id: moc };
 
   const backlog = backlogStmt.all(
     accountId,

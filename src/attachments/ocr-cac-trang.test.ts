@@ -99,20 +99,20 @@ describe("ocrCacTrang - đường ống song song", () => {
     assert.ok(suKien.indexOf("render 3,4") < suKien.indexOf("doc xong 1"), suKien.join(" | "));
   });
 
-  it("cụm render theo số song song (tối đa 8); cụm chứa trang độc hỏng thì CHỈ cụm đó mất", async () => {
+  it("cụm render ít nhất 5, tối đa 8 trang; cụm chứa trang độc hỏng thì CHỈ cụm đó mất", async () => {
     const cacCum: number[][] = [];
     const d = phuThuoc({
       songSong: 3,
       render: async (_buf, so) => {
         cacCum.push(so);
-        if (so.includes(5)) throw new Error("bị giết vì vượt RAM");
+        if (so.includes(7)) throw new Error("bị giết vì vượt RAM");
         return so.map((s) => ({ so: s, jpeg: new Uint8Array([0xff, 0xd8, s]) }));
       },
     });
-    const kq = await ocrCacTrang(Buffer.alloc(1), [1, 2, 3, 4, 5, 6, 7], "a:u7", d);
-    assert.deepEqual(cacCum, [[1, 2, 3], [4, 5, 6], [7]]);
-    assert.deepEqual(kq.trang.map((t) => t.so), [1, 2, 3, 7]);
-    assert.deepEqual(kq.boQua.map((b) => b.so), [4, 5, 6]);
+    const kq = await ocrCacTrang(Buffer.alloc(1), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "a:u7", d);
+    assert.deepEqual(cacCum, [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10], [11, 12]]);
+    assert.deepEqual(kq.trang.map((t) => t.so), [1, 2, 3, 4, 5, 11, 12]);
+    assert.deepEqual(kq.boQua.map((b) => b.so), [6, 7, 8, 9, 10]);
   });
 
   it("render HẾT GIỜ thì dừng hẳn các cụm sau; render hỏng thường thì hoàn suất, không ném", async () => {
@@ -200,5 +200,41 @@ describe("ocrCacTrang - thử lại từng trang", () => {
     const kq = await ocrCacTrang(Buffer.alloc(1), [1], "a:r6", d);
     assert.equal(lan, 2);
     assert.deepEqual(kq.trang, [{ so: 1, chu: "dở", cut: true }]);
+  });
+});
+
+describe("ocrCacTrang - cụm render và bản bị cắt rỗng", () => {
+  it("đọc 1 trang mỗi lúc (router hay 429) vẫn render theo cụm 5 trang, không sinh tiến trình con cho từng trang", async () => {
+    const cacCum: number[][] = [];
+    const d = phuThuoc({
+      songSong: 1,
+      render: async (_buf, so) => {
+        cacCum.push(so);
+        return so.map((s) => ({ so: s, jpeg: new Uint8Array([0xff, 0xd8, s]) }));
+      },
+    });
+    const kq = await ocrCacTrang(Buffer.alloc(1), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "a:cum", d);
+    assert.equal(kq.trang.length, 10);
+    assert.deepEqual(cacCum.map((c) => c.length), [5, 5]);
+  });
+
+  it("bản bị cắt mà RỖNG kể cả sau lần đọc lại trần gấp đôi: không lưu như trang trắng, trang đó hỏng để lần sau đọc lại", async () => {
+    let lan = 0;
+    const d = phuThuoc({
+      chep: async () => {
+        lan++;
+        return ok("", true);
+      },
+    });
+    const kq = await ocrCacTrang(Buffer.alloc(1), [1], "a:cut-rong", d);
+    assert.equal(lan, 2, "đọc lại một lần với trần gấp đôi");
+    assert.deepEqual(kq.trang, []);
+    assert.deepEqual(kq.boQua, [{ so: 1, lyDo: "loi" }]);
+  });
+
+  it("trang trắng THẬT (không bị cắt, chữ rỗng) vẫn lưu là [trang trống]", async () => {
+    const d = phuThuoc({ chep: async () => ok("", false) });
+    const kq = await ocrCacTrang(Buffer.alloc(1), [1], "a:trang-trang", d);
+    assert.deepEqual(kq.trang.map((t) => t.chu), ["[trang trống]"]);
   });
 });

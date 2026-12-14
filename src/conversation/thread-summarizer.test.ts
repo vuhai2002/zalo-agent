@@ -11,6 +11,7 @@ let dataDir: string;
 let history: typeof import("./history-store.js");
 let threads: typeof import("./thread-store.js");
 let summarizer: typeof import("./thread-summarizer.js");
+let neo: typeof import("./cua-so-lich-su-neo.js");
 
 before(async () => {
   dataDir = setupTestEnv({
@@ -21,6 +22,7 @@ before(async () => {
   history = await import("./history-store.js");
   threads = await import("./thread-store.js");
   summarizer = await import("./thread-summarizer.js");
+  neo = await import("./cua-so-lich-su-neo.js");
 });
 
 after(() => {
@@ -39,6 +41,8 @@ function seedThread(threadId: string, count: number): void {
   for (let i = 1; i <= count; i++) {
     history.appendMessage("acc-1", threadId, { role: "user", content: `tin-${i}`, senderName: "Hải" });
   }
+  // Như bước sau lượt thật (`maybeSummarizeThread` dời mốc trước khi gom): quá 2N tin thì mốc về còn N
+  neo.doiMocSauLuot("acc-1", threadId, WINDOW);
 }
 
 describe("thread-summarizer", () => {
@@ -81,8 +85,14 @@ describe("thread-summarizer", () => {
     assert.match(prompt, /\nMinh: chào/);
   });
 
+  it("mốc 0 (cả lịch sử còn trong cửa sổ neo) thì KHÔNG gom gì - tóm tắt không trùng tin model vẫn thấy", () => {
+    seedThread("t-trong-cua-so", 2 * WINDOW); // 2N tin: chưa quá 2N nên mốc chưa dời
+    assert.equal(neo.docMocLichSu("acc-1", "t-trong-cua-so"), 0);
+    assert.equal(summarizer.collectSummaryBacklog("acc-1", "t-trong-cua-so").backlog.length, 0);
+  });
+
   it("collectSummaryBacklog đọc cột den_tre", async () => {
-    seedThread("t-den-tre", WINDOW + 3);
+    seedThread("t-den-tre", 2 * WINDOW + 3);
     const { db } = await import("./database.js");
     db.prepare("UPDATE messages SET den_tre = 1 WHERE thread_id = ? AND content = ?").run("t-den-tre", "tin-1");
     const { backlog } = summarizer.collectSummaryBacklog("acc-1", "t-den-tre");
