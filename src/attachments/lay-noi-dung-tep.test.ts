@@ -180,14 +180,14 @@ describe("layNoiDungTep", () => {
     assert.deepEqual(await lay.layNoiDungTep(t, { nguoiGuiKey: "k6", now: T0, deps: d }), { ok: false, ma: "qua-lon" });
   });
 
-  it("cache ấm + OCR không chạy được (sidecar tắt / hết suất) -> KHÔNG tải lại tệp mỗi lần", async () => {
+  it("cache ấm + OCR không chạy được (model không đọc được ảnh / hết suất) -> KHÔNG tải lại tệp mỗi lần", async () => {
     const t = tao();
     const soTai = { n: 0 };
-    const d = dep({ soTai, lyDoKhongOcr: () => "chua-cau-hinh", trichXuat: async () => ({ ...PDF_CHU, trangCanOcr: [1, 2, 3] }) });
+    const d = dep({ soTai, lyDoKhongOcr: () => "model-khong-doc-anh", trichXuat: async () => ({ ...PDF_CHU, trangCanOcr: [1, 2, 3] }) });
     for (let i = 0; i < 4; i++) {
       const kq = await lay.layNoiDungTep(store.layTep(t.id)!, { nguoiGuiKey: "k8", now: T0, deps: d });
       assert.ok(kq.ok);
-      assert.deepEqual(kq.ok && kq.boQuaOcr.map((b) => b.lyDo), ["chua-cau-hinh", "chua-cau-hinh", "chua-cau-hinh"]);
+      assert.deepEqual(kq.ok && kq.boQuaOcr.map((b) => b.lyDo), ["model-khong-doc-anh", "model-khong-doc-anh", "model-khong-doc-anh"]);
     }
     assert.equal(soTai.n, 1);
   });

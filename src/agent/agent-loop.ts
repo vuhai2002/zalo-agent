@@ -444,7 +444,7 @@ export async function runAgentTurn({
     const heThong = buildSystemPrompt(agent, latest, memory, account, isolated);
     // Hai lớp lọc tool giao nhau: agent khai năng lực, account áp chính sách.
     // Thêm `isolated` lọc bớt tool không hợp với lượt theo lịch (add_reaction
-    // không có msgId thật, read_image không có ảnh, save_memory chặn injection
+    // không có msgId thật, save_memory chặn injection
     // từ job) - xem runsInScheduledTurn ở tool-registry.ts
     const toolSet = buildAgentTools({ api, account, agent, message: latest, batch, isolated, ghiNhanDaGui, trangThaiLuot });
     const prepareStep = ghepPrepareStep(chenTinGiuaLuot, trangThaiLuot, () => Object.keys(toolSet));

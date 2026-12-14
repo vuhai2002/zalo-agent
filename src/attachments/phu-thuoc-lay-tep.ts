@@ -1,6 +1,6 @@
 import { chepChuTrang } from "../agent/vision-ocr-page.js";
 import { getTuning } from "../config/runtime-tuning-settings.js";
-import { isSidecarConfigured } from "../config/runtime-vision-settings.js";
+import { modelReadsImages } from "../agent/model-vision-detection.js";
 import type { TranTienTrinhCon } from "../shared/chay-tien-trinh-con-co-tran.js";
 import { createHourlyRateLimit } from "../shared/hourly-rate-limit.js";
 import { createLogger } from "../shared/logger.js";
@@ -52,8 +52,9 @@ const tranCon = (): TranTienTrinhCon => ({
 export function taoPhuThuocLayTep(): PhuThuocLayTep {
   return {
     taiTep: (href, maxBytes, duoiKhai) => taiTepZalo(href, maxBytes, undefined, duoiKhai),
-    lyDoKhongOcr: (nguoiGuiKey) =>
-      !isSidecarConfigured() ? "chua-cau-hinh" : gioiHanTrangOcr.conSuat(nguoiGuiKey) ? null : "het-tran-gio",
+    // Model chính (cùng cấu hình lượt chat) chép chữ ảnh trang; biết chắc nó mù thì báo thẳng
+    lyDoKhongOcr: async (nguoiGuiKey) =>
+      !(await modelReadsImages().catch(() => true)) ? "model-khong-doc-anh" : gioiHanTrangOcr.conSuat(nguoiGuiKey) ? null : "het-tran-gio",
     trichXuat: (buf, duoiKhai) =>
       trichXuatTep(buf, {
         duoiKhai,
@@ -64,11 +65,12 @@ export function taoPhuThuocLayTep(): PhuThuocLayTep {
       }),
     ocr: (buf, soTrang, nguoiGuiKey) =>
       ocrCacTrang(buf, soTrang, nguoiGuiKey, {
-        sidecarSanSang: () => isSidecarConfigured(),
+        docDuocAnh: () => modelReadsImages(),
         render: (b, so) => renderTrangCanOcr(b, so, tranCon(), canhBaoKhongDoDuocRss),
-        chep: (anh) =>
+        // Bản bị cắt đọc lại với trần GẤP ĐÔI (sao kê dày chữ), tối đa 32.000 token
+        chep: (anh, { tranGapDoi }) =>
           chepChuTrang(anh, {
-            maxOutputTokens: getTuning("ATTACHMENT_OCR_MAX_OUTPUT_TOKENS"),
+            maxOutputTokens: Math.min(32_000, getTuning("ATTACHMENT_OCR_MAX_OUTPUT_TOKENS") * (tranGapDoi ? 2 : 1)),
             hanMs: getTuning("ATTACHMENT_OCR_PAGE_TIMEOUT_MS"),
           }),
         gioiHan: gioiHanTrangOcr,

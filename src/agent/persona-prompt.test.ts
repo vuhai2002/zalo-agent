@@ -436,7 +436,8 @@ describe("buildSystemPrompt - luật chép nguyên văn", () => {
     const text = prompt.buildSystemPrompt(AGENT, MSG, undefined, account([]));
     assert.ok(text.includes(KHOI_CHEP_NGUYEN_VAN), "thiếu khối chép nguyên văn");
     assert.ok(text.indexOf(KHOI_CHEP_NGUYEN_VAN) > text.indexOf("Tô màu và gạch chân CHỈ khi"), "phải đứng sau luật trình bày để nói được 'luật ở trên KHÔNG áp'");
-    assert.match(KHOI_CHEP_NGUYEN_VAN, /chep_chu_anh/);
+    assert.doesNotMatch(KHOI_CHEP_NGUYEN_VAN, /chep_chu_anh|Máy đọc ảnh phụ/, "không còn tool hay nhãn của model phụ");
+    assert.match(KHOI_CHEP_NGUYEN_VAN, /NÉT/);
     assert.match(KHOI_CHEP_NGUYEN_VAN, /bản TỰ SOẠN/);
   });
 });

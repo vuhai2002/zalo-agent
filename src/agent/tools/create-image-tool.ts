@@ -9,7 +9,7 @@ import { createLogger } from "../../shared/logger.js";
 import { withNamedTempFile } from "../../shared/temp-file-store.js";
 import { CREATE_IMAGE_DESCRIPTION } from "./create-image-tool-description.js";
 import { veVoiMotLanThuLai } from "./draw-image-with-one-retry.js";
-import { collectRecentImagePaths } from "./read-image-tool.js";
+import { collectRecentImagePaths } from "./chon-anh-cua-luot.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
 import { guiFileKemCaption } from "./send-attachment-with-caption.js";
 import { ghiChuDaGuiAnh, ghiChuDaGuiChu } from "./sent-by-tool-note.js";

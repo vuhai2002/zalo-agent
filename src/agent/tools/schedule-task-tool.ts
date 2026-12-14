@@ -81,7 +81,7 @@ export function createScheduleTaskTool(ctx: ToolContext) {
         }
       } catch (err) {
         // Trả thông báo cho model diễn giải, không throw ra agent loop - cùng
-        // luật với web_search/read_image (lỗi hạ tầng không được giết cả lượt)
+        // luật với web_search/doc_file (lỗi hạ tầng không được giết cả lượt)
         const reason = err instanceof Error ? err.message : String(err);
         // `wire.action` chứ không phải `input.action`: `input` chỉ tồn tại
         // trong try, mà nhánh catch này còn phải bắt cả lỗi ném ra TRƯỚC lúc

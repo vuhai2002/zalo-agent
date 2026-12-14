@@ -56,7 +56,7 @@ export function gopDaiTrang(so: number[]): string {
 }
 
 const LY_DO_BO_QUA: Record<KetQuaOcr["boQua"][number]["lyDo"], string> = {
-  "chua-cau-hinh": "chưa bật model đọc ảnh (sidecar) nên chưa chép được",
+  "model-khong-doc-anh": "model hiện tại không đọc được ảnh nên chưa chép được trang quét",
   "het-tran-gio": "hết suất chép trang quét trong giờ này, thử lại sau",
   loi: "chép lỗi, thử lại sau",
 };

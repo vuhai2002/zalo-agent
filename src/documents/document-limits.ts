@@ -7,7 +7,7 @@ import { getTuning } from "../config/runtime-tuning-settings.js";
  * lượt agent.
  *
  * Trả về lý do bằng tiếng Việt thay vì throw - tool sẽ đưa nguyên câu đó cho
- * model đọc để nó tự rút gọn rồi gọi lại (cùng luật với web_search/read_image).
+ * model đọc để nó tự rút gọn rồi gọi lại (cùng luật với web_search/doc_file).
  */
 
 export type LimitCheck = { ok: true } | { ok: false; reason: string };

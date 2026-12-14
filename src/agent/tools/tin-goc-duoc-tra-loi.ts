@@ -25,7 +25,6 @@ export const chonTheoTinDuocTraLoi = (so: number | undefined): boolean => so ===
 /** Thẻ trong nội dung tin gốc (chữ lưu ở lịch sử) cho biết tin đó từng mang mục loại nào */
 export const THE_TAI_LIEU = /\[tệp đính kèm "/;
 export const THE_NGHE = /\[(?:tin nhắn thoại|video gửi kèm|tệp âm thanh\/video)/;
-export const THE_ANH = /\[gửi kèm \d+ ảnh\]|^\[ảnh\]$/;
 
 /** Tin được trả lời (đã tra thấy trong lịch sử lúc nhận) - tin trả lời mới nhất trong batch */
 export function tinGocDuocTraLoi(

@@ -34,10 +34,12 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
   byte rác mang đầu ảnh hợp lệ mà gửi thẳng cho model thì provider từ chối và bot tự đánh dấu model
   "không đọc được ảnh" 10 phút cho mọi account.
 
-- **Chép chữ trong ảnh để copy**: người dùng nhờ "note ra", "chép lại", "gõ lại" chữ trong ảnh thì bot gọi tool mới
-  `chep_chu_anh`: hai model đọc ảnh độc lập rồi máy so từng chữ, chữ nào hai bên đọc khác nhau thì ghi dạng
-  `A/B(?)` và nhắc người dùng kiểm. Trước đây bot chép trơn tru cả chữ đọc sai (tên nhóm "Tĩnh" thành "Tịnh").
-  Bản chép giữ nguyên văn: không emoji, không in đậm, không đổi tiêu đề, giữ hoa thường.
+- **PDF quét chép bằng model chính, song song có thử lại**: ảnh từng trang gửi cho model chính (bỏ model
+  phụ), 8 trang cùng lúc (chỉnh được, tối đa 16) theo đường ống - render trang sau trong lúc đọc trang trước
+  (đo 5 trang A4: tuần tự 118 giây, song song 24 giây). Trang lỗi tạm (siết nhịp, 5xx, hết giờ, mạng) thử
+  lại tối đa 2 lần, bị siết nhịp thì tự giảm song song; bản bị cắt đọc lại với trần gấp đôi; trang vẫn hỏng
+  thì không lưu, lần hỏi sau đọc lại đúng trang đó. Bỏ hai tool `read_image` và `chep_chu_anh`: model chính
+  đã thấy ảnh trong lượt; luật chép nguyên văn (theo nét, đánh dấu (?) chữ không chắc) giữ nguyên.
 
 - **Bot hiểu tin TRẢ LỜI**: người dùng bấm "Trả lời" một tin trên Zalo (kể cả tin từ nhiều ngày
   trước, đã trôi khỏi lịch sử) thì bot thấy tin gốc: ai viết, lúc nào, nội dung (ảnh/video/tệp có

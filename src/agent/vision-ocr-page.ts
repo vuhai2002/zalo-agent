@@ -1,18 +1,18 @@
-import { getVisionSettings, isSidecarConfigured } from "../config/runtime-vision-settings.js";
+import { streamText, type LanguageModel } from "ai";
 import { createLogger } from "../shared/logger.js";
-import { defaultCaller, type SidecarCaller, type SidecarImage, type SidecarResult } from "./vision-sidecar-caller.js";
+import { resolveLanguageModel } from "./llm-provider.js";
+import { phanLoaiLoiProvider } from "./provider-error-classifier.js";
+import { chayStream } from "./stream-text-result.js";
 
 /**
- * Chép chữ MỘT trang tài liệu quét bằng model đọc ảnh (sidecar) - phần OCR của
- * tool đọc tệp đính kèm.
+ * Chép chữ MỘT trang tài liệu quét bằng MODEL CHÍNH (gửi ảnh trang) - phần OCR của tool đọc tệp.
  *
- * Khác mô tả ảnh (`describeImage`): prompt ép CHÉP chứ không TẢ, và trần output
- * riêng - sao kê/bảng dày chữ vượt 2048 token của mô tả ảnh. Không cache ở đây
- * (cache theo trang nằm ở kho tệp đính kèm). Gửi PDF thẳng cho model không
- * được: 9Router biến part `file` thành chữ JSON trên đường model `cx/*`.
+ * Không gửi tệp PDF thẳng: đo qua router, part PDF bị bỏ hẳn và model báo không thấy tệp. Ảnh trang
+ * render sẵn (tiến trình con) thì model chính đọc đúng (15-16 giây một trang A4 dày chữ).
  *
- * Không bao giờ ném: lỗi/chưa cấu hình trả null để caller báo "chưa chép được
- * trang này" thay vì hỏng cả tệp. Không log nội dung trang (dữ liệu nhạy cảm).
+ * KHÔNG thử lại ở đây - thử lại từng trang (chờ, giảm song song khi bị siết nhịp) là việc của bộ
+ * điều phối (`attachments/ocr-cac-trang.ts`); hàm này chỉ báo lỗi đã PHÂN LOẠI. Không bao giờ ném.
+ * Không log nội dung trang (dữ liệu nhạy cảm).
  */
 
 const log = createLogger("vision-ocr-page");
@@ -23,24 +23,79 @@ export const PROMPT_CHEP_CHU_TRANG =
   'Bảng thì chép thành từng dòng, các ô cách nhau bằng " | ". ' +
   "Chữ không đọc được thì ghi [không rõ]. Trang không có chữ thì trả đúng một dòng: [trang trống]";
 
-export async function chepChuTrang(
-  anh: SidecarImage,
-  p: { maxOutputTokens: number; hanMs: number },
-  call: SidecarCaller = defaultCaller,
-): Promise<SidecarResult | null> {
-  const settings = getVisionSettings();
-  if (!isSidecarConfigured(settings)) return null;
-  try {
-    // Hủy hẳn luồng khi quá hạn (không chỉ bỏ chờ): sidecar treo không được giữ
-    // cả loạt OCR tới 50 trang
-    const kq = await call(settings.sidecar, anh, PROMPT_CHEP_CHU_TRANG, p.maxOutputTokens, AbortSignal.timeout(p.hanMs));
-    log.info(
-      { model: settings.sidecar.model, chars: kq.text.length, truncated: kq.truncated, tokenVao: kq.tokenVao, tokenRa: kq.tokenRa },
-      "Sidecar đã chép chữ một trang",
+export type AnhTrangOcr = { base64: string; mediaType: string };
+
+/**
+ * - `tam`: thử lại có ích (siết nhịp, 5xx, mạng, hết giờ, stream cụt).
+ * - `sietNhip`: provider báo siết nhịp (429 / 503 kèm Retry-After) - bộ điều phối giảm song song.
+ * Lỗi vĩnh viễn (400 ảnh hỏng, 401/403 khóa, thiếu cấu hình) thì `tam: false`.
+ */
+export type KetQuaChepTrang =
+  | { ok: true; text: string; truncated: boolean }
+  | { ok: false; tam: boolean; sietNhip: boolean };
+
+/** Lời gọi model với một ảnh - tiêm được để test không cần provider thật */
+export type GoiModelDocAnh = (
+  anh: AnhTrangOcr,
+  prompt: string,
+  maxOutputTokens: number,
+  abortSignal: AbortSignal,
+) => Promise<{ text: string; truncated: boolean; tokenVao?: number; tokenRa?: number }>;
+
+/** Đường thật: model chính (cùng cấu hình lượt chat), streaming như mọi lời gọi LLM khác */
+export function taoGoiModelChinh(layModel: () => LanguageModel = () => resolveLanguageModel()): GoiModelDocAnh {
+  return async (anh, prompt, maxOutputTokens, abortSignal) => {
+    const result = await chayStream((onError) =>
+      streamText({
+        model: layModel(),
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "file", data: anh.base64, mediaType: anh.mediaType },
+              { type: "text", text: prompt },
+            ],
+          },
+        ],
+        maxOutputTokens,
+        abortSignal,
+        // Thử lại do bộ điều phối OCR lo (có chờ + giảm song song); SDK tự thử thêm là nhân đôi lời gọi
+        maxRetries: 0,
+        onError,
+      }),
     );
-    return kq;
+    const usage = result.totalUsage as { inputTokens?: number; outputTokens?: number };
+    return {
+      text: result.text.trim(),
+      truncated: result.finishReason === "length",
+      ...(usage.inputTokens !== undefined ? { tokenVao: usage.inputTokens } : {}),
+      ...(usage.outputTokens !== undefined ? { tokenRa: usage.outputTokens } : {}),
+    };
+  };
+}
+
+/** Hết giờ (AbortSignal.timeout) hoặc stream đóng không có finish: thử lại được dù không có mã HTTP */
+function laHetGioHoacStreamCut(err: unknown): boolean {
+  const e = err as { name?: unknown } | null;
+  const ten = typeof e?.name === "string" ? e.name : "";
+  return ["TimeoutError", "AbortError", "AI_InvalidResponseDataError", "AI_NoOutputGeneratedError"].includes(ten);
+}
+
+export async function chepChuTrang(
+  anh: AnhTrangOcr,
+  p: { maxOutputTokens: number; hanMs: number },
+  goi: GoiModelDocAnh = taoGoiModelChinh(),
+): Promise<KetQuaChepTrang> {
+  try {
+    // Hủy hẳn luồng khi quá hạn (không chỉ bỏ chờ): một trang treo không được giữ cả loạt OCR
+    const kq = await goi(anh, PROMPT_CHEP_CHU_TRANG, p.maxOutputTokens, AbortSignal.timeout(p.hanMs));
+    log.info({ chars: kq.text.length, truncated: kq.truncated, tokenVao: kq.tokenVao, tokenRa: kq.tokenRa }, "Đã chép chữ một trang");
+    return { ok: true, text: kq.text, truncated: kq.truncated };
   } catch (err) {
-    log.warn({ err }, "Sidecar chép chữ trang thất bại - bỏ qua trang này");
-    return null;
+    const loai = phanLoaiLoiProvider(err);
+    const sietNhip = loai === "rate_limit";
+    const tam = sietNhip || loai === "transient" || laHetGioHoacStreamCut(err);
+    log.warn({ err, loai, tam }, "Chép chữ trang thất bại");
+    return { ok: false, tam, sietNhip };
   }
 }

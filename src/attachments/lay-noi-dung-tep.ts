@@ -27,7 +27,7 @@ export type PhuThuocLayTep = {
    * ảnh / hết suất trang mỗi giờ), null = chạy được. Kiểm TRƯỚC khi tải lại tệp:
    * không thì mỗi lượt hỏi lại tải trọn tệp chỉ để biết là không OCR được.
    */
-  lyDoKhongOcr: (nguoiGuiKey: string) => "chua-cau-hinh" | "het-tran-gio" | null;
+  lyDoKhongOcr: (nguoiGuiKey: string) => Promise<"model-khong-doc-anh" | "het-tran-gio" | null> | "model-khong-doc-anh" | "het-tran-gio" | null;
   trichXuat: (buf: Buffer, duoiKhai: string) => Promise<KetQuaTrichXuatTep>;
   ocr: (buf: Buffer, soTrang: number[], nguoiGuiKey: string) => Promise<KetQuaOcr>;
   gioiHanTep: HourlyRateLimit;
@@ -168,7 +168,7 @@ async function thucHienTrongLuot(
   let boQuaOcr: KetQuaOcr["boQua"] = [];
   let noiDung = kq.noiDung;
   let soTrangMoi = 0;
-  const lyDoKhongOcr = canLam.length > 0 ? d.lyDoKhongOcr(p.nguoiGuiKey) : null;
+  const lyDoKhongOcr = canLam.length > 0 ? await d.lyDoKhongOcr(p.nguoiGuiKey) : null;
   if (lyDoKhongOcr) {
     boQuaOcr = canLam.map((so) => ({ so, lyDo: lyDoKhongOcr }));
   } else if (canLam.length > 0) {

@@ -38,8 +38,8 @@ export type ToolContext = {
   /** Tin cuối của lượt - tools tác động (reaction, quote) nhắm vào tin này */
   message: ParsedMessage;
   /**
-   * Cả batch của lượt (ảnh và caption Zalo gửi tách tin). read_image cần vì
-   * ảnh của lượt hiện tại CHƯA vào DB khi tool chạy - đọc history là hụt.
+   * Cả batch của lượt (ảnh và caption Zalo gửi tách tin). create_image cần vì
+   * ảnh của lượt hiện tại có thể CHƯA gắn vào dòng DB khi tool chạy - đọc history là hụt.
    */
   batch: ParsedMessage[];
   /**
@@ -117,7 +117,7 @@ export type ToolDefinition = {
   hasSettings?: boolean;
   /**
    * Điều kiện runtime để tool vào schema (kiểm mỗi lượt, ngoài chuyện bật/tắt
-   * per account). Tool thiếu hạ tầng (read_image chưa có sidecar) mà vẫn vào
+   * per account). Tool thiếu hạ tầng (create_image chưa có endpoint vẽ) mà vẫn vào
    * schema thì chỉ tốn token mô tả và dụ model gọi để nhận lỗi.
    *
    * Nhận `scope` (agent + account) từ khi `kb_search` cần biết đang dựng cho
@@ -154,7 +154,7 @@ export type ToolDefinition = {
    * hai nhóm lý do khác nhau:
    *
    * - Không có hạ tầng cho lượt cô lập: `add_reaction` (không có `msgId` thật
-   *   để thả vào), `read_image` (không có ảnh nào trong lượt), `save_memory`
+   *   để thả vào), `save_memory`
    *   (đường nội dung web đi vào trí nhớ vĩnh viễn là prompt injection thật,
    *   và lượt theo lịch vốn không có phát ngôn nào của user để mà học), `verbatim_note`
    *   (cùng lý do: không có tin người dùng nào để chép nguyên văn),

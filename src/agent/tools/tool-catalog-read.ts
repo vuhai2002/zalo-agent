@@ -1,4 +1,3 @@
-import { isSidecarConfigured } from "../../config/runtime-vision-settings.js";
 import { nguonCuaAgent } from "../../knowledge/kb-agent-binding.js";
 import { coNguonNao } from "../../knowledge/kb-source-queries.js";
 import { createDocFileTool } from "./doc-file-tool.js";
@@ -7,8 +6,6 @@ import { coRouterChepLoi } from "../../nghe/phu-thuoc-chep-loi.js";
 import { createGetDatetimeTool } from "./get-datetime-tool.js";
 import { createGetGroupInfoTool } from "./get-group-info-tool.js";
 import { createKbSearchTool } from "./kb-search-tool.js";
-import { createReadImageTool } from "./read-image-tool.js";
-import { createChepChuAnhTool } from "./chep-chu-anh-tool.js";
 import type { ToolDefinition } from "./tool-catalog-types.js";
 import { createWebFetchTool } from "./web-fetch-tool.js";
 import { createWebSearchTool } from "./web-search-tool.js";
@@ -48,36 +45,9 @@ export const READ_TOOL_DEFINITIONS: ToolDefinition[] = [
     build: () => createWebFetchTool(),
   },
   {
-    key: "read_image",
-    label: "Nhìn kỹ ảnh",
-    description:
-      "Hỏi model đọc ảnh (sidecar) một câu cụ thể về ảnh đã nhận - đếm, đọc chữ nhỏ, soi chi tiết",
-    group: "read",
-    // Cấu hình đọc ảnh (chế độ vision + sidecar) nằm trong modal Settings của
-    // chính dòng này - gom về một chỗ thay vì tách sang trang Providers
-    hasSettings: true,
-    available: () => isSidecarConfigured(),
-    unavailableHint: "Bấm Settings để cấu hình model sidecar đọc ảnh",
-    // Lượt theo lịch không có ảnh nào để mà nhìn kỹ lại
-    runsInScheduledTurn: false,
-    build: (ctx) => createReadImageTool(ctx),
-  },
-  {
-    key: "chep_chu_anh",
-    label: "Chép chữ trong ảnh",
-    description:
-      "Chép nguyên văn chữ trong ảnh để người dùng sao chép: hai model đọc độc lập rồi so từng chữ, chỗ lệch được đánh dấu cho người dùng kiểm",
-    group: "read",
-    // Dùng chung cấu hình đọc ảnh của "Nhìn kỹ ảnh" (model phụ) + model chính nếu nó đọc được ảnh
-    available: () => isSidecarConfigured(),
-    unavailableHint: "Cấu hình model sidecar đọc ảnh ở Settings của \"Nhìn kỹ ảnh\"",
-    runsInScheduledTurn: false,
-    build: (ctx) => createChepChuAnhTool(ctx),
-  },
-  {
     key: "doc_file",
     label: "Đọc tệp đính kèm",
-    description: "Đọc pdf, Word (docx/doc), Excel, văn bản người dùng gửi; PDF quét chép chữ bằng model đọc ảnh",
+    description: "Đọc pdf, Word (docx/doc), Excel, văn bản người dùng gửi; PDF quét chép chữ bằng model chính (ảnh từng trang)",
     group: "read",
     // Lượt theo lịch không có tệp người dùng vừa gửi để đọc
     runsInScheduledTurn: false,

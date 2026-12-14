@@ -989,9 +989,9 @@ const TUNING_BY_KEY = {
     kind: "number",
     group: "attachments",
     label: "Số trang chép chữ cùng lúc",
-    hint: "Nhiều hơn thì tệp quét dài đọc nhanh hơn nhưng dễ chạm giới hạn của nhà cung cấp model đọc ảnh.",
+    hint: "Nhiều hơn thì tệp quét dài đọc nhanh hơn nhưng dễ chạm giới hạn của nhà cung cấp model. Bị siết nhịp thì bot tự giảm cho phần còn lại của tệp.",
     min: 1,
-    max: 4,
+    max: 16,
     unit: "trang",
   },
   ATTACHMENT_READ_MAX_CHARS: {
