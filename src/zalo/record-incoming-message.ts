@@ -82,6 +82,7 @@ export function ghiTinDenVaoHistory(
     // Offset tính trên `msg.text`, mà `describeForHistory` cắt khoảng trắng đầu
     ...(msg.dinhDang ? { dinhDang: kieuChoChuDaCat(msg.dinhDang, msg.text) } : {}),
     ...(msg.trichDan ? { trichDan: msg.trichDan } : {}),
+    ...(msg.chumAnh ? { chumAnh: msg.chumAnh } : {}),
     // Ảnh, thẻ tệp, video, link, danh thiếp cho trang Sessions - chỉ dashboard đọc
     hienThi: hienThiTinDen(msg),
   });

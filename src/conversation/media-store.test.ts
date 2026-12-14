@@ -70,7 +70,8 @@ describe("media-store", () => {
 
     await store.persistBatchImages("acc-1", [msg], downloadOk("image/jpeg"));
 
-    assert.equal(msg.images[0]!.localPath, "media/acc-1/___thoat/a_b_c-0.jpg");
+    // Đuôi theo BYTE thật (PNG), không theo content-type khai "image/jpeg"
+    assert.equal(msg.images[0]!.localPath, "media/acc-1/___thoat/a_b_c-0.png");
   });
 
   it("loadStoredImage chặn đường dẫn thoát khỏi data/media", () => {

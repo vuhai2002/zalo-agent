@@ -172,6 +172,16 @@ describe("history-store", () => {
  * giờ KẾT THÚC lượt - lượt 249 giây làm mốc lệch 4 phút so với lúc người ta bấm
  * gửi. Mà chính mốc này là nhãn `[dd/mm hh:mm]` model đọc.
  */
+describe("history-store - chùm ảnh", () => {
+  it("lưu và đọc lại vị trí trong chùm; tin không thuộc chùm thì không có trường", () => {
+    store.appendMessage("acc-1", "t-chum", { role: "user", content: "[gửi kèm 1 ảnh]", chumAnh: { id: "C7", viTri: 4, tong: 12 } });
+    store.appendMessage("acc-1", "t-chum", { role: "user", content: "chép giúp" });
+    const [a, b] = store.getRecentMessages("acc-1", "t-chum", 10);
+    assert.deepEqual(a!.chumAnh, { id: "C7", viTri: 4, tong: 12 });
+    assert.equal("chumAnh" in b!, false);
+  });
+});
+
 describe("history-store - created_at tường minh", () => {
   it("truyền createdAt thì lưu ĐÚNG giá trị đó, không phải giờ ghi", () => {
     const guiLuc = "2026-08-07T16:30:00.000Z";

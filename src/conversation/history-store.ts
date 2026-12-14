@@ -5,6 +5,7 @@ import type { TrichDan } from "../zalo/zalo-reply-quote-in.js";
 import { trichDanSangJson, trichDanTuJson } from "./trich-dan-json.js";
 import type { HienThiTin } from "../zalo/hien-thi-tin-den.js";
 import { hienThiSangJson } from "./hien-thi-json.js";
+import { docChumAnh, type ChumAnh } from "../zalo/chum-anh-zalo.js";
 
 export type StoredMessage = {
   /**
@@ -48,11 +49,13 @@ export type StoredMessage = {
   trichDan?: TrichDan;
   /** Dữ liệu hiển thị cho dashboard (chỉ GHI ở đây; đọc ở `history-paged-for-dashboard.ts`) */
   hienThi?: HienThiTin;
+  /** Tấm thứ mấy của chùm ảnh nào - xem `zalo/chum-anh-zalo.ts` */
+  chumAnh?: ChumAnh;
 };
 
 const insertStmt = db.prepare(
-  `INSERT INTO messages (account_id, thread_id, role, sender_name, sender_id, content, images, msg_id, den_tre, dinh_dang, trich_dan, hien_thi)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  `INSERT INTO messages (account_id, thread_id, role, sender_name, sender_id, content, images, msg_id, den_tre, dinh_dang, trich_dan, hien_thi, chum_anh)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 
 /**
@@ -62,12 +65,12 @@ const insertStmt = db.prepare(
  * định dạng khác nhau mà không gì đỏ.
  */
 const insertWithCreatedAtStmt = db.prepare(
-  `INSERT INTO messages (account_id, thread_id, role, sender_name, sender_id, content, images, msg_id, den_tre, dinh_dang, trich_dan, hien_thi, created_at)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  `INSERT INTO messages (account_id, thread_id, role, sender_name, sender_id, content, images, msg_id, den_tre, dinh_dang, trich_dan, hien_thi, chum_anh, created_at)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 
 const recentStmt = db.prepare(
-  `SELECT id, role, sender_name, sender_id, content, images, created_at, den_tre, dinh_dang, trich_dan FROM messages
+  `SELECT id, role, sender_name, sender_id, content, images, created_at, den_tre, dinh_dang, trich_dan, chum_anh FROM messages
    WHERE account_id = ? AND thread_id = ?
    ORDER BY id DESC LIMIT ?`,
 );
@@ -129,6 +132,7 @@ export function appendMessage(
     kieuChuSangJson(message.dinhDang, message.content.length),
     trichDanSangJson(message.trichDan),
     hienThiSangJson(message.hienThi),
+    message.chumAnh ? JSON.stringify(message.chumAnh) : null,
   ] as const;
   const result = message.createdAt
     ? insertWithCreatedAtStmt.run(...cot, message.createdAt)
@@ -179,6 +183,7 @@ export function getRecentMessages(
     den_tre: number | null;
     dinh_dang: string | null;
     trich_dan: string | null;
+    chum_anh: string | null;
   };
   const rows = recentStmt.all(accountId, threadId, limit) as unknown as Row[];
   // DESC để lấy N tin mới nhất, đảo lại thành thứ tự thời gian cho LLM
@@ -193,7 +198,20 @@ export function getRecentMessages(
     ...(r.den_tre === 1 ? { denTre: true } : {}),
     ...dinhDangCua(r.dinh_dang, r.content),
     ...trichDanCua(r.trich_dan),
+    ...chumAnhCua(r.chum_anh),
   }));
+}
+
+/** Cột chum_anh: JSON do chính bot ghi, vẫn đọc qua `docChumAnh` để hỏng/lạ thì coi như không có */
+function chumAnhCua(json: string | null): { chumAnh?: ChumAnh } {
+  if (!json) return {};
+  try {
+    const v = JSON.parse(json) as { id?: unknown; viTri?: unknown; tong?: unknown };
+    const c = docChumAnh({ is_group_layout: 1, group_layout_id: v.id, id_in_group: v.viTri, total_item_in_group: v.tong });
+    return c ? { chumAnh: c } : {};
+  } catch {
+    return {};
+  }
 }
 
 /** Trường `trichDan` chỉ có mặt khi thật sự có - fixture cũ so `deepEqual` không phải sửa */

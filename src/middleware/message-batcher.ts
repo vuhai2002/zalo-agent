@@ -53,6 +53,39 @@ const log = createLogger("message-batcher");
  */
 export const TRAN_TIN_DON = 32;
 
+/**
+ * Trần TUYỆT ĐỐI của một batch, gồm cả tấm ảnh thuộc chùm. Tấm của chùm KHÔNG tính vào `TRAN_TIN_DON`:
+ * Zalo cho chọn tới 50 ảnh một lần và mỗi tấm là một tin riêng, nên trần 32 từng cắt mất 18 tấm cuối
+ * của chùm 50 ảnh (tin dư chỉ còn trong lịch sử, lượt không thấy). 200 chứa được vài chùm 50 ảnh liền
+ * nhau cộng tin chữ mà vẫn chặn được bộ nhớ khi lượt treo.
+ */
+export const TRAN_CUNG_BATCH = 200;
+
+/** Còn chùm ảnh nào trong batch CHƯA đủ tấm không (đếm vị trí khác nhau, tin trùng không tính hai lần) */
+export function conChumChuaDu(messages: ParsedMessage[]): boolean {
+  const daCo = new Map<string, { tong: number; viTri: Set<number> }>();
+  for (const m of messages) {
+    if (!m.chumAnh) continue;
+    const c = daCo.get(m.chumAnh.id) ?? { tong: m.chumAnh.tong, viTri: new Set<number>() };
+    c.viTri.add(m.chumAnh.viTri);
+    daCo.set(m.chumAnh.id, c);
+  }
+  for (const c of daCo.values()) if (c.viTri.size < c.tong) return true;
+  return false;
+}
+
+/** Tin này có bị trần batch chặn không: tấm của chùm chỉ đụng trần tuyệt đối, tin khác đụng cả trần 32 */
+function chamTran(messages: ParsedMessage[], moi: ParsedMessage): boolean {
+  if (messages.length >= TRAN_CUNG_BATCH) return true;
+  if (moi.chumAnh) return false;
+  return messages.filter((m) => !m.chumAnh).length >= TRAN_TIN_DON;
+}
+
+/** Nhịp chờ gộp: chùm chưa đủ tấm thì chờ lâu hơn (kể từ tin mới nhất) để không cắt chùm làm hai lượt */
+function nhipCho(messages: ParsedMessage[], debounceMs: number): number {
+  return conChumChuaDu(messages) ? Math.max(debounceMs, getTuning("ALBUM_WAIT_MS")) : debounceMs;
+}
+
 type PendingBatch = {
   /**
    * Khóa KHOÁ của thread. Khác khóa của Map (`khoaGop`, có thêm người gửi):
@@ -123,7 +156,7 @@ export function enqueueMessage(
   const existing = pending.get(khoaGop);
 
   if (existing) {
-    if (existing.messages.length >= TRAN_TIN_DON) {
+    if (chamTran(existing.messages, message)) {
       existing.soTinBoQua++;
       // Log ĐÚNG MỘT lần cho mỗi lần chạm trần, không phải mỗi tin bị bỏ: lượt
       // treo 15 phút cộng một nhóm đang nói chuyện sôi nổi sẽ đẻ ra hàng trăm
@@ -140,7 +173,7 @@ export function enqueueMessage(
     if (existing.timer) clearTimeout(existing.timer);
     existing.messages.push(message);
     existing.handler = handler;
-    existing.timer = setTimeout(() => flush(khoaGop), debounceMs);
+    existing.timer = setTimeout(() => flush(khoaGop), nhipCho(existing.messages, debounceMs));
     return true;
   }
 
@@ -149,7 +182,7 @@ export function enqueueMessage(
     messages: [message],
     handler,
     soTinBoQua: 0,
-    timer: setTimeout(() => flush(khoaGop), debounceMs),
+    timer: setTimeout(() => flush(khoaGop), nhipCho([message], debounceMs)),
   });
   return true;
 }

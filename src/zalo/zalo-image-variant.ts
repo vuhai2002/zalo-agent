@@ -89,5 +89,21 @@ export function readImageSize(data: Buffer): { width: number; height: number } |
     }
   }
 
+  // GIF: "GIF87a"/"GIF89a", rộng/cao 16-bit little-endian ngay sau
+  if (data.length >= 10 && data.toString("latin1", 0, 4) === "GIF8") {
+    return { width: data.readUInt16LE(6), height: data.readUInt16LE(8) };
+  }
+
+  // WebP: RIFF....WEBP rồi một trong ba khối VP8 / VP8L / VP8X (đọc theo đặc tả RIFF của WebP)
+  if (data.length >= 30 && data.toString("latin1", 0, 4) === "RIFF" && data.toString("latin1", 8, 12) === "WEBP") {
+    const khoi = data.toString("latin1", 12, 16);
+    if (khoi === "VP8X") return { width: 1 + data.readUIntLE(24, 3), height: 1 + data.readUIntLE(27, 3) };
+    if (khoi === "VP8L" && data[20] === 0x2f) {
+      const b = data.readUInt32LE(21);
+      return { width: (b & 0x3fff) + 1, height: ((b >>> 14) & 0x3fff) + 1 };
+    }
+    if (khoi === "VP8 ") return { width: data.readUInt16LE(26) & 0x3fff, height: data.readUInt16LE(28) & 0x3fff };
+  }
+
   return null;
 }

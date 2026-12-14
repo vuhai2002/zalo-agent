@@ -1,6 +1,7 @@
 import { asSchema, type ModelMessage } from "ai";
 
 import { KY_TU_MOI_TOKEN } from "../shared/ky-tu-moi-token.js";
+import { readImageSize } from "../zalo/zalo-image-variant.js";
 
 /**
  * Ước lượng số token của input TRƯỚC khi gọi model.
@@ -57,6 +58,34 @@ export const TOKEN_MOI_ANH_THEO_CO = {
 
 export type CoAnh = keyof typeof TOKEN_MOI_ANH_THEO_CO;
 
+/**
+ * Token thị giác của một ảnh theo CỠ THẬT. Đo qua router (model GPT, ảnh dọc 3:4): 576x768 = 519,
+ * 1536x2048 = 3.687, 2304x3072 = 8.295 token - tỉ lệ thẳng với số điểm ảnh, ~850 điểm ảnh/token,
+ * KHÔNG có trần. Hằng số theo `ZALO_IMAGE_QUALITY` ở trên (700 cho "normal") hụt ~5 lần với ảnh thật
+ * trên prod (46/98 ảnh cạnh dài > 2000px) nên chỉ còn là dự phòng khi không đọc được cỡ.
+ */
+export const DIEM_ANH_MOI_TOKEN = 850;
+
+export function uocTokenAnh(rong: number, cao: number): number {
+  return rong > 0 && cao > 0 ? Math.ceil((rong * cao) / DIEM_ANH_MOI_TOKEN) : 0;
+}
+
+/** Đủ byte đầu để gặp khung SOF của JPEG kể cả sau khối EXIF lớn (base64: 4 ký tự = 3 byte) */
+const KY_TU_BASE64_DOC_CO = 96 * 1024;
+const coCuaPhan = new WeakMap<object, number | null>();
+
+/** Token của một phần ảnh tính từ cỡ đọc trong byte đầu; null = không đọc được (dùng hằng số dự phòng) */
+function tokenAnhTheoCo(part: { data?: unknown; mediaType?: string }): number | null {
+  if (coCuaPhan.has(part)) return coCuaPhan.get(part)!;
+  let dau: Buffer | null = null;
+  if (typeof part.data === "string" && !part.data.startsWith("http")) dau = Buffer.from(part.data.slice(0, KY_TU_BASE64_DOC_CO), "base64");
+  else if (part.data instanceof Uint8Array) dau = Buffer.from(part.data.buffer, part.data.byteOffset, Math.min(part.data.byteLength, KY_TU_BASE64_DOC_CO));
+  const co = dau ? readImageSize(dau) : null;
+  const token = co ? uocTokenAnh(co.width, co.height) : null;
+  coCuaPhan.set(part, token);
+  return token;
+}
+
 /** Phụ phí mỗi tin: vai trò, dấu phân cách, khung định dạng của provider */
 const PHU_PHI_MOI_TIN = 4;
 
@@ -68,7 +97,7 @@ function tokenCuaPhan(part: unknown, tokenMoiAnh: number): number {
   if (p.type === "text" && typeof p.text === "string") {
     return Math.ceil(p.text.length / KY_TU_MOI_TOKEN);
   }
-  if (p.type === "file" || p.type === "image") return tokenMoiAnh;
+  if (p.type === "file" || p.type === "image") return tokenAnhTheoCo(p as { data?: unknown }) ?? tokenMoiAnh;
   // Phần còn lại (`tool-call`, `tool-result`, `reasoning`...) đo bằng độ dài
   // JSON. Trả 0 như bản đầu là sai NGUY HIỂM: một tool result của web_fetch dài
   // 60.000 ký tự sẽ được báo là 4 token, nên đúng những tin NẶNG NHẤT lại được

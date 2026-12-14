@@ -68,6 +68,7 @@
     "cron-parser": "^5.10.2",
     "docx": "^9.14.0",
     "exceljs": "^4.4.0",
+    "heic-decode": "2.1.0",
     "hono": "^4.13.13",
     "image-size": "^2.0.4",
     "luxon": "^3.7.2",

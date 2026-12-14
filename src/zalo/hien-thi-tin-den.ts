@@ -1,3 +1,4 @@
+import { docChumAnh, type ChumAnh } from "./chum-anh-zalo.js";
 import { coKhaiCua, docParams } from "./zalo-content-params.js";
 import { urlCdnZalo } from "./zalo-cdn-hosts.js";
 import type { IncomingFile, IncomingImage } from "./zalo-message-parser.js";
@@ -18,7 +19,7 @@ export type HienThiTin = {
   /** Ảnh của tin (link CDN Zalo) kèm cỡ để giữ đúng tỉ lệ khung trước khi ảnh tải xong */
   anh?: { url: string; rong: number | null; cao: number | null }[];
   /** Ảnh thuộc một album (nhiều ảnh gửi cùng lúc, mỗi ảnh một tin): cùng `id` thì gộp một lưới */
-  album?: { id: string; viTri: number; tong: number };
+  album?: ChumAnh;
   /** Tệp gửi kèm (không phải ảnh, thoại, video) */
   tep?: { ten: string; duoi: string; coByte: number | null }[];
   video?: { thoiLuongMs: number | null; rong: number | null; cao: number | null; anhBia: string | null };
@@ -67,14 +68,6 @@ function khung(p: Record<string, unknown>): { rong: number | null; cao: number |
   const w = soDuong(p.width ?? p.video_width);
   const h = soDuong(p.height ?? p.video_height);
   return xoay ? { rong: h, cao: w } : { rong: w, cao: h };
-}
-
-function album(p: Record<string, unknown>): HienThiTin["album"] {
-  const id = p.group_layout_id;
-  if (soTuLoiKhai(p.is_group_layout) !== 1 || (typeof id !== "number" && typeof id !== "string") || String(id) === "") return undefined;
-  const viTri = soTuLoiKhai(p.id_in_group);
-  const tong = soTuLoiKhai(p.total_item_in_group);
-  return { id: String(id), viTri: Number.isFinite(viTri) ? viTri : 0, tong: Number.isFinite(tong) ? tong : 0 };
 }
 
 function theLink(c: Record<string, unknown>): HienThiTin["link"] {
@@ -135,7 +128,7 @@ function dungHienThi(msg: { images: IncomingImage[]; files?: IncomingFile[]; raw
   }
 
   // Album gồm cả ảnh LẪN video gửi cùng lúc (cùng `group_layout_id`) - như kho lưu trữ tin Zalo
-  const ab = ht.anh || ht.video ? album(p) : undefined;
+  const ab = ht.anh || ht.video ? docChumAnh(p) : undefined;
   if (ab) ht.album = ab;
 
   const link = msgType === "chat.recommended" ? theLink(c) : undefined;

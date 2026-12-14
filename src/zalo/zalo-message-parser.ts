@@ -9,6 +9,7 @@ import { chuTinLink } from "./zalo-shared-link.js";
 import { theDanhThiep } from "./zalo-contact-card.js";
 import { docKieuChuTinDen, type KieuChu } from "./kieu-chu-zalo.js";
 import { docTrichDan, type TrichDan } from "./zalo-reply-quote-in.js";
+import { docChumAnh, type ChumAnh } from "./chum-anh-zalo.js";
 import {
   DUOI_NGHE,
   docTepThoaiVideo,
@@ -21,7 +22,21 @@ export type IncomingImage = {
   url: string;
   /** Đường dẫn file đã lưu trong data/media (tương đối với DATA_DIR) - có sau khi persist */
   localPath?: string;
+  /**
+   * Ảnh gửi DẠNG TỆP (`share.file`, cho khỏi bể nét): tệp gốc, có thể rất lớn (archive: p90 12,3 MB,
+   * max 389 MB) nên tải theo trần riêng rồi thu nhỏ. `coKhai` = cỡ byte client người gửi tự khai, chỉ để báo.
+   */
+  laTep?: boolean;
+  coKhai?: number | null;
+  /** Lưu không được: lý do để dòng tin nói rõ thay vì ảnh mất âm thầm (gắn ở `persistBatchImages`) */
+  loi?: LyDoAnhHong;
 };
+
+/**
+ * Vì sao một ảnh không lưu được. Tách loại để bot nói ĐÚNG bệnh: "quá nặng" thì người vận hành nâng
+ * trần được, "định dạng" thì người gửi đổi cách gửi, "tải hỏng" thì gửi lại.
+ */
+export type LyDoAnhHong = "qua-nang" | "qua-lon" | "dinh-dang-chua-ho-tro" | "khong-phai-anh" | "tai-hong" | "khong-doc-duoc";
 
 /**
  * Tệp đính kèm của tin `share.file`. `href`/`duoiKhai`/`coKhai` do client NGƯỜI
@@ -56,6 +71,8 @@ export type ParsedMessage = {
    * không có), chỗ đọc dùng `msg.files ?? []`.
    */
   files?: IncomingFile[];
+  /** Tin này là một tấm của chùm ảnh (xem `chum-anh-zalo.ts`) - bộ gộp tin đợi đủ chùm mới chốt */
+  chumAnh?: ChumAnh;
   msgId: string;
   cliMsgId: string;
   isSelf: boolean;
@@ -142,7 +159,9 @@ export function ghiChuTep(msg: Pick<ParsedMessage, "files">): string {
   return (msg.files ?? []).map(ghiChuMotTep).join("");
 }
 
-const DUOI_ANH = new Set(["jpg", "jpeg", "png", "webp", "gif"]);
+// heic/heif (iPhone gửi "ảnh gốc"), tif: vẫn đi đường ẢNH để bot nói đúng bệnh nếu không đọc được,
+// thay vì rơi sang `doc_file` (đọc tài liệu, không đọc được ảnh)
+const DUOI_ANH = new Set(["jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "tif", "tiff"]);
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
@@ -193,7 +212,7 @@ export function parseIncomingMessage(
     text = String(c.description ?? "");
     if (href && DUOI_ANH.has(duoiKhai)) {
       // Ảnh gửi dạng tệp (cho khỏi bể nét) đi đường ảnh có sẵn
-      images.push({ url: href });
+      images.push({ url: href, laTep: true, coKhai: coKhaiCua(params.fileSize) });
     } else if (href) {
       const tep: IncomingFile = { href, ten: lamSachTenTep(tenGoc), duoiKhai, coKhai: coKhaiCua(params.fileSize) };
       files.push(DUOI_NGHE.has(duoiKhai) ? { ...tep, loai: "tep-nghe" } : tep);
@@ -217,6 +236,10 @@ export function parseIncomingMessage(
   }
 
   const dinhDang = docKieuChuTinDen(msgType, content, text);
+  const chumAnh =
+    (msgType === "chat.photo" || msgType === "chat.video.msg") && content && typeof content === "object"
+      ? docChumAnh(docParams((content as Record<string, unknown>).params))
+      : undefined;
 
   const trichDan = docTrichDan(data, selfId, nhanLuc.getTime());
 
@@ -242,6 +265,7 @@ export function parseIncomingMessage(
     ...(dongThongBao ? { thongBaoGhiLichSu: true as const } : {}),
     ...(dinhDang.length > 0 ? { dinhDang } : {}),
     ...(trichDan ? { trichDan } : {}),
+    ...(chumAnh ? { chumAnh } : {}),
     rawData: data,
   };
 }

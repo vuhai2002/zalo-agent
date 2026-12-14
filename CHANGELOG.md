@@ -10,6 +10,15 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 
 ### Thêm
 
+- **Đọc trọn chùm ảnh**: chọn nhiều ảnh gửi một lần (Zalo cho tới 50 ảnh, gửi thành từng tin rải vài
+  giây tới vài chục giây, lệch thứ tự) thì bot đợi đủ cả chùm rồi mới đọc trong một lượt. Trước đây tấm
+  thứ 33 trở đi bị bỏ khỏi lượt, và khoảng 10% chùm bị cắt làm hai lượt.
+- **Ảnh gửi dạng tệp** (giữ nét gốc): nhận tới 50 MB (chỉnh được), đọc cả HEIC của iPhone; tệp quá nặng
+  hoặc định dạng chưa đọc được (tif) thì bot nói rõ. Trước đây ảnh dạng tệp trên 8 MB mất âm thầm, còn
+  HEIC/tif rơi nhầm sang đường đọc tài liệu.
+- Ảnh nhận được thu nhỏ về cạnh dài 1536px (chỉnh được) và lưu một bản JPEG trước khi đọc: ảnh điện
+  thoại cỡ lớn tốn 3.700-8.300 token mỗi tấm, giờ khoảng 2.000.
+
 - **Chép chữ trong ảnh để copy**: người dùng nhờ "note ra", "chép lại", "gõ lại" chữ trong ảnh thì bot gọi tool mới
   `chep_chu_anh`: hai model đọc ảnh độc lập rồi máy so từng chữ, chữ nào hai bên đọc khác nhau thì ghi dạng
   `A/B(?)` và nhắc người dùng kiểm. Trước đây bot chép trơn tru cả chữ đọc sai (tên nhóm "Tĩnh" thành "Tịnh").

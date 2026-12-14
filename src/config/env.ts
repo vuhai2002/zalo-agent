@@ -152,6 +152,12 @@ const envSchema = z.object({
   // Cỡ ảnh lấy từ payload Zalo: normal (mặc định, đủ đọc chữ số, rẻ),
   // hd (nét nhất, đắt gấp mấy lần), thumb (rẻ nhất nhưng hay mất chữ số).
   ZALO_IMAGE_QUALITY: z.enum(["thumb", "normal", "hd"]).default("normal"),
+  // Ảnh nhận được lưu đúng MỘT bản đã chuẩn hóa: cạnh dài tối đa (token ~ điểm ảnh / 850, đo qua router:
+  // 1536px dọc 3:4 = 2.074 token, 2048px = 3.687), trần tải ảnh gửi DẠNG TỆP (tin ảnh thường giữ 8 MB),
+  // trần điểm ảnh được giải mã (chặn bom kích thước; RGBA = rộng x cao x 4 byte trong tiến trình con).
+  IMAGE_MAX_EDGE_PX: z.coerce.number().int().min(512).max(2048).default(1536),
+  IMAGE_FILE_MAX_MB: z.coerce.number().int().min(1).max(200).default(50),
+  IMAGE_MAX_MEGAPIXELS: z.coerce.number().int().min(4).max(60).default(50),
   // Ảnh nhận được lưu vào data/media để xem lại; file cũ hơn N ngày bị xóa
   // (dọn lúc khởi động + mỗi 24h) để đĩa không phình vô hạn.
   MEDIA_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(7),
@@ -296,6 +302,9 @@ const envSchema = z.object({
   // Thời gian chờ gộp tin nhắn cùng thread thành 1 lượt agent (ảnh + caption,
   // hoặc user nhắn liền nhiều tin ngắn). Cao hơn = gộp tốt hơn nhưng trả lời chậm hơn.
   MESSAGE_BATCH_DEBOUNCE_MS: z.coerce.number().int().min(0).max(15000).default(2500),
+  // Chùm ảnh (chọn nhiều ảnh gửi một lần) tới thành nhiều tin, rải ra: archive 23.686 chùm có p90 3,2s,
+  // p99 24s từ tấm đầu tới tấm cuối. Chùm chưa đủ tấm thì bộ gộp chờ tối đa chừng này kể từ tấm mới nhất.
+  ALBUM_WAIT_MS: z.coerce.number().int().min(0).max(120_000).default(30_000),
   // Zalo không có API tắt "đang nhập", chỉ báo tự hết sau vài giây -> phải bắn
   // lặp lại theo chu kỳ này cho tới khi gửi xong câu trả lời
   TYPING_REFRESH_MS: z.coerce.number().int().min(1000).max(10000).default(3000),

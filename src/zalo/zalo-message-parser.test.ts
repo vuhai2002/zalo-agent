@@ -158,6 +158,31 @@ describe("parseIncomingMessage - mốc giờ gửi", () => {
   });
 });
 
+describe("parseIncomingMessage - chùm ảnh", () => {
+  const anh = (params: unknown, msgType = "chat.photo") =>
+    parseIncomingMessage("acc-test", SELF_ID, {
+      threadId: "t1",
+      data: { msgType, content: { href: "https://photo-stal-1.zdn.vn/a.jpg", normalUrl: "https://photo-stal-1.zdn.vn/a.jpg", params }, uidFrom: "u1", msgId: "m1" },
+    });
+
+  it("đọc mã chùm, vị trí, tổng từ params (chuỗi JSON như Zalo gửi)", () => {
+    const msg = anh(JSON.stringify({ is_group_layout: 1, group_layout_id: 1712345, id_in_group: 2, total_item_in_group: 12 }));
+    assert.deepEqual(msg.chumAnh, { id: "1712345", viTri: 2, tong: 12 });
+  });
+
+  it("video trong chùm cũng mang mã chùm", () => {
+    const msg = anh(JSON.stringify({ is_group_layout: 1, group_layout_id: "g9", id_in_group: 0, total_item_in_group: 3 }), "chat.video.msg");
+    assert.deepEqual(msg.chumAnh, { id: "g9", viTri: 0, tong: 3 });
+  });
+
+  it("ảnh lẻ / params hỏng -> không có chumAnh; tổng khai bừa bị kẹp", () => {
+    assert.equal(anh(JSON.stringify({ width: 10 })).chumAnh, undefined);
+    assert.equal(anh("{hỏng").chumAnh, undefined);
+    const bua = anh(JSON.stringify({ is_group_layout: 1, group_layout_id: 1, id_in_group: 99999, total_item_in_group: 10000 }));
+    assert.deepEqual(bua.chumAnh, { id: "1", viTri: 59, tong: 60 });
+  });
+});
+
 describe("parseIncomingMessage - tệp đính kèm share.file", () => {
   const tep = (content: Record<string, unknown>, msgType = "share.file") =>
     parseIncomingMessage("acc-test", SELF_ID, { threadId: "t1", data: { msgType, content, uidFrom: "u1", msgId: "m1" } });
@@ -186,10 +211,18 @@ describe("parseIncomingMessage - tệp đính kèm share.file", () => {
     assert.equal(msg.files?.[0]?.duoiKhai, "doc");
   });
 
-  it("ảnh gửi dạng tệp (fileExt png) -> vào images, không vào files", () => {
-    const msg = tep({ title: "anh.png", href: "https://fg1.dlfl.vn/anh", params: '{"fileExt":"png"}' });
+  it("ảnh gửi dạng tệp (fileExt png) -> vào images đánh dấu laTep + cỡ khai, không vào files", () => {
+    const msg = tep({ title: "anh.png", href: "https://fg1.dlfl.vn/anh", params: '{"fileExt":"png","fileSize":"13000000"}' });
     assert.equal(msg.files?.length, 0);
-    assert.deepEqual(msg.images, [{ url: "https://fg1.dlfl.vn/anh" }]);
+    assert.deepEqual(msg.images, [{ url: "https://fg1.dlfl.vn/anh", laTep: true, coKhai: 13000000 }]);
+  });
+
+  it("ảnh HEIC/tif dạng tệp đi đường ẢNH (để bot nói đúng bệnh), không rơi sang doc_file", () => {
+    for (const duoi of ["heic", "HEIF", "tif", "tiff"]) {
+      const msg = tep({ title: `IMG.${duoi}`, href: "https://fg1.dlfl.vn/h", params: `{"fileExt":"${duoi}"}` });
+      assert.equal(msg.files?.length, 0, duoi);
+      assert.equal(msg.images[0]?.laTep, true, duoi);
+    }
   });
 
   it("share.link cũng có href nhưng KHÔNG phải tệp", () => {
