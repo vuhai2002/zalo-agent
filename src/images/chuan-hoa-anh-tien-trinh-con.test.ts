@@ -10,7 +10,7 @@ let dataDir: string;
 let den: typeof import("./chuan-hoa-anh-den.js");
 
 before(async () => {
-  dataDir = setupTestEnv({ IMAGE_MAX_EDGE_PX: "1536", IMAGE_MAX_MEGAPIXELS: "50" });
+  dataDir = setupTestEnv({ IMAGE_MAX_EDGE_PX: "1536", IMAGE_MAX_MEGAPIXELS: "30" });
   den = await import("./chuan-hoa-anh-den.js");
 });
 after(async () => {
@@ -37,8 +37,8 @@ describe("chuẩn hóa ảnh - tiến trình con thật", () => {
     assert.deepEqual([av!.rong, av!.cao, av!.mediaType], [1536, 768, "image/jpeg"]);
     assert.equal(gif!.mediaType, "image/jpeg");
 
-    // PNG trong suốt nhẹ + nhỏ được GIỮ nguyên byte (model nhận PNG); nhánh nền trắng đo qua ảnh to
-    // trong suốt bên dưới
+    // Ảnh trong suốt (cả nhỏ lẫn to) đều nén lại thành JPEG nền trắng
+    assert.equal(kq[3]!.ok && kq[3]!.mediaType, "image/jpeg");
     const toTrongSuot = createCanvas(2400, 1200).toBuffer("image/png");
     const [ts] = await den.chuanHoaCacAnh([toTrongSuot]);
     assert.ok(ts!.ok);

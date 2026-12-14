@@ -25,6 +25,7 @@ import {
   nganSachAnToan,
   soSanhUocLuong,
   TOKEN_MOI_ANH_THEO_CO,
+  tokenAnhTrongTin,
   uocLuongTokenTinNhan,
 } from "./token-estimate.js";
 import { catNguCanhTheoNganSach } from "./trim-context-to-budget.js";
@@ -405,7 +406,7 @@ export async function runAgentTurn({
    */
   const ganTinChenVao = async (goc: ModelMessage[]): Promise<ModelMessage[]> => {
     if (tinChenDaKeo.length === 0) return [...goc, ...daLamTruoc];
-    const tinChen = await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken, trustTacGia);
+    const tinChen = await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken, trustTacGia, tokenAnhTrongTin(goc));
     // Lần nối: bản nháp ngay trên CHƯA gửi - nói rõ, không thì model coi nó là câu đã gửi
     return [...goc, ...daLamTruoc, daLamTruoc.length > 0 ? ganNhanBanNhapChuaGui(tinChen) : tinChen];
   };
@@ -588,7 +589,8 @@ export async function runAgentTurn({
     // đuôi được bảo vệ ở đây là đẩy `chuaChoSan` lên tới mức cắt sạch phần còn lại.
     // Lần nối: bản nháp CHƯA gửi + nhãn của nó cũng vào đuôi được bảo vệ, ngay sau câu hỏi
     // nó trả lời - để trong phần bị cắt thì vừa sai thứ tự vừa là thứ bị cắt đầu tiên
-    const tinChen = tinChenDaKeo.length > 0 ? await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken, trustTacGia) : null;
+    const tinChen =
+      tinChenDaKeo.length > 0 ? await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken, trustTacGia, tokenAnhTrongTin(messages)) : null;
     const tinChenChot = tinChen ? [daLamTruoc.length > 0 ? ganNhanBanNhapChuaGui(tinChen) : tinChen] : [];
     const duoiBaoVe = [...cauHoi, ...daLamTruoc, ...tinChenChot, nhacChot];
     const chuaChoSan = uocLuongTokenTinNhan(

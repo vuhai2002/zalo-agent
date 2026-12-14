@@ -6,12 +6,13 @@ import type { DuLieuChuanHoa, KetQuaMotTam, TamCanChuanHoa } from "./chuan-hoa-a
 import { quyetDinhChuanHoa } from "./quyet-dinh-chuan-hoa-anh.js";
 
 /**
- * Chuẩn hóa các ảnh vừa tải (tin ảnh, ảnh dạng tệp, tấm của chùm) trước khi lưu: ảnh đã nhỏ, đúng
- * định dạng model nhận thì giữ nguyên byte; còn lại giải mã + thu nhỏ về `IMAGE_MAX_EDGE_PX` + JPEG
- * trong TIẾN TRÌNH CON có trần RAM/thời gian, xếp chung hàng đợi một-việc với đọc tài liệu.
+ * Chuẩn hóa các ảnh vừa tải (tin ảnh, ảnh dạng tệp, tấm của chùm) trước khi lưu: MỌI ảnh giải mã lại
+ * + thu nhỏ về `IMAGE_MAX_EDGE_PX` + JPEG trong TIẾN TRÌNH CON có trần RAM/thời gian, xếp chung hàng
+ * đợi một-việc với đọc tài liệu (vì sao không giữ nguyên ảnh nhỏ: xem `quyet-dinh-chuan-hoa-anh.ts`).
  *
  * Gom theo NHÓM để chùm 50 ảnh không phải khởi động 50 tiến trình. Một tấm làm con vượt trần RAM thì
- * cả nhóm mất - chạy lại từng tấm riêng để chỉ đúng tấm đó hỏng.
+ * cả nhóm mất - CHIA ĐÔI nhóm chạy lại để khoanh tấm độc (chạy lại từng tấm riêng thì một tấm độc cuối
+ * mỗi nhóm 25 tấm là 26 lần khởi động con, người lạ gửi 200 tấm là chặn hàng đợi cả máy nhiều phút).
  */
 export type AnhDaChuanHoa =
   | { ok: true; data: Buffer; mediaType: string; rong: number; cao: number }
@@ -21,8 +22,11 @@ export type ChayNhomThuNho = (danhSach: TamCanChuanHoa[]) => Promise<KetQuaMotTa
 
 const SCRIPT = urlScriptCon("./chuan-hoa-anh-child", import.meta.url);
 const NHOM_TOI_DA_TAM = 25;
-/** Tổng byte một nhóm: IPC chép nguyên buffer sang con, giữ dưới trần RSS của con với dư địa giải mã */
-const NHOM_TOI_DA_BYTE = 48 * 1024 * 1024;
+/**
+ * Tổng byte một nhóm: IPC chép nguyên buffer sang con. Ngân sách RAM của con 400 MB = nền node + canvas
+ * ~170 MB (đo) + đầu vào cả nhóm + MỘT ảnh đang giải mã (rộng x cao x 4, tối đa `IMAGE_MAX_MEGAPIXELS`).
+ */
+const NHOM_TOI_DA_BYTE = 24 * 1024 * 1024;
 const CHAT_LUONG_JPEG = 85;
 
 /**
@@ -33,8 +37,9 @@ const CHAT_LUONG_JPEG = 85;
  */
 const TRAN_RSS_GIAI_MA_ANH_MB = 400;
 
-const tranCon = (): TranTienTrinhCon => ({
-  hanMs: getTuning("ATTACHMENT_EXTRACT_TIMEOUT_MS"),
+/** Hạn giờ theo SỐ TẤM: `ATTACHMENT_EXTRACT_TIMEOUT_MS` là hạn cho MỘT tài liệu, không phải cho 25 ảnh */
+const tranCon = (soTam: number): TranTienTrinhCon => ({
+  hanMs: Math.min(120_000, 20_000 + 4_000 * soTam),
   tranRssMb: TRAN_RSS_GIAI_MA_ANH_MB,
   tranHeapMb: getTuning("KB_EXTRACT_MAX_RAM_MB"),
 });
@@ -47,7 +52,7 @@ export const chayNhomMacDinh: ChayNhomThuNho = (danhSach) =>
         danhSach,
         thongSo: { canhDai: getTuning("IMAGE_MAX_EDGE_PX"), chatLuong: CHAT_LUONG_JPEG, tranMegaPixel: getTuning("IMAGE_MAX_MEGAPIXELS") },
       },
-      tran: tranCon(),
+      tran: tranCon(danhSach.length),
     }),
   );
 
@@ -66,9 +71,8 @@ async function chayMotNhom(nhom: Tam[], chayNhom: ChayNhomThuNho): Promise<KetQu
     return nhom.map((n, i) => (kq[i] ? { viTri: n.viTri, kq: kq[i]! } : { viTri: n.viTri, loi: "khong-doc-duoc" as const }));
   } catch (err) {
     if (nhom.length === 1) return [{ viTri: nhom[0]!.viTri, loi: lyDoTuLoiCon(err) }];
-    const ra: KetQuaChay[] = [];
-    for (const n of nhom) ra.push(...(await chayMotNhom([n], chayNhom)));
-    return ra;
+    const giua = Math.ceil(nhom.length / 2);
+    return [...(await chayMotNhom(nhom.slice(0, giua), chayNhom)), ...(await chayMotNhom(nhom.slice(giua), chayNhom))];
   }
 }
 
@@ -90,6 +94,12 @@ async function chayTheoNhom(ds: Tam[], chayNhom: ChayNhomThuNho): Promise<KetQua
   return ra;
 }
 
+function ghiKetQuaNen(ra: AnhDaChuanHoa[], r: KetQuaChay): void {
+  if ("loi" in r) ra[r.viTri] = { ok: false, lyDo: r.loi };
+  else if (r.kq.ok && "jpeg" in r.kq) ra[r.viTri] = { ok: true, data: r.kq.jpeg, mediaType: "image/jpeg", rong: r.kq.rong, cao: r.kq.cao };
+  else ra[r.viTri] = { ok: false, lyDo: !r.kq.ok && r.kq.quaLon ? "qua-lon" : "khong-doc-duoc" };
+}
+
 export async function chuanHoaCacAnh(bufs: Buffer[], chayNhom: ChayNhomThuNho = chayNhomMacDinh): Promise<AnhDaChuanHoa[]> {
   const ra: AnhDaChuanHoa[] = new Array(bufs.length);
   const heic: Tam[] = [];
@@ -97,25 +107,31 @@ export async function chuanHoaCacAnh(bufs: Buffer[], chayNhom: ChayNhomThuNho = 
   const thongSo = { canhDai: getTuning("IMAGE_MAX_EDGE_PX"), tranMegaPixel: getTuning("IMAGE_MAX_MEGAPIXELS") };
   bufs.forEach((buf, viTri) => {
     const qd = quyetDinhChuanHoa(buf, thongSo);
-    if (qd.loai === "giu") ra[viTri] = { ok: true, data: buf, mediaType: qd.mediaType, rong: qd.rong, cao: qd.cao };
-    else if (qd.loai === "loi") ra[viTri] = { ok: false, lyDo: qd.lyDo };
+    if (qd.loai === "loi") ra[viTri] = { ok: false, lyDo: qd.lyDo };
     else (qd.dinhDang === "heic" ? heic : canvas).push({ viTri, tam: { buf, dinhDang: qd.dinhDang } });
   });
 
-  // HEIC bước 1: MỖI TẤM MỘT CON và không có canvas trong con (giải mã HEIC nặng - xem giaiMaHeicThuNho)
+  // HEIC bước 1: MỖI TẤM MỘT CON, không canvas trong con (giải mã HEIC nặng - xem giaiMaHeicThuNho).
+  // RGBA ra tới đâu đẩy sang nhóm nén tới đó, nén ngay khi nhóm đầy: dồn hết RGBA của 25 tấm HEIC
+  // trong tiến trình cha rồi mới nén là ~180-420 MB (rà soát tính), đủ vượt container.
+  let choNen: Tam[] = [];
+  let byteChoNen = 0;
   for (const t of heic) {
     for (const r of await chayMotNhom([t], chayNhom)) {
       if ("loi" in r) ra[r.viTri] = { ok: false, lyDo: r.loi };
-      else if (r.kq.ok && "rgba" in r.kq) canvas.push({ viTri: r.viTri, tam: { buf: r.kq.rgba, dinhDang: "rgba", rong: r.kq.rong, cao: r.kq.cao } });
-      else ra[r.viTri] = { ok: false, lyDo: r.kq.ok ? "khong-doc-duoc" : r.kq.quaLon ? "qua-lon" : "khong-doc-duoc" };
+      else if (r.kq.ok && "rgba" in r.kq) {
+        choNen.push({ viTri: r.viTri, tam: { buf: r.kq.rgba, dinhDang: "rgba", rong: r.kq.rong, cao: r.kq.cao } });
+        byteChoNen += r.kq.rgba.length;
+      } else ra[r.viTri] = { ok: false, lyDo: r.kq.ok ? "khong-doc-duoc" : r.kq.quaLon ? "qua-lon" : "khong-doc-duoc" };
+    }
+    if (choNen.length >= NHOM_TOI_DA_TAM || byteChoNen >= NHOM_TOI_DA_BYTE) {
+      for (const r of await chayTheoNhom(choNen, chayNhom)) ghiKetQuaNen(ra, r);
+      choNen = [];
+      byteChoNen = 0;
     }
   }
 
-  // Ảnh canvas giải được + RGBA của HEIC: giải mã/nén thành JPEG theo nhóm
-  for (const r of await chayTheoNhom(canvas, chayNhom)) {
-    if ("loi" in r) ra[r.viTri] = { ok: false, lyDo: r.loi };
-    else if (r.kq.ok && "jpeg" in r.kq) ra[r.viTri] = { ok: true, data: r.kq.jpeg, mediaType: "image/jpeg", rong: r.kq.rong, cao: r.kq.cao };
-    else ra[r.viTri] = { ok: false, lyDo: !r.kq.ok && r.kq.quaLon ? "qua-lon" : "khong-doc-duoc" };
-  }
+  // Ảnh canvas giải được + RGBA còn lại của HEIC: giải mã/nén thành JPEG theo nhóm
+  for (const r of await chayTheoNhom([...choNen, ...canvas], chayNhom)) ghiKetQuaNen(ra, r);
   return ra;
 }

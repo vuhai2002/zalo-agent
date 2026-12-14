@@ -17,7 +17,7 @@ export type PersistableMessage = {
   images: IncomingImage[];
 };
 
-export type ImageDownloader = (url: string, maxBytes: number) => Promise<DownloadedImage | "qua-nang" | null>;
+export type ImageDownloader = (url: string, maxBytes: number, hanTongMs?: number) => Promise<DownloadedImage | "qua-nang" | null>;
 export type ImageNormalizer = (bufs: Buffer[]) => Promise<AnhDaChuanHoa[]>;
 
 /** Gom tối đa chừng này tấm / byte đã tải rồi chuẩn hóa một lượt (cùng biên với `chuan-hoa-anh-den.ts`) */
@@ -28,22 +28,102 @@ const GOM_TOI_DA_BYTE = 48 * 1024 * 1024;
 type AnhChoLuu = { accountId: string; msg: PersistableMessage; index: number; buf: Buffer };
 
 /**
- * Tải ảnh của cả batch, chuẩn hóa (thu nhỏ / đổi định dạng - `images/chuan-hoa-anh-den.ts`) rồi lưu vào
- * data/media, gắn localPath vào từng ảnh lưu được. Ảnh hỏng gắn `loi` (quá nặng, định dạng chưa hỗ
- * trợ, tải hỏng...) để dòng tin nói rõ thay vì ảnh mất âm thầm. Không được chặn đường trả lời: không
- * bao giờ reject, caller fire-and-forget được.
+ * HÀNG ĐỢI LƯU ẢNH CHUNG CẢ MÁY, chạy TUẦN TỰ từng việc. Không có nó thì mỗi tin ảnh ghi thụ động trong
+ * nhóm tự tải + giải mã song song: một thành viên thả 10 ảnh dạng tệp 45 MB là 10 x (45 + 45) MB cùng
+ * lúc trong tiến trình cha, cộng tiến trình con giải mã 400 MB - vượt container 768 MB, chết mọi account
+ * (rà soát tái hiện). Chạy tuần tự thì đỉnh RAM chỉ là MỘT nhóm (<= 4 ảnh đang tải hoặc 1 ảnh dạng tệp).
  *
- * Gom từng nhóm nhỏ thay vì tải hết rồi mới xử lý: chùm 50 ảnh dạng tệp (mỗi tấm tới 50 MB) mà giữ
- * hết trong RAM là OOM; xử lý từng tấm thì 50 lần khởi động tiến trình con.
- *
- * `download`, `chuanHoa` tiêm được để test không cần mạng / tiến trình con thật.
+ * - Việc của LƯỢT đang chờ trả lời (`nen: false`, mặc định) đi trước việc ghi thụ động (`nen: true`).
+ * - Việc nền của cùng cuộc chat còn chờ thì GỘP vào nhau: chùm 50 ảnh ghi thụ động thành vài nhóm
+ *   chuẩn hóa, không phải 50 lần khởi động tiến trình con.
+ * - Tồn đọng nền có trần: vượt thì bỏ (người gửi spam ảnh trong nhóm không được giữ hàng đợi vô hạn).
  */
-export async function persistBatchImages(
+type ViecLuu = {
+  accountId: string;
+  threadId: string;
+  messages: PersistableMessage[];
+  download: ImageDownloader;
+  chuanHoa: ImageNormalizer;
+  xong: () => void;
+  promise: Promise<void>;
+};
+const hangLuot: ViecLuu[] = [];
+const hangNen: ViecLuu[] = [];
+let dangChay = false;
+/** Trần số ảnh ghi thụ động đang chờ lưu (cả máy) */
+const TRAN_ANH_NEN_CHO = 300;
+/** Một việc nền gộp tối đa chừng này ảnh: việc của lượt chen lên trước nhưng vẫn phải đợi việc ĐANG chạy xong */
+const TRAN_ANH_MOT_VIEC_NEN = 50;
+const soAnh = (ds: PersistableMessage[]) => ds.reduce((n, m) => n + m.images.length, 0);
+
+async function chayHangDoi(): Promise<void> {
+  if (dangChay) return;
+  dangChay = true;
+  try {
+    for (let v = hangLuot.shift() ?? hangNen.shift(); v; v = hangLuot.shift() ?? hangNen.shift()) {
+      try {
+        await luuNgay(v.accountId, v.messages, v.download, v.chuanHoa);
+      } catch (err) {
+        log.warn({ accountId: v.accountId, err }, "Lưu ảnh hỏng cả việc");
+      }
+      v.xong();
+    }
+  } finally {
+    dangChay = false;
+  }
+}
+
+/**
+ * Lưu ảnh của các tin (tải, chuẩn hóa, ghi) qua hàng đợi chung. Không bao giờ reject - caller
+ * fire-and-forget được. `download`, `chuanHoa` tiêm được để test không cần mạng / tiến trình con thật.
+ */
+export function persistBatchImages(
   accountId: string,
   messages: PersistableMessage[],
   download: ImageDownloader = taiAnhCoTran,
   chuanHoa: ImageNormalizer = chuanHoaCacAnh,
+  tuyChon: { nen?: boolean } = {},
 ): Promise<void> {
+  if (soAnh(messages) === 0) return Promise.resolve();
+  const threadId = messages[0]!.threadId;
+  if (tuyChon.nen) {
+    const cu = hangNen.find(
+      (v) =>
+        v.accountId === accountId &&
+        v.threadId === threadId &&
+        v.download === download &&
+        v.chuanHoa === chuanHoa &&
+        soAnh(v.messages) + soAnh(messages) <= TRAN_ANH_MOT_VIEC_NEN,
+    );
+    if (cu) {
+      cu.messages.push(...messages);
+      return cu.promise;
+    }
+    const dangCho = hangNen.reduce((n, v) => n + soAnh(v.messages), 0);
+    if (dangCho + soAnh(messages) > TRAN_ANH_NEN_CHO) {
+      log.warn({ accountId, dangCho }, "Hàng đợi lưu ảnh nền đã đầy - bỏ ảnh ghi thụ động này");
+      for (const m of messages) for (const i of m.images) if (!i.localPath) i.loi = "tai-hong";
+      return Promise.resolve();
+    }
+  }
+  let xong!: () => void;
+  const promise = new Promise<void>((r) => (xong = r));
+  (tuyChon.nen ? hangNen : hangLuot).push({ accountId, threadId, messages: [...messages], download, chuanHoa, xong, promise });
+  void chayHangDoi();
+  return promise;
+}
+
+/** Hạn chót tổng cho một lần tải: tin ảnh (Zalo đã nén, vài MB) và ảnh dạng tệp (tới IMAGE_FILE_MAX_MB) */
+const HAN_TAI_ANH_MS = 30_000;
+const HAN_TAI_TEP_MS = 60_000;
+const DUOI_KHONG_DOC_DUOC = new Set(["tif", "tiff"]);
+
+/**
+ * Tải ảnh của cả batch, chuẩn hóa (`images/chuan-hoa-anh-den.ts`) rồi lưu vào data/media, gắn localPath
+ * vào từng ảnh lưu được. Ảnh hỏng gắn `loi` (quá nặng, định dạng chưa hỗ trợ, tải hỏng...) để dòng tin nói
+ * rõ. Gom từng nhóm nhỏ thay vì tải hết rồi mới xử lý: chùm 50 ảnh dạng tệp giữ hết trong RAM là OOM.
+ */
+async function luuNgay(accountId: string, messages: PersistableMessage[], download: ImageDownloader, chuanHoa: ImageNormalizer): Promise<void> {
   let cho: AnhChoLuu[] = [];
   let byte = 0;
   const xuLyCho = async () => {
@@ -63,7 +143,18 @@ export async function persistBatchImages(
   // Tải theo lô SONG SONG (chùm 50 ảnh tải tuần tự là vài giây chết), nhưng ảnh dạng TỆP (tới
   // `IMAGE_FILE_MAX_MB`) đi lô một tấm: 4 tấm 50 MB cùng lúc cộng nhóm chờ chuẩn hóa và tiến trình con
   // giải mã là sát trần RAM container. Thứ tự lưu giữ nguyên thứ tự tin.
-  const viec = messages.flatMap((msg) => msg.images.map((image, index) => ({ msg, index, image })));
+  // Ảnh đã lưu rồi (tin được trả về hàng chờ rồi kéo lại) thì thôi; ảnh dạng tệp biết chắc không đọc
+  // được (tif) hoặc khai nặng hơn trần thì báo luôn, không tải về rồi mới từ chối
+  const tranTep = getTuning("IMAGE_FILE_MAX_MB") * 1024 * 1024;
+  const viec = messages.flatMap((msg) =>
+    msg.images.flatMap((image, index) => {
+      if (image.localPath) return [];
+      if (image.laTep && DUOI_KHONG_DOC_DUOC.has(image.duoiKhai ?? "")) image.loi = "dinh-dang-chua-ho-tro";
+      else if (image.laTep && (image.coKhai ?? 0) > tranTep) image.loi = "qua-nang";
+      else return [{ msg, index, image }];
+      return [];
+    }),
+  );
   for (let i = 0; i < viec.length; ) {
     // Một ĐOẠN LIỀN: ảnh dạng tệp đi một mình, tin ảnh gom tới khi gặp ảnh dạng tệp hoặc đủ lô
     const lo = [viec[i]!];
@@ -89,7 +180,9 @@ export async function persistBatchImages(
 
 async function taiMotAnh(download: ImageDownloader, image: IncomingImage): Promise<{ data: Buffer } | { loi: LyDoAnhHong }> {
   try {
-    const tai = await download(image.url, image.laTep ? getTuning("IMAGE_FILE_MAX_MB") * 1024 * 1024 : MAX_IMAGE_BYTES);
+    const tai = image.laTep
+      ? await download(image.url, getTuning("IMAGE_FILE_MAX_MB") * 1024 * 1024, HAN_TAI_TEP_MS)
+      : await download(image.url, MAX_IMAGE_BYTES, HAN_TAI_ANH_MS);
     if (tai === "qua-nang") return { loi: "qua-nang" };
     return tai ? { data: tai.data } : { loi: "tai-hong" };
   } catch {
@@ -111,6 +204,7 @@ function luuMotAnh({ accountId, msg, index, buf }: AnhChoLuu, kq: AnhDaChuanHoa)
     fs.mkdirSync(path.dirname(absPath), { recursive: true });
     fs.writeFileSync(absPath, kq.data);
     image.localPath = relPath;
+    delete image.loi;
     // Ảnh là khoản token đắt nhất mỗi lượt - log cỡ thật + token ước lượng (cỡ ĐÃ chuẩn hóa)
     log.info(
       {

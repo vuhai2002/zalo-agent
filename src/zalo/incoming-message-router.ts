@@ -12,7 +12,7 @@ import {
   setThreadDisplayName,
 } from "../conversation/thread-store.js";
 import { shouldRespond } from "../middleware/allowlist-filter.js";
-import { enqueueMessage } from "../middleware/message-batcher.js";
+import { enqueueMessage, ghiNhanTamChum } from "../middleware/message-batcher.js";
 import { createLogger } from "../shared/logger.js";
 import { maybeNotifyBusyWait } from "./busy-wait-notice.js";
 import { sendDeliveredReceipt } from "./message-receipts.js";
@@ -100,6 +100,9 @@ export function nhanVaGhiTinDen(
   }
 
   const decision = shouldRespond(config, msg, isBotEnabled(config.id, msg.threadId));
+  // Mọi tấm của chùm ảnh vào sổ bộ gộp, kể cả tấm chỉ ghi thụ động - không thì chùm có @mention trên
+  // một tấm bị coi là "chưa đủ" mãi và lượt chờ oan `ALBUM_WAIT_MS`
+  ghiNhanTamChum(`${config.id}:${msg.threadId}`, msg);
 
   if (!decision.respond) {
     if (decision.record) {
@@ -154,7 +157,7 @@ function xepHangTraLoi(config: AccountConfig, api: API, msg: ParsedMessage): voi
     // Tin đã nằm trong lịch sử rồi, nhưng KHÔNG lượt nào tải ảnh cho nó nữa -
     // phải tự tải, không thì dòng này mãi mãi không có đường dẫn ảnh
     if (msg.images.length > 0) {
-      void persistBatchImages(config.id, [msg])
+      void persistBatchImages(config.id, [msg], undefined, undefined, { nen: true })
         .then(() => ganAnhVaoHistory([msg]))
         .catch((err) => log.debug({ threadId: msg.threadId, err }, "Không gắn được ảnh vào history"));
     }

@@ -2,9 +2,9 @@ import type { ModelMessage, UserContent } from "ai";
 import { getTuning } from "../config/runtime-tuning-settings.js";
 import { createLogger } from "../shared/logger.js";
 import type { ParsedMessage } from "../zalo/zalo-message-parser.js";
-import { buildCurrentTurnContent, type ImageContextMode } from "./agent-turn-content.js";
+import { buildCurrentTurnContent, nganSachAnhCua, type ImageContextMode } from "./agent-turn-content.js";
 import type { TinCayTacGia } from "./reply-quote-line.js";
-import { nganSachAnToan, TOKEN_MOI_ANH_THEO_CO, uocLuongTokenTinNhan } from "./token-estimate.js";
+import { nganSachAnToan, TOKEN_MOI_ANH_THEO_CO, tokenAnhTrongTin, uocLuongTokenTinNhan } from "./token-estimate.js";
 
 // Cùng scope với `agent-loop` chứ không đặt scope riêng: đọc log một lượt hỏng
 // là đọc theo dòng thời gian của lượt đó, tách scope chỉ khiến phải ghép tay.
@@ -127,13 +127,19 @@ export async function dungTinChenTrongNganSach(
   imageMode: ImageContextMode,
   tranToken: number,
   trust?: TinCayTacGia,
+  /** Token ảnh ĐÃ có trong các tin sẽ gửi cùng (lịch sử + tin của lượt) - trừ khỏi ngân sách ảnh */
+  tokenAnhDaCo = 0,
 ): Promise<ModelMessage> {
   const tran = Math.floor(nganSachAnToan(tranToken) * TY_LE_TRAN_TIN_CHEN);
-  // Ảnh lấy TỚI KHI ĐẦY trần (tấm thừa có ghi chú), không bỏ sạch: chùm 50 ảnh tới đúng lúc lượt
-  // đang chạy mà bỏ hết ảnh thì bot trả lời về một chùm nó không hề thấy
-  const tinChen = await dungTinChen(moi, imageMode, trust, Math.max(0, tran));
+  // Ảnh của tin chen dùng PHẦN CÒN LẠI của ngân sách ảnh cả request (không phải trần 25% chung cho tin
+  // chen: cửa sổ 128k chỉ ~10 ảnh), tấm thừa có ghi chú. Chùm 50 ảnh chọn xong đúng lúc lượt đang chạy
+  // - người ta gõ yêu cầu trước rồi mới chọn ảnh - là luồng thường gặp, bỏ sạch ảnh là bot trả lời về
+  // một chùm nó không hề thấy.
+  const nganSachAnh = tranToken > 0 ? Math.max(1, nganSachAnhCua(tranToken) - tokenAnhDaCo) : 0;
+  const tinChen = await dungTinChen(moi, imageMode, trust, nganSachAnh);
   const coAnh = getTuning("ZALO_IMAGE_QUALITY");
-  const uocLuong = uocLuongTokenTinNhan([tinChen], TOKEN_MOI_ANH_THEO_CO[coAnh]);
+  // Trần 25% chỉ còn canh phần CHỮ (ảnh đã có ngân sách riêng ở trên)
+  const uocLuong = uocLuongTokenTinNhan([tinChen], TOKEN_MOI_ANH_THEO_CO[coAnh]) - tokenAnhTrongTin([tinChen], TOKEN_MOI_ANH_THEO_CO[coAnh]);
   if (tran <= 0 || uocLuong <= tran) return tinChen;
 
   log.warn(
@@ -177,7 +183,7 @@ export function taoBoChenTin(input: {
       const moi = await input.layTinChen();
       if (moi.length === 0) return {};
 
-      const tinChen = await dungTinChenTrongNganSach(moi, input.layImageMode(), input.layTranToken(), input.trust);
+      const tinChen = await dungTinChenTrongNganSach(moi, input.layImageMode(), input.layTranToken(), input.trust, tokenAnhTrongTin(tinHienTai));
 
       // Xóa bộ đếm guard: tin chen là NGỮ CẢNH MỚI, không được mang tội của
       // phần trước sang. Model đang bí với hướng cũ nên gọi lặp một tool, giờ

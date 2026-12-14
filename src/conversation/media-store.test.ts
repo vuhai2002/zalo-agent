@@ -39,13 +39,13 @@ describe("media-store", () => {
 
     await store.persistBatchImages("acc-1", [msg], downloadOk());
 
-    assert.equal(msg.images[0]!.localPath, "media/acc-1/t-1/m-100-0.png");
-    assert.ok(fs.existsSync(path.join(dataDir, "media/acc-1/t-1/m-100-0.png")));
+    assert.equal(msg.images[0]!.localPath, "media/acc-1/t-1/m-100-0.jpg");
+    assert.ok(fs.existsSync(path.join(dataDir, "media/acc-1/t-1/m-100-0.jpg")));
 
     const loaded = store.loadStoredImage(msg.images[0]!.localPath!);
     assert.ok(loaded);
-    assert.equal(loaded.mediaType, "image/png");
-    assert.equal(loaded.base64, PNG_BYTES.toString("base64"));
+    assert.equal(loaded.mediaType, "image/jpeg");
+    assert.ok(Buffer.from(loaded.base64, "base64").subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])), "ảnh lưu là JPEG do bot nén lại");
   });
 
   it("tải lỗi thì không gắn localPath và không throw", async () => {
@@ -71,7 +71,7 @@ describe("media-store", () => {
     await store.persistBatchImages("acc-1", [msg], downloadOk("image/jpeg"));
 
     // Đuôi theo BYTE thật (PNG), không theo content-type khai "image/jpeg"
-    assert.equal(msg.images[0]!.localPath, "media/acc-1/___thoat/a_b_c-0.png");
+    assert.equal(msg.images[0]!.localPath, "media/acc-1/___thoat/a_b_c-0.jpg");
   });
 
   it("loadStoredImage chặn đường dẫn thoát khỏi data/media", () => {

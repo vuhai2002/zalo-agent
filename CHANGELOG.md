@@ -13,16 +13,21 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 - **Đọc trọn chùm ảnh**: chọn nhiều ảnh gửi một lần (Zalo cho tới 50 ảnh, gửi thành từng tin rải vài
   giây tới vài chục giây, lệch thứ tự) thì bot đợi đủ cả chùm rồi mới đọc trong một lượt. Trước đây tấm
   thứ 33 trở đi bị bỏ khỏi lượt, và khoảng 10% chùm bị cắt làm hai lượt.
-- **Ảnh gửi dạng tệp** (giữ nét gốc): nhận tới 50 MB (chỉnh được), đọc cả HEIC của iPhone; tệp quá nặng
-  hoặc định dạng chưa đọc được (tif) thì bot nói rõ. Trước đây ảnh dạng tệp trên 8 MB mất âm thầm, còn
-  HEIC/tif rơi nhầm sang đường đọc tài liệu.
+- **Ảnh gửi dạng tệp** (giữ nét gốc): nhận tới 30 MB (chỉnh được, tối đa 50), đọc cả HEIC của iPhone; tệp
+  quá nặng hoặc định dạng chưa đọc được (tif) thì bot nói rõ mà không tải về. Trước đây ảnh dạng tệp trên
+  8 MB mất âm thầm, còn HEIC/tif rơi nhầm sang đường đọc tài liệu. Mọi ảnh (cả tin ảnh ghi thụ động trong
+  nhóm) đi qua MỘT hàng đợi lưu ảnh chung cả máy: tải tuần tự, chỉ từ CDN Zalo, chỉ https, có hạn chót tổng;
+  việc của lượt đang chờ trả lời đi trước. Không có nó, một thành viên nhóm thả chục ảnh dạng tệp cỡ lớn
+  là đủ vượt bộ nhớ container.
 - **Đọc ảnh chỉ bằng model chính**: bỏ bước model phụ mô tả ảnh trước mỗi lượt (12-17 giây mỗi ảnh mới, và
   bản mô tả đọc sai tên riêng còn dắt model chính chép theo). Mỗi ảnh đi ngay trước dòng chữ của chính tin
   đó, tấm trong chùm mang nhãn "ảnh 3/12 của chùm"; bấm Trả lời một ảnh cũ thì bot thấy đúng ảnh đó. Bot
   xem lại được nhiều ảnh cũ theo ngân sách token (trước đây chỉ 1 ảnh), và hình dạng tin của lượt khớp
   từng byte với lịch sử ở lượt sau để router trúng cache phần ảnh.
-- Ảnh nhận được thu nhỏ về cạnh dài 1536px (chỉnh được) và lưu một bản JPEG trước khi đọc: ảnh điện
-  thoại cỡ lớn tốn 3.700-8.300 token mỗi tấm, giờ khoảng 2.000.
+- Ảnh nhận được thu nhỏ về cạnh dài 1536px (chỉnh được) và lưu một bản JPEG do bot nén lại trước khi
+  đọc: ảnh điện thoại cỡ lớn tốn 3.700-8.300 token mỗi tấm, giờ khoảng 2.000. Ảnh đã nhỏ cũng nén lại -
+  byte rác mang đầu ảnh hợp lệ mà gửi thẳng cho model thì provider từ chối và bot tự đánh dấu model
+  "không đọc được ảnh" 10 phút cho mọi account.
 
 - **Chép chữ trong ảnh để copy**: người dùng nhờ "note ra", "chép lại", "gõ lại" chữ trong ảnh thì bot gọi tool mới
   `chep_chu_anh`: hai model đọc ảnh độc lập rồi máy so từng chữ, chữ nào hai bên đọc khác nhau thì ghi dạng

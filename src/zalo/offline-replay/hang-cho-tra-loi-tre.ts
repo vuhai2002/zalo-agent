@@ -163,6 +163,12 @@ export class HangChoTraLoiTre {
     const giu = new Set<ParsedMessage>();
     for (let i = ds.length - 1; i >= 0; i--) {
       const m = ds[i]!;
+      // Tấm của chùm ảnh không tính vào trần (cùng luật bộ gộp `TRAN_TIN_DON`): chùm 50 ảnh gửi lúc bot
+      // offline không được mất 18 tấm cũ nhất; trần tuyệt đối của bộ gộp vẫn chặn bộ nhớ
+      if (m.chumAnh) {
+        giu.add(m);
+        continue;
+      }
       const n = (demTuCuoi.get(m.senderId) ?? 0) + 1;
       demTuCuoi.set(m.senderId, n);
       if (n <= tran) giu.add(m);

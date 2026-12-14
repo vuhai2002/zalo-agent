@@ -179,13 +179,17 @@ describe("ngân sách ảnh theo token", () => {
 });
 
 describe("tin chen giữa lượt", () => {
-  it("đường thật (dungTinChenTrongNganSach): chùm tới giữa lượt quá trần vẫn còn ảnh, không thành mù", async () => {
+  it("đường thật (dungTinChenTrongNganSach): ảnh dùng PHẦN CÒN LẠI của ngân sách ảnh, không bị trần 25% của tin chen", async () => {
     const { dungTinChenTrongNganSach } = await import("./mid-turn-injection.js");
     const ds = Array.from({ length: 6 }, (_, i) => tin("", { images: [{ url: "u", localPath: anh(`media/acc/t/tm${i}.png`) }] }));
-    // Trần 20.000 -> an toàn 14.000 -> tin chen 25% = 3.500 token -> 3 tấm 1.000 token
-    const m = await dungTinChenTrongNganSach(ds, "native", 20_000);
-    const n = phan(m).filter((p) => p.type === "file").length;
-    assert.ok(n >= 2 && n < 6, `phải còn một phần ảnh, nhận ${n}`);
+    const soTam = (m: ModelMessage) => phan(m).filter((p) => p.type === "file").length;
+    // Trần 20.000 -> an toàn 14.000 -> ngân sách ảnh 50% = 7.000 token: cả 6 tấm 1.000 token đều vừa
+    // (trần 25% cho tin chen chỉ có 3.500 - bản cũ bỏ sạch ảnh thành mù)
+    assert.equal(soTam(await dungTinChenTrongNganSach(ds, "native", 20_000)), 6);
+    // Request đã mang 4.000 token ảnh (lịch sử + tin của lượt) -> còn 3.000 -> 3 tấm, 3 tấm có ghi chú
+    const m = await dungTinChenTrongNganSach(ds, "native", 20_000, undefined, 4_000);
+    assert.equal(soTam(m), 3);
+    assert.equal(phan(m).filter((p) => /chưa xem được: lượt có quá nhiều ảnh/.test(p.text ?? "")).length, 3, "mỗi tin thừa một ghi chú");
   });
 
   it("chùm ảnh tới giữa lượt vượt ngân sách: lấy tới hết ngân sách, KHÔNG bỏ sạch ảnh", async () => {

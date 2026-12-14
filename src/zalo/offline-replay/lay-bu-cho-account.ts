@@ -49,7 +49,7 @@ export function batDauLayBuChoAccount(
     gianCachMs: () => [getTuning("LAY_BU_GIAN_CACH_MIN_GIAY") * 1000, getTuning("LAY_BU_GIAN_CACH_MAX_GIAY") * 1000],
     luuAnhTinBoQua: (msgs) => {
       if (!msgs.some((m) => m.images.length > 0)) return;
-      void persistBatchImages(config.id, msgs)
+      void persistBatchImages(config.id, msgs, undefined, undefined, { nen: true })
         .then(() => ganAnhVaoHistory(msgs))
         .catch((err) => log.debug({ err }, "Không gắn được ảnh tin lấy bù bị bỏ lượt"));
     },

@@ -214,7 +214,7 @@ describe("parseIncomingMessage - tệp đính kèm share.file", () => {
   it("ảnh gửi dạng tệp (fileExt png) -> vào images đánh dấu laTep + cỡ khai, không vào files", () => {
     const msg = tep({ title: "anh.png", href: "https://fg1.dlfl.vn/anh", params: '{"fileExt":"png","fileSize":"13000000"}' });
     assert.equal(msg.files?.length, 0);
-    assert.deepEqual(msg.images, [{ url: "https://fg1.dlfl.vn/anh", laTep: true, coKhai: 13000000 }]);
+    assert.deepEqual(msg.images, [{ url: "https://fg1.dlfl.vn/anh", laTep: true, coKhai: 13000000, duoiKhai: "png" }]);
   });
 
   it("ảnh HEIC/tif dạng tệp đi đường ẢNH (để bot nói đúng bệnh), không rơi sang doc_file", () => {

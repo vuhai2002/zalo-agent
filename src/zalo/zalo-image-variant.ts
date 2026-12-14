@@ -105,5 +105,18 @@ export function readImageSize(data: Buffer): { width: number; height: number } |
     if (khoi === "VP8 ") return { width: data.readUInt16LE(26) & 0x3fff, height: data.readUInt16LE(28) & 0x3fff };
   }
 
+  // HEIF/AVIF (hộp ftyp ở byte 4): cỡ nằm trong các hộp "ispe" (rộng/cao u32 sau 4 byte version+flags).
+  // Một tệp có nhiều ispe (ảnh thu nhỏ, từng ô lưới 512px, ảnh chính) - lấy cái LỚN NHẤT làm cận trên,
+  // đủ cho việc chặn bom kích thước trước khi giải mã.
+  if (data.length >= 16 && data.toString("latin1", 4, 8) === "ftyp") {
+    let lon: { width: number; height: number } | null = null;
+    for (let i = data.indexOf("ispe", 8, "latin1"); i >= 4 && i + 16 <= data.length; i = data.indexOf("ispe", i + 4, "latin1")) {
+      const w = data.readUInt32BE(i + 8);
+      const h = data.readUInt32BE(i + 12);
+      if (w > 0 && h > 0 && (!lon || w * h > lon.width * lon.height)) lon = { width: w, height: h };
+    }
+    return lon;
+  }
+
   return null;
 }

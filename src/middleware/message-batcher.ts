@@ -56,17 +56,41 @@ export const TRAN_TIN_DON = 32;
 /**
  * Trần TUYỆT ĐỐI của một batch, gồm cả tấm ảnh thuộc chùm. Tấm của chùm KHÔNG tính vào `TRAN_TIN_DON`:
  * Zalo cho chọn tới 50 ảnh một lần và mỗi tấm là một tin riêng, nên trần 32 từng cắt mất 18 tấm cuối
- * của chùm 50 ảnh (tin dư chỉ còn trong lịch sử, lượt không thấy). 200 chứa được vài chùm 50 ảnh liền
- * nhau cộng tin chữ mà vẫn chặn được bộ nhớ khi lượt treo.
+ * của chùm 50 ảnh (tin dư chỉ còn trong lịch sử, lượt không thấy). 120 chứa được hai chùm 50 ảnh liền
+ * nhau cộng tin chữ mà vẫn chặn được bộ nhớ khi lượt treo; số ảnh có pixel thì ngân sách token của lượt
+ * quyết định (`ke-hoach-anh-cua-luot.ts`), tấm thừa có ghi chú.
  */
-export const TRAN_CUNG_BATCH = 200;
+export const TRAN_CUNG_BATCH = 120;
 
-/** Còn chùm ảnh nào trong batch CHƯA đủ tấm không (đếm vị trí khác nhau, tin trùng không tính hai lần) */
-export function conChumChuaDu(messages: ParsedMessage[]): boolean {
+/**
+ * Sổ các tấm chùm ĐÃ TỚI, theo `(thread, người gửi, mã chùm)` - kể cả tấm KHÔNG vào hàng chờ. Trong nhóm
+ * bắt @mention, chỉ tấm mang chú thích có @ mới vào hàng chờ, các tấm khác ghi thụ động; chỉ đếm trong
+ * batch thì chùm "mãi chưa đủ" và lượt nào cũng chờ oan `ALBUM_WAIT_MS`. Router báo mọi tấm qua
+ * `ghiNhanTamChum`. Hết hạn sau 10 phút (chùm thật tới trọn trong vài chục giây).
+ */
+const tamDaThay = new Map<string, { viTri: Set<number>; han: number }>();
+const HAN_SO_TAM_MS = 10 * 60_000;
+
+export function ghiNhanTamChum(threadKey: string, msg: Pick<ParsedMessage, "senderId" | "chumAnh">): void {
+  if (!msg.chumAnh) return;
+  const bayGio = Date.now();
+  if (tamDaThay.size > 500) for (const [k, v] of tamDaThay) if (v.han < bayGio) tamDaThay.delete(k);
+  const khoa = `${khoaGopCua(threadKey, msg.senderId)}:${msg.chumAnh.id}`;
+  const cu = tamDaThay.get(khoa);
+  const viTri = cu && cu.han >= bayGio ? cu.viTri : new Set<number>();
+  viTri.add(msg.chumAnh.viTri);
+  tamDaThay.set(khoa, { viTri, han: bayGio + HAN_SO_TAM_MS });
+}
+
+/**
+ * Còn chùm ảnh nào trong batch CHƯA đủ tấm không: đếm vị trí khác nhau (tin trùng không tính hai lần),
+ * gồm cả tấm đã tới mà không vào hàng chờ (`ghiNhanTamChum`, khi biết `khoaGop`).
+ */
+export function conChumChuaDu(messages: ParsedMessage[], khoaGop?: string): boolean {
   const daCo = new Map<string, { tong: number; viTri: Set<number> }>();
   for (const m of messages) {
     if (!m.chumAnh) continue;
-    const c = daCo.get(m.chumAnh.id) ?? { tong: m.chumAnh.tong, viTri: new Set<number>() };
+    const c = daCo.get(m.chumAnh.id) ?? { tong: m.chumAnh.tong, viTri: new Set<number>(khoaGop ? tamDaThay.get(`${khoaGop}:${m.chumAnh.id}`)?.viTri : undefined) };
     c.viTri.add(m.chumAnh.viTri);
     daCo.set(m.chumAnh.id, c);
   }
@@ -82,8 +106,8 @@ function chamTran(messages: ParsedMessage[], moi: ParsedMessage): boolean {
 }
 
 /** Nhịp chờ gộp: chùm chưa đủ tấm thì chờ lâu hơn (kể từ tin mới nhất) để không cắt chùm làm hai lượt */
-function nhipCho(messages: ParsedMessage[], debounceMs: number): number {
-  return conChumChuaDu(messages) ? Math.max(debounceMs, getTuning("ALBUM_WAIT_MS")) : debounceMs;
+function nhipCho(messages: ParsedMessage[], debounceMs: number, khoaGop: string): number {
+  return conChumChuaDu(messages, khoaGop) ? Math.max(debounceMs, getTuning("ALBUM_WAIT_MS")) : debounceMs;
 }
 
 type PendingBatch = {
@@ -153,6 +177,7 @@ export function enqueueMessage(
   debounceMs = getTuning("MESSAGE_BATCH_DEBOUNCE_MS"),
 ): boolean {
   const khoaGop = khoaGopCua(threadKey, message.senderId);
+  ghiNhanTamChum(threadKey, message);
   const existing = pending.get(khoaGop);
 
   if (existing) {
@@ -173,7 +198,7 @@ export function enqueueMessage(
     if (existing.timer) clearTimeout(existing.timer);
     existing.messages.push(message);
     existing.handler = handler;
-    existing.timer = setTimeout(() => flush(khoaGop), nhipCho(existing.messages, debounceMs));
+    existing.timer = setTimeout(() => flush(khoaGop), nhipCho(existing.messages, debounceMs, khoaGop));
     return true;
   }
 
@@ -182,7 +207,7 @@ export function enqueueMessage(
     messages: [message],
     handler,
     soTinBoQua: 0,
-    timer: setTimeout(() => flush(khoaGop), nhipCho([message], debounceMs)),
+    timer: setTimeout(() => flush(khoaGop), nhipCho([message], debounceMs, khoaGop)),
   });
   return true;
 }

@@ -28,6 +28,8 @@ export type IncomingImage = {
    */
   laTep?: boolean;
   coKhai?: number | null;
+  /** Đuôi tệp client khai (ảnh dạng tệp) - chỉ để chặn sớm định dạng biết chắc không đọc được (tif) */
+  duoiKhai?: string;
   /** Lưu không được: lý do để dòng tin nói rõ thay vì ảnh mất âm thầm (gắn ở `persistBatchImages`) */
   loi?: LyDoAnhHong;
 };
@@ -212,7 +214,7 @@ export function parseIncomingMessage(
     text = String(c.description ?? "");
     if (href && DUOI_ANH.has(duoiKhai)) {
       // Ảnh gửi dạng tệp (cho khỏi bể nét) đi đường ảnh có sẵn
-      images.push({ url: href, laTep: true, coKhai: coKhaiCua(params.fileSize) });
+      images.push({ url: href, laTep: true, coKhai: coKhaiCua(params.fileSize), duoiKhai });
     } else if (href) {
       const tep: IncomingFile = { href, ten: lamSachTenTep(tenGoc), duoiKhai, coKhai: coKhaiCua(params.fileSize) };
       files.push(DUOI_NGHE.has(duoiKhai) ? { ...tep, loai: "tep-nghe" } : tep);

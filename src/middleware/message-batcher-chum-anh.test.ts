@@ -112,4 +112,24 @@ describe("bộ gộp tin - chùm ảnh", () => {
     assert.equal(batcher.conChumChuaDu([...hai, tin("g1", { id: "D", viTri: 1, tong: 2 })]), false);
     assert.equal(batcher.conChumChuaDu([tin("chu")]), false);
   });
+
+  it("tấm chùm KHÔNG vào hàng chờ (nhóm bắt @mention, chỉ tấm có chú thích @ được trả lời) vẫn được tính: không chờ oan", async () => {
+    const batches: ParsedMessage[][] = [];
+    const handler = async (b: ParsedMessage[]) => void batches.push(b);
+    // 3 tấm khác chỉ ghi thụ động - router báo vào sổ
+    for (const v of [0, 1, 2]) batcher.ghiNhanTamChum("k-chum-mention", tin(`m${v}`, { id: "CM", viTri: v, tong: 4 }));
+    const batDau = Date.now();
+    batcher.enqueueMessage("k-chum-mention", tin("m3", { id: "CM", viTri: 3, tong: 4 }), handler, 30);
+    await doiChoSoLuong(() => batches.length, 1, { moTa: "số lượt" });
+    assert.ok(Date.now() - batDau < CHO_CHUM_MS, "chùm đã đủ tấm thì chốt theo nhịp gộp thường");
+  });
+
+  it("trần tuyệt đối 120 tin mỗi batch, kể cả tấm chùm", async () => {
+    assert.equal(batcher.TRAN_CUNG_BATCH, 120);
+    let nhan = 0;
+    const handler = async () => {};
+    for (let i = 0; i < 130; i++) if (batcher.enqueueMessage("k-tran-cung", tin(`c${i}`, { id: `T${Math.floor(i / 50)}`, viTri: i % 50, tong: 50 }), handler, 60_000)) nhan++;
+    batcher.clearPendingBatches();
+    assert.equal(nhan, 120);
+  });
 });

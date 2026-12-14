@@ -109,6 +109,18 @@ function tokenCuaPhan(part: unknown, tokenMoiAnh: number): number {
   }
 }
 
+/** Tổng token của riêng các phần ẢNH trong các tin (đọc cỡ thật; không đọc được thì hằng số dự phòng) */
+export function tokenAnhTrongTin(tins: ModelMessage[], tokenMoiAnh: number = TOKEN_MOI_ANH_THEO_CO.normal): number {
+  let tong = 0;
+  for (const t of tins) {
+    if (!Array.isArray(t.content)) continue;
+    for (const p of t.content as { type?: string }[]) {
+      if (p && (p.type === "file" || p.type === "image")) tong += tokenAnhTheoCo(p as { data?: unknown }) ?? tokenMoiAnh;
+    }
+  }
+  return tong;
+}
+
 /** Ước lượng token của một `ModelMessage` (kể cả tin nhiều phần có ảnh) */
 export function uocLuongTokenTin(
   tin: ModelMessage,

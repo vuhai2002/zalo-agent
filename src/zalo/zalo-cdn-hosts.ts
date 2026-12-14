@@ -17,6 +17,8 @@ export const HOST_TEP_ZALO = [
   "dlmd.me",
   "cscvdl.com",
   "cscfdl.com",
+  // Ảnh: 4/40.014 link ảnh trong kho lưu trữ thật nằm trên host này
+  "cscpdl.com",
 ] as const;
 
 /**

@@ -71,7 +71,7 @@ function taoTraAnhTinGoc(accountId: string, threadId: string): TraAnhTinGoc {
  * Ngân sách TOKEN dành cho ảnh của một request: một phần ngân sách an toàn của cửa sổ model. 0 = không
  * giới hạn (caller truyền trần 0 tường minh), khi đó chỉ còn trần số tấm lịch sử.
  */
-function nganSachAnhCua(tranToken: number): number {
+export function nganSachAnhCua(tranToken: number): number {
   return tranToken > 0 ? Math.floor((nganSachAnToan(tranToken) * getTuning("IMAGE_CONTEXT_BUDGET_PERCENT")) / 100) : 0;
 }
 

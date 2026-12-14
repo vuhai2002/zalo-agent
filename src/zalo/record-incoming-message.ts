@@ -102,7 +102,7 @@ export function ghiTinDenVaoHistory(
   if (luuAnhNgay && msg.images.length > 0) {
     // `persistBatchImages` không reject, nhưng `setMessageImages` chạm DB nên
     // vẫn phải có `.catch` - không thì thành unhandledRejection
-    void persistBatchImages(accountId, [msg])
+    void persistBatchImages(accountId, [msg], undefined, undefined, { nen: true })
       .then(() => setMessageImages(rowId, imagePathsOf(msg.images)))
       .catch(() => {});
   }

@@ -161,8 +161,11 @@ const envSchema = z.object({
   // 1536px dọc 3:4 = 2.074 token, 2048px = 3.687), trần tải ảnh gửi DẠNG TỆP (tin ảnh thường giữ 8 MB),
   // trần điểm ảnh được giải mã (chặn bom kích thước; RGBA = rộng x cao x 4 byte trong tiến trình con).
   IMAGE_MAX_EDGE_PX: z.coerce.number().int().min(512).max(2048).default(1536),
-  IMAGE_FILE_MAX_MB: z.coerce.number().int().min(1).max(200).default(50),
-  IMAGE_MAX_MEGAPIXELS: z.coerce.number().int().min(4).max(60).default(50),
+  // Ảnh dạng tệp tải TỪNG TẤM qua hàng đợi lưu ảnh chung (đỉnh ~2x cỡ tệp lúc ghép luồng); trần 50 để
+  // cộng tiến trình con giải mã 400 MB vẫn dưới container 768 MB. Trần điểm ảnh: con 400 MB - nền ~170 MB
+  // - nhóm 24 MB còn ~200 MB cho MỘT ảnh RGBA (4 byte/điểm) = ~50 MP lý thuyết, đo ảnh 48 MP chạm 423 MB.
+  IMAGE_FILE_MAX_MB: z.coerce.number().int().min(1).max(50).default(30),
+  IMAGE_MAX_MEGAPIXELS: z.coerce.number().int().min(4).max(40).default(30),
   // Ảnh nhận được lưu vào data/media để xem lại; file cũ hơn N ngày bị xóa
   // (dọn lúc khởi động + mỗi 24h) để đĩa không phình vô hạn.
   MEDIA_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(7),

@@ -144,6 +144,17 @@ describe("trần tin mỗi người gửi của bộ gộp", () => {
     );
   });
 
+  it("tấm chùm ảnh KHÔNG tính vào trần mỗi người: chùm gửi lúc bot offline không mất tấm cũ", () => {
+    const { hang, enq, boQua } = dung([20_000, 60_000], { tran: 2 });
+    for (let v = 0; v < 5; v++) {
+      hang.them(key("a"), tin("a", `2026-03-10T07:00:0${v}.000Z`, { chumAnh: { id: "G1", viTri: v, tong: 5 } }));
+    }
+    for (const gio of ["07:10", "07:20", "07:30"]) hang.them(key("a"), tin("a", `2026-03-10T${gio}:00.000Z`));
+    hang.nha();
+    assert.equal(enq.length, 7, "đủ 5 tấm chùm + 2 tin chữ mới nhất");
+    assert.deepEqual(boQua.flat().map((m) => m.sentAt), ["2026-03-10T07:10:00.000Z"]);
+  });
+
   it("trần tính theo NGƯỜI GỬI (bộ gộp gom theo người), không theo cả nhóm", () => {
     const { hang, enq } = dung([20_000, 60_000], { tran: 1 });
     hang.them(key("g"), tin("g", "2026-03-10T07:00:00.000Z", { senderId: "u-lan" }));

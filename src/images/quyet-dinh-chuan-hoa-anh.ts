@@ -23,11 +23,16 @@ export function nhanDienDinhDangAnh(buf: Buffer): DinhDangAnh | null {
   const tiff = buf.toString("latin1", 0, 4);
   if (tiff === "II*\0" || tiff === "MM\0*") return "tiff";
   if (buf.toString("latin1", 4, 8) === "ftyp") {
-    // Hộp ftyp của HEIF: brand chính ở byte 8-12 (cùng bảng brand heic-decode dùng). avif tách riêng
-    // vì giải bằng canvas, không bằng libheif.
+    // Hộp ftyp: brand chính (byte 8-12) + các brand tương thích (byte 16 tới hết hộp). avif giải bằng
+    // canvas, heic bằng libheif (CHỈ các brand heic-decode nhận - heim/heis nó từ chối). Brand chính
+    // chung chung "mif1"/"msf1" thì xem brand tương thích để biết là AVIF hay HEIC.
     const brand = buf.toString("latin1", 8, 12);
+    const hetHop = Math.min(buf.readUInt32BE(0), buf.length, 256);
+    const tuongThich: string[] = [];
+    for (let i = 16; i + 4 <= hetHop; i += 4) tuongThich.push(buf.toString("latin1", i, i + 4));
     if (brand === "avif" || brand === "avis") return "avif";
-    if (["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"].includes(brand)) return "heic";
+    if (["heic", "heix", "hevc", "hevx"].includes(brand)) return "heic";
+    if (brand === "mif1" || brand === "msf1") return tuongThich.some((b) => b === "avif" || b === "avis") ? "avif" : "heic";
   }
   return null;
 }
@@ -40,17 +45,12 @@ export type ThongSoChuanHoa = {
 };
 
 /**
- * Ảnh đã nhỏ mà nặng byte (PNG chụp màn hình vài MB) vẫn nén lại: token không đổi nhưng request chở
- * cả chùm 50 ảnh thì byte cộng dồn. Ngưỡng tự đặt; JPEG 1536px q85 đo được ~110-380 KB.
+ * MỌI ảnh đều được giải mã lại thành JPEG trong tiến trình con, kể cả ảnh đã nhỏ: byte rác mang đầu
+ * JPEG/PNG hợp lệ (cỡ giả qua byte đệm) mà gửi thẳng cho model thì provider trả 4xx, bot đánh dấu
+ * model "không đọc được ảnh" 10 phút cho MỌI account (`markModelNoVision`) - một tin của người lạ là
+ * đủ làm mù bot. Giải mã lại thì ảnh hỏng chết ở đây, và byte gửi đi luôn là JPEG do chính bot nén.
  */
-const NGUONG_BYTE_NEN_LAI = 1_500_000;
-
-export type QuyetDinhChuanHoa =
-  | { loai: "giu"; mediaType: string; rong: number; cao: number }
-  | { loai: "thu-nho"; dinhDang: DinhDangAnh }
-  | { loai: "loi"; lyDo: LyDoAnhHong };
-
-const MEDIA_GIU_NGUYEN: Partial<Record<DinhDangAnh, string>> = { jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+export type QuyetDinhChuanHoa = { loai: "thu-nho"; dinhDang: DinhDangAnh } | { loai: "loi"; lyDo: LyDoAnhHong };
 
 export function quyetDinhChuanHoa(buf: Buffer, t: ThongSoChuanHoa): QuyetDinhChuanHoa {
   const dinhDang = nhanDienDinhDangAnh(buf);
@@ -59,10 +59,5 @@ export function quyetDinhChuanHoa(buf: Buffer, t: ThongSoChuanHoa): QuyetDinhChu
   if (dinhDang === "tiff") return { loai: "loi", lyDo: "dinh-dang-chua-ho-tro" };
   const co = readImageSize(buf);
   if (co && co.width * co.height > t.tranMegaPixel * 1_000_000) return { loai: "loi", lyDo: "qua-lon" };
-  const media = MEDIA_GIU_NGUYEN[dinhDang];
-  if (media && co && co.width > 0 && co.height > 0 && Math.max(co.width, co.height) <= t.canhDai && buf.length <= NGUONG_BYTE_NEN_LAI) {
-    return { loai: "giu", mediaType: media, rong: co.width, cao: co.height };
-  }
-  // Còn lại (quá cỡ, không đọc được cỡ, gif có thể động, heic/avif model không nhận) -> giải mã lại
   return { loai: "thu-nho", dinhDang };
 }

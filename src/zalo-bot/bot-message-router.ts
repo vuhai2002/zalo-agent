@@ -94,7 +94,7 @@ export function routeBotUpdate(accountId: string, kenh: KenhLuot, update: ZaloBo
     // phải tự tải, không thì dòng này mãi mãi không có đường dẫn ảnh. Kênh bot
     // CÓ nhận ảnh (Bot API đưa tới dạng URL) nên nhánh này không bỏ được.
     if (msg.images.length > 0) {
-      void persistBatchImages(config.id, [msg])
+      void persistBatchImages(config.id, [msg], undefined, undefined, { nen: true })
         .then(() => ganAnhVaoHistory([msg]))
         .catch((err) => log.debug({ threadId: msg.threadId, err }, "Không gắn được ảnh vào history"));
     }

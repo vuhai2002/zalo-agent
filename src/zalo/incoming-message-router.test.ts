@@ -287,3 +287,28 @@ describe("routeIncomingMessage - tệp đính kèm", () => {
     }
   });
 });
+
+describe("routeIncomingMessage - chùm ảnh trong nhóm", () => {
+  it("tấm chùm KHÔNG có @mention (không vào hàng chờ) vẫn vào sổ bộ gộp: tấm có @ không chờ oan cả chùm", async () => {
+    const tam = (v: number) => ({
+      threadId: "g-chum",
+      type: ThreadType.Group,
+      isSelf: false,
+      data: {
+        msgType: "chat.photo",
+        content: { title: "", hd: "https://f1.zdn.vn/a.jpg", params: JSON.stringify({ is_group_layout: 1, group_layout_id: "L77", id_in_group: v, total_item_in_group: 3 }) },
+        uidFrom: "user-1",
+        idTo: "g-chum",
+        dName: "Hải",
+        msgId: `m-chum-${v}`,
+        cliMsgId: "c",
+      },
+    });
+    for (const v of [0, 1]) router.routeIncomingMessage(ACC, apiGia, SELF, tam(v));
+    batcher.clearPendingBatches();
+    const khoa = `${ACC}:g-chum:user-1`;
+    const tamCuoi = { chumAnh: { id: "L77", viTri: 2, tong: 3 } } as Parameters<typeof batcher.conChumChuaDu>[0][number];
+    assert.equal(batcher.conChumChuaDu([tamCuoi], khoa), false);
+  });
+});
+
