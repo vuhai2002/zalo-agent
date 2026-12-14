@@ -25,7 +25,6 @@ import {
   nganSachAnToan,
   soSanhUocLuong,
   TOKEN_MOI_ANH_THEO_CO,
-  tokenAnhTrongTin,
   uocLuongTokenTinNhan,
 } from "./token-estimate.js";
 import { catNguCanhTheoNganSach } from "./trim-context-to-budget.js";
@@ -409,7 +408,7 @@ export async function runAgentTurn({
    */
   const ganTinChenVao = async (goc: ModelMessage[]): Promise<ModelMessage[]> => {
     if (tinChenDaKeo.length === 0) return [...goc, ...daLamTruoc];
-    const tinChen = await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken, trustTacGia, tokenAnhTrongTin(goc));
+    const tinChen = await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken, trustTacGia, goc);
     // Lần nối: bản nháp ngay trên CHƯA gửi - nói rõ, không thì model coi nó là câu đã gửi
     return [...goc, ...daLamTruoc, daLamTruoc.length > 0 ? ganNhanBanNhapChuaGui(tinChen) : tinChen];
   };
@@ -593,7 +592,9 @@ export async function runAgentTurn({
     // Lần nối: bản nháp CHƯA gửi + nhãn của nó cũng vào đuôi được bảo vệ, ngay sau câu hỏi
     // nó trả lời - để trong phần bị cắt thì vừa sai thứ tự vừa là thứ bị cắt đầu tiên
     const tinChen =
-      tinChenDaKeo.length > 0 ? await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken, trustTacGia, tokenAnhTrongTin(messages)) : null;
+      tinChenDaKeo.length > 0
+        ? await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, Math.floor(tranToken / chiaNganSachChot), trustTacGia, messages)
+        : null;
     const tinChenChot = tinChen ? [daLamTruoc.length > 0 ? ganNhanBanNhapChuaGui(tinChen) : tinChen] : [];
     const duoiBaoVe = [...cauHoi, ...daLamTruoc, ...tinChenChot, nhacChot];
     const chuaChoSan = uocLuongTokenTinNhan(
@@ -603,8 +604,10 @@ export async function runAgentTurn({
 
     const { tinNhan: phanCatDuoc, daCat: daCatChot } = catNguCanhTheoNganSach({
       tinNhan: [...truocCauHoi, ...daLam],
-      // Chừa sẵn chỗ cho phần đuôi không bao giờ bị cắt
-      tranToken: Math.max(0, Math.floor(nganSachAnToan(tranToken) / chiaNganSachChot) - chuaChoSan),
+      // Chừa sẵn chỗ cho phần đuôi không bao giờ bị cắt. Đuôi đã chiếm hết ngân sách thì trần là 1 (cắt
+      // mọi thứ cắt được), KHÔNG phải 0: với bộ cắt, 0 nghĩa là "không giới hạn" - lượt chốt sau một lần
+      // tràn ngữ cảnh lại gửi nguyên lịch sử + mọi kết quả tool và tràn lần nữa.
+      tranToken: tranToken > 0 ? Math.max(1, Math.floor(nganSachAnToan(tranToken) / chiaNganSachChot) - chuaChoSan) : 0,
       soTinBaoVeCuoi: 1,
       coAnh: getTuning("ZALO_IMAGE_QUALITY"),
     });
@@ -774,7 +777,9 @@ export async function runAgentTurn({
         // (endpoint ngoài 9Router không khai capability, detect đoán lạc quan) ->
         // ghi nhớ model mù + dựng lại input không pixel rồi thử lại 1 lần.
         // Combo qua 9Router không rơi vào đây - router lột ảnh êm, không lỗi.
-        if (imageMode !== "native" || !hasImageParts(messages) || !isImageRejectionError(err)) {
+        // Ảnh có thể nằm ở TIN CHEN (chùm tới giữa lượt), không chỉ ở `messages` - xét cả hai
+        const coAnh = hasImageParts(messages) || tinChenDaKeo.some((m) => m.images.some((i) => i.localPath));
+        if (imageMode !== "native" || !coAnh || !isImageRejectionError(err)) {
           // KHÔNG phải lỗi ảnh: phân loại rồi chữa đúng bệnh. Nhánh này phải nằm
           // SAU nhánh ảnh ở trên - lỗi ảnh cũng là 400, để bộ phân loại chạy trước
           // thì nó ra "unknown" và đường bỏ pixel không bao giờ chạy.

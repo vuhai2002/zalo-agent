@@ -98,6 +98,34 @@ describe("hàng đợi lưu ảnh chung", () => {
   });
 });
 
+describe("hàng đợi - ưu tiên và chia việc", () => {
+  it("lượt xếp việc: ảnh ghi THỤ ĐỘNG của cùng cuộc chat được kéo lên lưu TRƯỚC (tấm chùm không có @)", async () => {
+    const d = downloaderCoCua();
+    const chan = luu.persistBatchImages("acc", [tin("t-x", "chan3", [{ url: "chan3" }])], d.download, okChuanHoa);
+    const nenKhac = luu.persistBatchImages("acc", [tin("t-khac2", "nk", [{ url: "nen-khac" }])], d.download, okChuanHoa, { nen: true });
+    const nenCung = luu.persistBatchImages("acc", [tin("t-cung", "nc", [{ url: "nen-cung" }])], d.download, okChuanHoa, { nen: true });
+    const luot = luu.persistBatchImages("acc", [tin("t-cung", "l", [{ url: "luot-cung" }])], d.download, okChuanHoa);
+    await d.moHet();
+    await Promise.all([chan, nenKhac, nenCung, luot]);
+    assert.deepEqual(d.thuTu, ["chan3", "nen-cung", "luot-cung", "nen-khac"]);
+  });
+
+  it("lời gọi nền lớn (trang lấy bù 30 ảnh) chia thành việc <= 12 ảnh: lượt chen vào sau việc ĐANG chạy, không đợi cả 30", async () => {
+    const d = downloaderCoCua();
+    const lon = Array.from({ length: 30 }, (_, i) => tin("t-lay-bu", `lb${i}`, [{ url: `lb${i}` }]));
+    // Việc nền chạy NGAY (hàng đợi trống) và kẹt ở lượt tải đầu - lượt tới đúng lúc đó
+    const pLon = luu.persistBatchImages("acc", lon, d.download, okChuanHoa, { nen: true });
+    await new Promise((r) => setImmediate(r));
+    assert.ok(d.thuTu.length > 0, "việc nền phải đang chạy");
+    const luot = luu.persistBatchImages("acc", [tin("t-z", "lz", [{ url: "luot-z" }])], d.download, okChuanHoa);
+    await d.moHet();
+    await Promise.all([pLon, luot]);
+    const viTriLuot = d.thuTu.indexOf("luot-z");
+    assert.equal(viTriLuot, 12, `lượt phải chạy ngay sau việc nền đầu (12 ảnh), nhận vị trí ${viTriLuot}`);
+    assert.equal(d.thuTu.length, 31);
+  });
+});
+
 describe("chặn sớm và đường tải", () => {
   it("ảnh dạng tệp đuôi tif hoặc khai nặng hơn trần: báo lý do, KHÔNG tải", async () => {
     const daTai: string[] = [];
@@ -143,10 +171,29 @@ describe("chặn sớm và đường tải", () => {
     const fetcher = (async (_url: string, o: Record<string, unknown>) => {
       tuyChon = o;
       return { data: Buffer.from("x"), mediaType: "image/jpeg" };
-    }) as unknown as Parameters<typeof taiAnh.taiAnhCoTran>[3];
-    await taiAnh.taiAnhCoTran("https://f1.zdn.vn/a.jpg", 1024, 30_000, fetcher);
+    }) as unknown as Parameters<typeof taiAnh.taiAnhCoTran>[4];
+    await taiAnh.taiAnhCoTran("https://f1.zdn.vn/a.jpg", 1024, 30_000, false, fetcher);
     const { HOST_TEP_ZALO } = await import("../zalo/zalo-cdn-hosts.js");
     assert.deepEqual(tuyChon, { maxBytes: 1024, hostDuocPhep: HOST_TEP_ZALO, chiHttps: true, hanTongMs: 30_000 });
+    // Kênh bot: link do máy chủ Zalo đặt -> không bó host (vẫn chặn IP nội bộ trong bộ tải), có hạn chót
+    await taiAnh.taiAnhCoTran("https://anh-bot.example/a.jpg", 1024, 30_000, true, fetcher);
+    assert.deepEqual(tuyChon, { maxBytes: 1024, hanTongMs: 30_000 });
+  });
+
+  it("ảnh kênh bot mang cờ link-của-máy-chủ-Zalo xuống tới bộ tải", async () => {
+    const co: (boolean | undefined)[] = [];
+    const download = async (_u: string, _m: number, _h?: number, tuMayChuZalo?: boolean) => {
+      co.push(tuMayChuZalo);
+      return { data: Buffer.from("x"), mediaType: "image/jpeg" };
+    };
+    await luu.persistBatchImages("acc", [tin("t", "bot", [{ url: "b", tuMayChuZalo: true }, { url: "c" }])], download, okChuanHoa);
+    assert.deepEqual(co, [true, undefined]);
+    const { doiUpdateSangParsedMessage } = await import("../zalo-bot/zalo-bot-update-parser.js");
+    const m = doiUpdateSangParsedMessage("acc", {
+      event_name: "message.image.received",
+      message: { message_id: "x", date: Date.now(), photo: "https://p.example/a.jpg", from: { id: "u" }, chat: { id: "u", chat_type: "PRIVATE" } },
+    } as never);
+    assert.equal(m?.images[0]?.tuMayChuZalo, true);
   });
 
   it("link ảnh ngoài CDN Zalo hoặc không https bị từ chối trước khi chạm mạng", async () => {

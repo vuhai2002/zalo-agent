@@ -162,7 +162,12 @@ describe("ngân sách ảnh theo token", () => {
     const ds = Array.from({ length: 9 }, (_, i) => tin("", { images: [{ url: "u", localPath: anh(`media/acc/t/n${i}.png`) }] }));
     const { messages } = await content.buildTurnMessages({ history: [], batch: ds, tranToken: TRAN });
     assert.equal(soAnh(messages), 7);
-    assert.equal(messages.flatMap(phan).filter((p) => /chưa xem được: lượt có quá nhiều ảnh/.test(p.text ?? "")).length, 2);
+    // Chọn từ MỚI về cũ (cùng chiều lịch sử): 2 tấm cũ nhất không có hình
+    assert.deepEqual(messages.map((m) => phan(m).some((p) => p.type === "file")), [false, false, true, true, true, true, true, true, true]);
+    // Ghi chú gom ở ĐUÔI lượt (tin cuối), không chèn giữa khối
+    const duoi = phan(messages.at(-1)!).at(-1)!.text!;
+    assert.equal(duoi.match(/chưa xem được: lượt có quá nhiều ảnh/g)?.length, 2);
+    assert.ok(messages.slice(0, -1).every((m) => !JSON.stringify(m.content).includes("chưa xem được")));
   });
 
   it("ảnh lịch sử lấy từ MỚI về cũ phần còn lại, tấm cũ ngoài ngân sách chỉ còn thẻ chữ", async () => {
@@ -187,9 +192,22 @@ describe("tin chen giữa lượt", () => {
     // (trần 25% cho tin chen chỉ có 3.500 - bản cũ bỏ sạch ảnh thành mù)
     assert.equal(soTam(await dungTinChenTrongNganSach(ds, "native", 20_000)), 6);
     // Request đã mang 4.000 token ảnh (lịch sử + tin của lượt) -> còn 3.000 -> 3 tấm, 3 tấm có ghi chú
-    const m = await dungTinChenTrongNganSach(ds, "native", 20_000, undefined, 4_000);
+    const daCo = [{ role: "user" as const, content: (await content.buildCurrentTurnContent(ds.slice(0, 4), "native")) }];
+    const m = await dungTinChenTrongNganSach(ds, "native", 20_000, undefined, daCo);
     assert.equal(soTam(m), 3);
     assert.equal(phan(m).filter((p) => /chưa xem được: lượt có quá nhiều ảnh/.test(p.text ?? "")).length, 3, "mỗi tin thừa một ghi chú");
+  });
+
+  it("request đã đầy CHỮ: ảnh tin chen chỉ lấy phần còn trống của cả cửa sổ, tổng không vượt ngân sách an toàn", async () => {
+    const { dungTinChenTrongNganSach } = await import("./mid-turn-injection.js");
+    const { uocLuongTokenTinNhan, nganSachAnToan } = await import("./token-estimate.js");
+    const ds = Array.from({ length: 6 }, (_, i) => tin("", { images: [{ url: "u", localPath: anh(`media/acc/t/td${i}.png`) }] }));
+    // Chữ chiếm ~8.000 token của ngân sách an toàn 14.000 (đo tỉ lệ ký tự/token của chính bộ ước lượng)
+    const moiKyTu = uocLuongTokenTinNhan([{ role: "user", content: "x".repeat(10_000) }], 1000) / 10_000;
+    const daCo = [{ role: "user" as const, content: "x".repeat(Math.ceil(8_000 / moiKyTu)) }];
+    const m = await dungTinChenTrongNganSach(ds, "native", 20_000, undefined, daCo);
+    assert.ok(phan(m).filter((p) => p.type === "file").length < 6, "không được lấy đủ 6 tấm như khi request trống");
+    assert.ok(uocLuongTokenTinNhan([...daCo, m], 1000) <= nganSachAnToan(20_000), "tổng request phải nằm trong ngân sách an toàn");
   });
 
   it("chùm ảnh tới giữa lượt vượt ngân sách: lấy tới hết ngân sách, KHÔNG bỏ sạch ảnh", async () => {

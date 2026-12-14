@@ -18,10 +18,16 @@ export async function taiAnhCoTran(
   url: string,
   maxBytes: number,
   hanTongMs = 30_000,
+  /**
+   * Link do MÁY CHỦ Zalo đặt (kênh bot: bot tự gọi API Zalo bằng token để lấy tin, link ảnh nằm trong
+   * phản hồi đó) chứ không do client người gửi khai: không bó vào danh sách host CDN (chưa có mẫu thật
+   * nào để biết host ảnh của Bot API). Vẫn chỉ IP công khai + hạn chót tổng.
+   */
+  tuMayChuZalo = false,
   fetcher: typeof downloadFromPublicUrl = downloadFromPublicUrl,
 ): Promise<DownloadedImage | "qua-nang" | null> {
   try {
-    const file = await fetcher(url, { maxBytes, hostDuocPhep: HOST_TEP_ZALO, chiHttps: true, hanTongMs });
+    const file = await fetcher(url, tuMayChuZalo ? { maxBytes, hanTongMs } : { maxBytes, hostDuocPhep: HOST_TEP_ZALO, chiHttps: true, hanTongMs });
     return { data: file.data, mediaType: file.mediaType };
   } catch (err) {
     if (err instanceof LoiTaiVe && err.ma === "qua-lon") return "qua-nang";

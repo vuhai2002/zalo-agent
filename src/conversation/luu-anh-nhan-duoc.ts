@@ -17,7 +17,13 @@ export type PersistableMessage = {
   images: IncomingImage[];
 };
 
-export type ImageDownloader = (url: string, maxBytes: number, hanTongMs?: number) => Promise<DownloadedImage | "qua-nang" | null>;
+export type ImageDownloader = (
+  url: string,
+  maxBytes: number,
+  hanTongMs?: number,
+  /** Link do máy chủ Zalo đặt (kênh bot, nhận bằng long polling) - không bó vào danh sách host CDN */
+  tuMayChuZalo?: boolean,
+) => Promise<DownloadedImage | "qua-nang" | null>;
 export type ImageNormalizer = (bufs: Buffer[]) => Promise<AnhDaChuanHoa[]>;
 
 /** Gom tối đa chừng này tấm / byte đã tải rồi chuẩn hóa một lượt (cùng biên với `chuan-hoa-anh-den.ts`) */
@@ -52,8 +58,12 @@ const hangNen: ViecLuu[] = [];
 let dangChay = false;
 /** Trần số ảnh ghi thụ động đang chờ lưu (cả máy) */
 const TRAN_ANH_NEN_CHO = 300;
-/** Một việc nền gộp tối đa chừng này ảnh: việc của lượt chen lên trước nhưng vẫn phải đợi việc ĐANG chạy xong */
-const TRAN_ANH_MOT_VIEC_NEN = 50;
+/**
+ * Một việc nền tối đa chừng này ảnh (gộp tới mức này, lời gọi lớn hơn thì CHIA): việc của lượt chen lên
+ * trước nhưng vẫn phải đợi việc ĐANG chạy xong - một việc nền 300 ảnh (trang lấy bù) là giữ mọi lượt có
+ * ảnh của cả máy nhiều phút.
+ */
+const TRAN_ANH_MOT_VIEC_NEN = 12;
 const soAnh = (ds: PersistableMessage[]) => ds.reduce((n, m) => n + m.images.length, 0);
 
 async function chayHangDoi(): Promise<void> {
@@ -86,6 +96,24 @@ export function persistBatchImages(
 ): Promise<void> {
   if (soAnh(messages) === 0) return Promise.resolve();
   const threadId = messages[0]!.threadId;
+  if (tuyChon.nen && messages.length > 1 && soAnh(messages) > TRAN_ANH_MOT_VIEC_NEN) {
+    const cacPhan: PersistableMessage[][] = [[]];
+    for (const m of messages) {
+      const cuoi = cacPhan.at(-1)!;
+      if (cuoi.length > 0 && soAnh(cuoi) + m.images.length > TRAN_ANH_MOT_VIEC_NEN) cacPhan.push([m]);
+      else cuoi.push(m);
+    }
+    return Promise.all(cacPhan.map((p) => persistBatchImages(accountId, p, download, chuanHoa, tuyChon))).then(() => undefined);
+  }
+  if (!tuyChon.nen) {
+    // Ảnh ghi thụ động của CHÍNH cuộc chat này (tấm chùm không có @, ảnh gốc của tin được trả lời) phải
+    // lưu xong TRƯỚC khi lượt dựng nội dung: kéo chúng lên trước việc của lượt. Không kéo thì lượt chen
+    // lên trước chúng và model thấy "[gửi kèm 1 ảnh]" không hình của ảnh vừa gửi vài giây trước.
+    for (let i = hangNen.length - 1; i >= 0; i--) {
+      const v = hangNen[i]!;
+      if (v.accountId === accountId && v.threadId === threadId) hangLuot.push(...hangNen.splice(i, 1));
+    }
+  }
   if (tuyChon.nen) {
     const cu = hangNen.find(
       (v) =>
@@ -181,8 +209,8 @@ async function luuNgay(accountId: string, messages: PersistableMessage[], downlo
 async function taiMotAnh(download: ImageDownloader, image: IncomingImage): Promise<{ data: Buffer } | { loi: LyDoAnhHong }> {
   try {
     const tai = image.laTep
-      ? await download(image.url, getTuning("IMAGE_FILE_MAX_MB") * 1024 * 1024, HAN_TAI_TEP_MS)
-      : await download(image.url, MAX_IMAGE_BYTES, HAN_TAI_ANH_MS);
+      ? await download(image.url, getTuning("IMAGE_FILE_MAX_MB") * 1024 * 1024, HAN_TAI_TEP_MS, image.tuMayChuZalo)
+      : await download(image.url, MAX_IMAGE_BYTES, HAN_TAI_ANH_MS, image.tuMayChuZalo);
     if (tai === "qua-nang") return { loi: "qua-nang" };
     return tai ? { data: tai.data } : { loi: "tai-hong" };
   } catch {

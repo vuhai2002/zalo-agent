@@ -30,6 +30,8 @@ export type IncomingImage = {
   coKhai?: number | null;
   /** Đuôi tệp client khai (ảnh dạng tệp) - chỉ để chặn sớm định dạng biết chắc không đọc được (tif) */
   duoiKhai?: string;
+  /** Link do máy chủ Zalo đặt (kênh bot), không do client người gửi khai - xem `taiAnhCoTran` */
+  tuMayChuZalo?: boolean;
   /** Lưu không được: lý do để dòng tin nói rõ thay vì ảnh mất âm thầm (gắn ở `persistBatchImages`) */
   loi?: LyDoAnhHong;
 };

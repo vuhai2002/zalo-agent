@@ -7,9 +7,18 @@ const token = (p: string) => (p === "mat" ? null : Number(p.split("-")[1]));
 const user = (...images: string[]) => ({ role: "user" as const, images });
 
 describe("lập kế hoạch ảnh theo token", () => {
-  it("ảnh của lượt lấy trước; tấm không vừa là vuot-luot, tấm sau nhỏ hơn vẫn lấy nếu vừa", () => {
-    const k = lapKeHoachAnh({ luot: [user("a-600", "b-600", "c-300")], lichSu: [], nganSachToken: 1000, tranAnhLichSu: 10, tokenCua: token });
-    assert.deepEqual([...k], [["a-600", "pixel"], ["b-600", "vuot-luot"], ["c-300", "pixel"]]);
+  it("ảnh của lượt lấy trước, từ MỚI về cũ; tấm không vừa là vuot-luot", () => {
+    const k = lapKeHoachAnh({ luot: [user("a-600", "b-300", "c-600")], lichSu: [], nganSachToken: 1000, tranAnhLichSu: 10, tokenCua: token });
+    assert.deepEqual([...k], [["c-600", "pixel"], ["b-300", "pixel"], ["a-600", "vuot-luot"]]);
+  });
+
+  it("chùm vượt ngân sách: lượt sau (các dòng đã thành lịch sử) chọn ĐÚNG tập ảnh lượt này đã gửi", () => {
+    const chum = Array.from({ length: 9 }, (_, i) => user(`p${i}-100`));
+    const pixel = (k: Map<string, string>) => [...k].filter(([, v]) => v === "pixel").map(([p]) => p).sort();
+    const luotNay = lapKeHoachAnh({ luot: chum, lichSu: [], nganSachToken: 700, tranAnhLichSu: 60, tokenCua: token });
+    const luotSau = lapKeHoachAnh({ luot: [user()], lichSu: chum, nganSachToken: 700, tranAnhLichSu: 60, tokenCua: token });
+    assert.equal(pixel(luotNay).length, 7);
+    assert.deepEqual(pixel(luotSau), pixel(luotNay));
   });
 
   it("lịch sử từ MỚI về cũ và DỪNG ở tấm đầu tiên không vừa - không nhặt tấm cũ nhỏ hơn phía sau", () => {

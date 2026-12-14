@@ -381,6 +381,34 @@ describe("runAgentTurn - chữa theo loại lỗi provider", () => {
     }
   });
 
+  it("lượt chốt khi đuôi được bảo vệ đã chiếm hết nửa ngân sách: vẫn CẮT lịch sử (trần 1, không phải 0 = không giới hạn)", async () => {
+    const threadId = "thread-duoi-to";
+    for (let i = 0; i < 12; i++) {
+      history.appendMessage(account.id, threadId, { role: "user", content: `tin dài số ${i} `.repeat(200), senderName: "Hải", senderId: "user-1" });
+    }
+    tuning.setTuning("LLM_CONTEXT_WINDOW", 20_000);
+    try {
+      let lan = 0;
+      const { calls } = await chayLuot(
+        [
+          () => {
+            lan++;
+            if (lan === 1) return goiTool();
+            if (lan === 2) return loiApi(400, "prompt is too long: 210000 tokens");
+            return traLoi("chốt");
+          },
+        ],
+        // Câu hỏi ~8.000 token > nửa ngân sách an toàn (7.000)
+        [{ ...tinNhan(), threadId, text: "câu hỏi rất dài ".repeat(1200) }],
+      );
+      assert.equal(calls.length, 3);
+      const coLichSu = (c: (typeof calls)[number]) => JSON.stringify(c.prompt).includes("tin dài số");
+      assert.equal(coLichSu(calls[2]!), false, "lượt chốt phải cắt hết lịch sử cắt được, không gửi lại nguyên khối vừa tràn");
+    } finally {
+      tuning.setTuning("LLM_CONTEXT_WINDOW", null);
+    }
+  });
+
   it("quá tải SAU khi tool đã chạy: chờ rồi chốt bằng step đã xong, không chạy lại tool", async () => {
     let lan = 0;
     const loi429 = () =>
@@ -674,6 +702,35 @@ describe("runAgentTurn - chạm trần step", () => {
       tuning.setTuning("TOOL_LOOP_SAME_ARGS_BLOCK", null);
       tuning.setTuning("LLM_MAX_STEPS", null);
     }
+  });
+
+  it("provider từ chối ảnh nằm ở TIN CHEN (chùm tới giữa lượt): vẫn lùi về không pixel, không hỏng cả lượt", async () => {
+    const relPath = path.join("media", account.id, "thread-1", "anh-chen.jpg");
+    fs.mkdirSync(path.dirname(path.join(dataDir, relPath)), { recursive: true });
+    fs.writeFileSync(path.join(dataDir, relPath), Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]));
+    let daChen = false;
+    let lan = 0;
+    const { ket, calls } = await chayLuot(
+      [
+        () => {
+          lan++;
+          return lan === 1
+            ? new APICallError({ message: "Invalid image data", url: "https://router/v1/chat", requestBodyValues: {}, statusCode: 400, isRetryable: false })
+            : traLoi("đã xem chữ");
+        },
+      ],
+      [tinNhan()],
+      {
+        layTinChen: () => {
+          if (daChen) return [];
+          daChen = true;
+          return [{ ...tinNhan(), msgId: "chen-anh", images: [{ url: "https://zalo/c.jpg", localPath: relPath }] }];
+        },
+      },
+    );
+    assert.equal(ket.text, "đã xem chữ");
+    assert.equal(calls.length, 2);
+    assert.ok(!JSON.stringify(calls[1]!.prompt).includes('"type":"file"'), "lần thử lại không còn pixel");
   });
 
   it("lượt bình thường KHÔNG bị guard đụng tới - đối chứng cho ca trên", async () => {

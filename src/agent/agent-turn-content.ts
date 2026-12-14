@@ -133,16 +133,31 @@ export async function buildTurnMessages(params: {
           tokenCua: tokenAnhDaLuu,
         });
 
-  const messages = historyToModelMessages(lichSu, 0, loadStoredImage, timeZone, { keHoach, anhTinGoc }, trust);
+  // Một tập "ảnh đã kèm" cho CẢ request: ảnh của tin được trả lời còn trong lịch sử chỉ kèm một lần
+  const daKem = new Set<string>();
+  const ghiChuAnh: string[] = [];
+  const messages = historyToModelMessages(lichSu, 0, loadStoredImage, timeZone, { keHoach, anhTinGoc, daKem }, trust);
   const trangThai = (p: string): TrangThaiAnh => keHoach.get(p) ?? "ngoai-ngan-sach";
   const tinLuot: ModelMessage[] = luot.map((dong) => ({
     role: "user",
-    content: phanCuaTinNguoiDung(dong, { timeZone, senderTrust: trust, loadImage: loadStoredImage, trangThai, anhTinGoc, laLuotHienTai: true }),
+    content: phanCuaTinNguoiDung(dong, {
+      timeZone,
+      senderTrust: trust,
+      loadImage: loadStoredImage,
+      trangThai,
+      anhTinGoc,
+      laLuotHienTai: true,
+      daKem,
+      ghiChuCuoi: ghiChuAnh,
+    }),
   }));
 
   // Ghi chú đuôi lượt (mù ảnh, trả lời trễ, sau gián đoạn) nối vào CUỐI tin cuối: chỉ tin cuối lệch
   // hình dạng với lịch sử lượt sau, các tin trước (và ảnh của chúng) vẫn trùng tiền tố
   const duoi: string[] = [];
+  if (ghiChuAnh.length > 0) {
+    duoi.push(`(Ảnh trong lượt này không tới được bạn - các dòng tương ứng ở trên không kèm hình:\n${ghiChuAnh.join("\n")})`);
+  }
   const soAnh = params.batch.reduce((n, m) => n + m.images.length, 0);
   if (imageMode === "blind" && soAnh > 0) duoi.push(blindImageNote(soAnh));
   const loiNhac = loiNhacTraLoiTre(params.batch, new Date(), getTuning("LAY_BU_NGUONG_XIN_LOI_PHUT"), timeZone);

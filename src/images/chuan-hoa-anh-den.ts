@@ -64,15 +64,23 @@ function lyDoTuLoiCon(err: unknown): LyDoAnhHong {
   return err instanceof LoiTienTrinhConBiNgat && err.lyDo === "vuot-ram" ? "qua-lon" : "khong-doc-duoc";
 }
 
-/** Chạy một nhóm; nhóm sập thì chạy lại TỪNG tấm để chỉ đúng tấm độc hỏng */
+/** Chạy một nhóm; nhóm sập thì khoanh lại tấm độc (chia đôi nếu vượt RAM, không thì từng tấm) */
 async function chayMotNhom(nhom: Tam[], chayNhom: ChayNhomThuNho): Promise<KetQuaChay[]> {
   try {
     const kq = await chayNhom(nhom.map((n) => n.tam));
     return nhom.map((n, i) => (kq[i] ? { viTri: n.viTri, kq: kq[i]! } : { viTri: n.viTri, loi: "khong-doc-duoc" as const }));
   } catch (err) {
     if (nhom.length === 1) return [{ viTri: nhom[0]!.viTri, loi: lyDoTuLoiCon(err) }];
-    const giua = Math.ceil(nhom.length / 2);
-    return [...(await chayMotNhom(nhom.slice(0, giua), chayNhom)), ...(await chayMotNhom(nhom.slice(giua), chayNhom))];
+    // Vượt RAM (một tấm quá to, bị giết nhanh): CHIA ĐÔI khoanh tấm độc. Lỗi khác (hết giờ, sập) thì từng
+    // tấm riêng: chia đôi khi cả nhóm hết giờ là mỗi tầng lại chờ trọn hạn giờ, và khi phần lớn nhóm hỏng
+    // thì chia đôi tốn gần gấp đôi số lần chạy (25 tấm hỏng: 49 lần thay vì 26).
+    if (err instanceof LoiTienTrinhConBiNgat && err.lyDo === "vuot-ram") {
+      const giua = Math.ceil(nhom.length / 2);
+      return [...(await chayMotNhom(nhom.slice(0, giua), chayNhom)), ...(await chayMotNhom(nhom.slice(giua), chayNhom))];
+    }
+    const ra: KetQuaChay[] = [];
+    for (const n of nhom) ra.push(...(await chayMotNhom([n], chayNhom)));
+    return ra;
   }
 }
 

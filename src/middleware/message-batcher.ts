@@ -75,6 +75,11 @@ export function ghiNhanTamChum(threadKey: string, msg: Pick<ParsedMessage, "send
   if (!msg.chumAnh) return;
   const bayGio = Date.now();
   if (tamDaThay.size > 500) for (const [k, v] of tamDaThay) if (v.han < bayGio) tamDaThay.delete(k);
+  // Trần cứng: mã chùm do client tự khai, người gửi rác đủ mã mới trong 10 phút vẫn không làm sổ phình
+  for (const k of tamDaThay.keys()) {
+    if (tamDaThay.size < 2000) break;
+    tamDaThay.delete(k);
+  }
   const khoa = `${khoaGopCua(threadKey, msg.senderId)}:${msg.chumAnh.id}`;
   const cu = tamDaThay.get(khoa);
   const viTri = cu && cu.han >= bayGio ? cu.viTri : new Set<number>();

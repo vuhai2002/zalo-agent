@@ -34,24 +34,22 @@ export function nhanViTriTrongChum(c: ChumAnh): string {
 }
 
 /**
- * Xếp các tấm của cùng một chùm theo vị trí người gửi sắp, đặt cả chùm ở chỗ tấm đầu tiên tới; tin
- * không thuộc chùm giữ nguyên chỗ. Ổn định và tất định: CÙNG hàm cho dòng lịch sử lẫn tin của lượt
- * hiện tại, để lượt sau dựng lại đúng thứ tự lượt này đã gửi model (khớp tiền tố cache).
+ * Xếp các tấm của cùng một chùm theo vị trí người gửi sắp (57% chùm tới lệch thứ tự). Chỉ sắp trong một
+ * ĐOẠN LIỀN các tấm cùng (người gửi, mã chùm): không kéo tấm vượt qua câu trả lời của bot hay tin người
+ * khác - kéo qua là đổi thứ tự lịch sử (lệch tiền tố cache, model tưởng mình đã thấy tấm đó trước khi
+ * trả lời), và mã chùm do client tự khai nên người lạ khai TRÙNG mã chùm của chủ bot là đẩy được dòng
+ * của mình lên chỗ khác. Ổn định và tất định: CÙNG hàm cho dòng lịch sử lẫn tin của lượt hiện tại.
  */
-export function xepChumTheoViTri<T extends { chumAnh?: ChumAnh }>(ds: T[]): T[] {
-  const theoChum = new Map<string, T[]>();
-  for (const m of ds) if (m.chumAnh) theoChum.set(m.chumAnh.id, [...(theoChum.get(m.chumAnh.id) ?? []), m]);
-  if (theoChum.size === 0) return ds;
-  const daXep = new Set<string>();
+export function xepChumTheoViTri<T extends { chumAnh?: ChumAnh; senderId?: string }>(ds: T[]): T[] {
+  const khoa = (m: T) => (m.chumAnh ? `${m.senderId ?? ""}\u0000${m.chumAnh.id}` : null);
   const ra: T[] = [];
-  for (const m of ds) {
-    if (!m.chumAnh) {
-      ra.push(m);
-      continue;
-    }
-    if (daXep.has(m.chumAnh.id)) continue;
-    daXep.add(m.chumAnh.id);
-    ra.push(...[...theoChum.get(m.chumAnh.id)!].sort((a, b) => a.chumAnh!.viTri - b.chumAnh!.viTri));
+  for (let i = 0; i < ds.length; ) {
+    const k = khoa(ds[i]!);
+    let j = i + 1;
+    if (k !== null) while (j < ds.length && khoa(ds[j]!) === k) j++;
+    const doan = ds.slice(i, j);
+    ra.push(...(k !== null && doan.length > 1 ? doan.sort((a, b) => a.chumAnh!.viTri - b.chumAnh!.viTri) : doan));
+    i = j;
   }
   return ra;
 }

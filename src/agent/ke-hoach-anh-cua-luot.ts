@@ -9,8 +9,11 @@ import type { TrichDan } from "../zalo/zalo-reply-quote-in.js";
  * ảnh/token, đo qua router), nên 20 tấm chụp màn hình nhỏ và 20 tấm ảnh chụp lớn khác nhau cả chục lần.
  *
  * Thứ tự ưu tiên:
- *   1. Ảnh của LƯỢT HIỆN TẠI (kể cả ảnh của tin được trả lời): lấy theo thứ tự tới khi hết ngân sách -
- *      đủ cho một chùm 50 ảnh đã thu nhỏ. Tấm không vừa đánh dấu `vuot-luot` để dòng tin nói rõ.
+ *   1. Ảnh của LƯỢT HIỆN TẠI: ảnh của tin được trả lời trước (người ta trỏ đúng ảnh đó), rồi ảnh của
+ *      các tin trong lượt từ MỚI về cũ - CÙNG chiều với lịch sử, để lượt sau (khi các dòng này đã thành
+ *      lịch sử) chọn ra đúng tập ảnh lượt này đã gửi: chọn xuôi một chiều, ngược một chiều thì chùm vượt
+ *      ngân sách đổi hẳn tập ảnh model thấy giữa hai lượt và lệch tiền tố cache. Tấm không vừa đánh dấu
+ *      `vuot-luot` để lượt nói rõ.
  *   2. Ảnh lịch sử, từ MỚI về cũ, tới khi hết ngân sách hoặc chạm trần số tấm - DỪNG ở tấm đầu tiên
  *      không vừa, không nhặt tấm nhỏ hơn phía sau: tập ảnh có pixel phải là một khoảng liền theo thời
  *      gian, để ảnh mới tới chỉ đẩy ảnh cũ nhất ra (ổn định cho cache tiền tố của router).
@@ -39,17 +42,17 @@ export function lapKeHoachAnh(p: {
   let daDung = 0;
   const vua = (t: number) => p.nganSachToken <= 0 || daDung + t <= p.nganSachToken;
 
-  for (const m of p.luot) {
-    for (const duongDan of anhCuaDong(m, p.anhTinGoc)) {
-      if (keHoach.has(duongDan)) continue;
-      const t = p.tokenCua(duongDan);
-      if (t === null) keHoach.set(duongDan, "het-han");
-      else if (vua(t)) {
-        keHoach.set(duongDan, "pixel");
-        daDung += t;
-      } else keHoach.set(duongDan, "vuot-luot");
-    }
-  }
+  const xetLuot = (duongDan: string) => {
+    if (keHoach.has(duongDan)) return;
+    const t = p.tokenCua(duongDan);
+    if (t === null) keHoach.set(duongDan, "het-han");
+    else if (vua(t)) {
+      keHoach.set(duongDan, "pixel");
+      daDung += t;
+    } else keHoach.set(duongDan, "vuot-luot");
+  };
+  for (const m of p.luot) if (m.trichDan && p.anhTinGoc) p.anhTinGoc(m.trichDan).forEach(xetLuot);
+  for (let i = p.luot.length - 1; i >= 0; i--) [...(p.luot[i]!.images ?? [])].reverse().forEach(xetLuot);
 
   let soTam = 0;
   let dung = false;

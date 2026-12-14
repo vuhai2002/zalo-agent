@@ -121,6 +121,16 @@ describe("điều phối chuẩn hóa nhiều ảnh", () => {
     };
     await den.chuanHoaCacAnh([to, to, to, to, to, to, to, doc], dem);
     assert.equal(lan, 7);
+    // Lỗi KHÁC vượt RAM (hết giờ, sập): không chia đôi (mỗi tầng chờ trọn hạn giờ) - chạy từng tấm riêng
+    let lanHetGio = 0;
+    const hetGio: ChayNhomThuNho = async (ds) => {
+      lanHetGio++;
+      if (ds.some((d) => d.buf.subarray(-3).toString() === "DOC")) throw new LoiTienTrinhConBiNgat("het-gio", "x");
+      return chay(ds.filter((d) => d.buf.subarray(-3).toString() !== "DOC"));
+    };
+    const kqHetGio = await den.chuanHoaCacAnh([to, to, to, to, to, to, to, doc], hetGio);
+    assert.equal(lanHetGio, 9, "1 lần cả nhóm + 8 lần từng tấm (chia đôi thì 7)");
+    assert.equal(kqHetGio.filter((k) => k.ok).length, 7);
   });
 
   it("HEIC đi HAI bước: mỗi tấm một con chỉ giải mã (không lẫn ảnh khác), rồi RGBA vào nhóm nén JPEG", async () => {

@@ -40,7 +40,8 @@ function nhanLoaiTinKhongCoChu(
 /** Ảnh của Bot API nằm ở `photo`, bản port của goclaw đọc thêm `photo_url` */
 function layAnh(msg: NonNullable<ZaloBotUpdate["message"]>): IncomingImage[] {
   const url = msg.photo || msg.photo_url;
-  return url ? [{ url }] : [];
+  // Bot nhận tin bằng long polling (tự gọi API Zalo bằng token): link ảnh do máy chủ Zalo đặt
+  return url ? [{ url, tuMayChuZalo: true }] : [];
 }
 
 export function doiUpdateSangParsedMessage(

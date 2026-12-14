@@ -71,14 +71,14 @@ describe("doiUpdateSangParsedMessage", () => {
       message: { ...UPDATE_THAT.message!, text: undefined, photo: "https://a.test/1.jpg", caption: "cái bảng" },
     };
     const m = doiUpdateSangParsedMessage("bot-1", u);
-    assert.deepEqual(m?.images, [{ url: "https://a.test/1.jpg" }]);
+    assert.deepEqual(m?.images, [{ url: "https://a.test/1.jpg", tuMayChuZalo: true }]);
     assert.equal(m?.text, "cái bảng");
 
     const u2: ZaloBotUpdate = {
       event_name: "message.image.received",
       message: { ...UPDATE_THAT.message!, text: undefined, photo_url: "https://a.test/2.jpg" },
     };
-    assert.deepEqual(doiUpdateSangParsedMessage("bot-1", u2)?.images, [{ url: "https://a.test/2.jpg" }]);
+    assert.deepEqual(doiUpdateSangParsedMessage("bot-1", u2)?.images, [{ url: "https://a.test/2.jpg", tuMayChuZalo: true }]);
   });
 
   it("sticker / tin thoại / loại lạ ra NHÃN, không phải tin rỗng", () => {

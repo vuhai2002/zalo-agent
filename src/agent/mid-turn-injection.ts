@@ -127,17 +127,21 @@ export async function dungTinChenTrongNganSach(
   imageMode: ImageContextMode,
   tranToken: number,
   trust?: TinCayTacGia,
-  /** Token ảnh ĐÃ có trong các tin sẽ gửi cùng (lịch sử + tin của lượt) - trừ khỏi ngân sách ảnh */
-  tokenAnhDaCo = 0,
+  /** Các tin SẼ GỬI CÙNG tin chen (lịch sử + tin của lượt + kết quả tool) - phần ngân sách đã tiêu */
+  tinDaCo: ModelMessage[] = [],
 ): Promise<ModelMessage> {
   const tran = Math.floor(nganSachAnToan(tranToken) * TY_LE_TRAN_TIN_CHEN);
+  const coAnh = getTuning("ZALO_IMAGE_QUALITY");
   // Ảnh của tin chen dùng PHẦN CÒN LẠI của ngân sách ảnh cả request (không phải trần 25% chung cho tin
   // chen: cửa sổ 128k chỉ ~10 ảnh), tấm thừa có ghi chú. Chùm 50 ảnh chọn xong đúng lúc lượt đang chạy
   // - người ta gõ yêu cầu trước rồi mới chọn ảnh - là luồng thường gặp, bỏ sạch ảnh là bot trả lời về
-  // một chùm nó không hề thấy.
-  const nganSachAnh = tranToken > 0 ? Math.max(1, nganSachAnhCua(tranToken) - tokenAnhDaCo) : 0;
+  // một chùm nó không hề thấy. Đồng thời không vượt phần CÒN TRỐNG của cả cửa sổ (chữ + kết quả tool đã
+  // chiếm): chỉ trừ phần ảnh thì chùm chen vào một request đã đầy chữ đẩy nó quá cửa sổ, provider 400.
+  const daTieuAnh = tokenAnhTrongTin(tinDaCo, TOKEN_MOI_ANH_THEO_CO[coAnh]);
+  const daTieu = uocLuongTokenTinNhan(tinDaCo, TOKEN_MOI_ANH_THEO_CO[coAnh]);
+  const nganSachAnh =
+    tranToken > 0 ? Math.max(1, Math.min(nganSachAnhCua(tranToken) - daTieuAnh, nganSachAnToan(tranToken) - daTieu - tran)) : 0;
   const tinChen = await dungTinChen(moi, imageMode, trust, nganSachAnh);
-  const coAnh = getTuning("ZALO_IMAGE_QUALITY");
   // Trần 25% chỉ còn canh phần CHỮ (ảnh đã có ngân sách riêng ở trên)
   const uocLuong = uocLuongTokenTinNhan([tinChen], TOKEN_MOI_ANH_THEO_CO[coAnh]) - tokenAnhTrongTin([tinChen], TOKEN_MOI_ANH_THEO_CO[coAnh]);
   if (tran <= 0 || uocLuong <= tran) return tinChen;
@@ -183,7 +187,7 @@ export function taoBoChenTin(input: {
       const moi = await input.layTinChen();
       if (moi.length === 0) return {};
 
-      const tinChen = await dungTinChenTrongNganSach(moi, input.layImageMode(), input.layTranToken(), input.trust, tokenAnhTrongTin(tinHienTai));
+      const tinChen = await dungTinChenTrongNganSach(moi, input.layImageMode(), input.layTranToken(), input.trust, tinHienTai);
 
       // Xóa bộ đếm guard: tin chen là NGỮ CẢNH MỚI, không được mang tội của
       // phần trước sang. Model đang bí với hướng cũ nên gọi lặp một tool, giờ

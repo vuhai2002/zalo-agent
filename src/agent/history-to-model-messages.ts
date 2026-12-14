@@ -11,7 +11,12 @@ export type { StoredImageLoader } from "./phan-cua-tin-nguoi-dung.js";
  * định tấm nào có pixel; không truyền thì lùi về trần SỐ TẤM `imageLimit` từ mới về cũ như cũ.
  * `anhTinGoc`: tin trả lời một tin có ảnh thì gắn kèm ảnh của tin gốc.
  */
-export type TuyChonAnhLichSu = { keHoach?: Map<string, TrangThaiAnh>; anhTinGoc?: TraAnhTinGoc };
+export type TuyChonAnhLichSu = {
+  keHoach?: Map<string, TrangThaiAnh>;
+  anhTinGoc?: TraAnhTinGoc;
+  /** Ảnh đã kèm trong request (dùng chung với tin của lượt) - xem `phanCuaTinNguoiDung` */
+  daKem?: Set<string>;
+};
 
 /**
  * Chia ngân sách ảnh từ tin mới nhất ngược lên: tin càng gần càng đáng được kèm
@@ -60,6 +65,6 @@ export function historyToModelMessages(
     }
     const lay = theoSoTam ? new Set((message.images ?? []).slice(0, theoSoTam.get(index) ?? 0)) : undefined;
     const trangThai = (p: string): TrangThaiAnh => (lay ? (lay.has(p) ? "pixel" : "ngoai-ngan-sach") : (anh!.keHoach!.get(p) ?? "ngoai-ngan-sach"));
-    return { role: "user", content: phanCuaTinNguoiDung(message, { timeZone, senderTrust, loadImage, trangThai, anhTinGoc: anh?.anhTinGoc }) };
+    return { role: "user", content: phanCuaTinNguoiDung(message, { timeZone, senderTrust, loadImage, trangThai, anhTinGoc: anh?.anhTinGoc, daKem: anh?.daKem }) };
   });
 }
