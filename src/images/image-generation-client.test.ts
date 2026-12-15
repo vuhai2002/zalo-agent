@@ -208,7 +208,7 @@ describe("generateImage - ảnh gốc để sửa", () => {
   it("ảnh gốc thành data URI ở trường `image` (KHÔNG phải ref_image)", async () => {
     const { calls, impl } = captureFetch(okSse());
     await client.generateImage(
-      { prompt: "đổi mũ thành beret đỏ", refImage: { base64: "QUJD", mediaType: "image/png" } },
+      { prompt: "đổi mũ thành beret đỏ", refImages: [{ base64: "QUJD", mediaType: "image/png" }] },
       SETTINGS,
       impl,
     );
@@ -217,6 +217,25 @@ describe("generateImage - ảnh gốc để sửa", () => {
     assert.equal(body.image, "data:image/png;base64,QUJD");
     assert.equal(body.ref_image, undefined, "tên trường sai sẽ bị provider bỏ qua âm thầm");
     assert.equal(body.image_detail, "high", "đọc kỹ ảnh gốc thì mới sửa đúng chi tiết");
+  });
+
+  it("nhiều ảnh đi mảng `images` ĐÚNG THỨ TỰ (prompt nhắc ảnh 1, ảnh 2 theo thứ tự này)", async () => {
+    const { calls, impl } = captureFetch(okSse());
+    await client.generateImage(
+      {
+        prompt: "ghép người ở ảnh 2 vào khung ảnh 1",
+        refImages: [
+          { base64: "TUFV", mediaType: "image/jpeg" },
+          { base64: "TkdVT0k=", mediaType: "image/png" },
+        ],
+      },
+      SETTINGS,
+      impl,
+    );
+    const body = JSON.parse(String(calls[0]!.init.body));
+    assert.deepEqual(body.images, ["data:image/jpeg;base64,TUFV", "data:image/png;base64,TkdVT0k="]);
+    assert.equal(body.image, undefined, "không gửi trùng ảnh ở cả hai trường");
+    assert.equal(body.image_detail, "high");
   });
 
   it("không có ảnh gốc thì không gửi trường image", async () => {

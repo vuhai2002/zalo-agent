@@ -38,7 +38,7 @@ describe("toolPersonaSections", () => {
     const tat = gop(["web_search"]);
     assert.ok(bat.includes("create_image"), "bật thì phải có luật vẽ ảnh");
     assert.ok(!tat.includes("create_image"), "tắt rồi mà vẫn dạy cách viết prompt vẽ ảnh");
-    assert.ok(!tat.includes("sua_anh_da_gui"));
+    assert.ok(!tat.includes("dung_anh_co_san"));
   });
 
   it("có doc_file thì dạy tự đọc tệp và không đọc lại tệp ở lượt xác nhận; tắt thì không", () => {

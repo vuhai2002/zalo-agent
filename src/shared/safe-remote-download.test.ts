@@ -7,6 +7,13 @@ import { decompressBody, downloadFromPublicUrl, readCappedStream } from "./safe-
 const streamOf = (...chunks: Buffer[]): Readable => Readable.from(chunks);
 
 describe("readCappedStream", () => {
+  it("ghi thẳng vào vùng cấp sẵn bằng trần - không gom mảnh rồi nối (đỉnh RAM gấp đôi tệp)", async () => {
+    // Trần lớn hơn pool 8 KB của Buffer: bản sao nhỏ nằm trong pool nên trần nhỏ là đo hụt
+    const data = await readCappedStream(streamOf(Buffer.from("abc"), Buffer.from("de")), 65_536);
+    assert.equal(data.toString(), "abcde");
+    assert.equal(data.buffer.byteLength >= 65_536, true, "kết quả phải là view trên vùng cấp sẵn");
+  });
+
   it("đọc hết stream khi trong hạn mức", async () => {
     const data = await readCappedStream(streamOf(Buffer.from("abc"), Buffer.from("de")), 10);
     assert.equal(data.toString(), "abcde");

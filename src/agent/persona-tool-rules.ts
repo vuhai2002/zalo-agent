@@ -74,7 +74,7 @@ const RULES_TRA_LOI: PersonaRule[] = [
   },
   {
     tools: ["create_image"],
-    text: '- Tham số mode của create_image: "ve_moi" cho hầu hết yêu cầu (poster, banner, e-magazine, minh họa - dù mô tả dài và chi tiết tới đâu). Chỉ dùng "sua_anh_da_gui" khi người dùng ĐÃ GỬI ẢNH trong hội thoại và nhờ sửa chính tấm đó.',
+    text: '- Tham số mode của create_image: "ve_moi" cho hầu hết yêu cầu (poster, banner, e-magazine, minh họa - dù mô tả dài và chi tiết tới đâu). Chỉ dùng "dung_anh_co_san" khi phải gửi kèm ảnh CÓ SẴN trong hội thoại: sửa ảnh họ gửi, ghép ảnh, làm theo ảnh mẫu, hoặc chỉnh lại ảnh bạn vừa vẽ (kemAnhVuaVe).',
   },
   {
     tools: ["schedule_task"],

@@ -110,6 +110,16 @@ describe("validateTuning - ràng buộc chéo", () => {
     assert.ok(!tuning.validateTuning({ EXTRACT_MAX_RSS_MB: 320, KB_EXTRACT_MAX_RAM_MB: 192 }).some((l) => /trần RSS/i.test(l)));
   });
 
+  it("trần tệp đính kèm lớn phải đi kèm trần RSS đủ cho render OCR", () => {
+    const loi = tuning.validateTuning({ ATTACHMENT_MAX_MB: 60, EXTRACT_MAX_RSS_MB: 320 });
+    assert.ok(loi.some((l) => /cần trần bộ nhớ tiến trình đọc tài liệu ít nhất 350 MB/.test(l)), loi.join(" | "));
+    // Mặc định phát hành (40 MB, 320 MB) và mức nâng đủ RSS thì không bị chặn
+    for (const [mb, rss] of [[40, 320], [60, 350]]) {
+      const l = tuning.validateTuning({ ATTACHMENT_MAX_MB: mb, EXTRACT_MAX_RSS_MB: rss });
+      assert.ok(!l.some((x) => /cần trần bộ nhớ tiến trình đọc tài liệu/.test(x)), `${mb}/${rss}: ${l.join(" | ")}`);
+    }
+  });
+
   it("kiểm được cả khi chỉ sửa MỘT ô - ô kia lấy giá trị hiện tại", () => {
     tuning.setTuning("IMAGE_GEN_TIMEOUT_MS", 600_000);
     const loi = tuning.validateTuning({ LLM_TURN_TIMEOUT_MS: 120_000 });
@@ -264,47 +274,53 @@ describe("validateTuning - ràng buộc chéo", () => {
 
 describe("video: dung lượng x số lượt song song phải nằm gọn trong RAM máy chủ", () => {
   /**
-   * Byte video giờ nằm trong RAM chứ không ghi ra đĩa nữa. Hai thanh trượt trên
-   * dashboard nhìn RIÊNG RẼ thì ô nào cũng hợp lệ, nhưng nhân lên là 2000 MB x
-   * 8 lượt = 16 GB - đúng loại lỗi chỉ lộ ra khi nhiều tham số kết hợp.
-   *
-   * `kiemRamVideo` nhận RAM máy làm THAM SỐ nên test được bằng số cố định; luật
-   * chéo mới là chỗ đưa `totalmem()` thật vào.
+   * Byte video nằm trong RAM chứ không ghi ra đĩa. Hai thanh trượt trên dashboard
+   * nhìn RIÊNG RẼ thì ô nào cũng hợp lệ, nhưng nhân lên là 2000 MB x 8 lượt = 16 GB.
+   * Ngân sách = RAM - nền bot (200) - trần RSS đọc tài liệu; đỉnh = lượt x (cỡ + 75) + 64.
    */
-  const RAM_2GB = 2048;
+  const RAM_PROD = 768;
 
-  it("mặc định 100 MB x 2 lượt lọt trên VPS 2 GB", () => {
-    assert.equal(tuning.kiemRamVideo(100, 2, RAM_2GB), null);
+  it("mặc định phát hành (100 MB x 1 lượt, RSS đọc tài liệu 320) lọt trong container 768 MB", () => {
+    // 100 + 75 + 64 = 239 <= 768 - 200 - 320 = 248
+    assert.equal(tuning.kiemRamVideo(100, 1, RAM_PROD, 320), null);
   });
 
-  it("kịch trần cả hai thanh trượt thì CHẶN", () => {
-    const cau = tuning.kiemRamVideo(2000, 8, RAM_2GB);
-    assert.ok(cau, "2000 MB x 8 lượt = 16 GB, phải chặn");
-    assert.match(cau, /16600 MB/, "phải nói con số đỉnh để người dùng biết hạ bao nhiêu");
-    assert.match(cau, /512 MB/, "và nói mức an toàn của máy này");
+  it("cùng container: 110 MB hoặc 2 lượt thì CHẶN, và câu lỗi nói đủ số", () => {
+    assert.ok(tuning.kiemRamVideo(110, 1, RAM_PROD, 320), "110 + 75 + 64 = 249 > 248");
+    const cau = tuning.kiemRamVideo(100, 2, RAM_PROD, 320);
+    assert.ok(cau, "2 x 175 + 64 = 414 > 248");
+    assert.match(cau, /414 MB/, "phải nói con số đỉnh");
+    assert.match(cau, /248 MB/, "và nói phần còn trống");
   });
 
-  it("CỘNG cả RAM của tiến trình tải, không chỉ cỡ video", () => {
-    // Mỗi tiến trình yt-dlp ăn ~75 MB CỐ ĐỊNH bất kể video nặng nhẹ. Bỏ qua
-    // phần đó là ước thiếu, và ước thiếu ở đây nghĩa là máy chủ hết bộ nhớ.
-    assert.equal(tuning.kiemRamVideo(50, 4, RAM_2GB), null, "4 x (50+75) = 500, lọt dưới 512");
-    assert.ok(tuning.kiemRamVideo(60, 4, RAM_2GB), "4 x (60+75) = 540 > 512, phải chặn");
+  it("nâng trần RSS đọc tài liệu thì video còn ít chỗ hơn - hai tiến trình có thể chạy cùng lúc", () => {
+    assert.ok(tuning.kiemRamVideo(100, 1, RAM_PROD, 350), "768 - 200 - 350 = 218 < 239");
   });
 
   it("máy nhiều RAM hơn thì cho phép cấu hình lớn hơn", () => {
-    assert.ok(tuning.kiemRamVideo(500, 4, 4096), "trên 4 GB thì 2300 MB là quá");
-    assert.equal(tuning.kiemRamVideo(500, 4, 32768), null, "trên 32 GB thì vẫn còn dư");
+    assert.ok(tuning.kiemRamVideo(500, 4, 2048, 320), "4 x 575 + 64 = 2364 > 1528");
+    assert.equal(tuning.kiemRamVideo(500, 4, 32768, 320), null);
   });
 
-  it("luật chéo có nối vào validateTuning cho CẢ HAI ô", () => {
-    // Sửa một ô trong cặp vẫn phải kiểm với ô còn lại - không thì đổi số lượt
-    // song song mà không đụng dung lượng là lách được luật.
-    for (const key of ["VIDEO_MAX_SIZE_MB", "VIDEO_MAX_CONCURRENT"]) {
-      const loi = tuning.validateTuning({ VIDEO_MAX_SIZE_MB: 2000, VIDEO_MAX_CONCURRENT: 8, [key]: key === "VIDEO_MAX_SIZE_MB" ? 2000 : 8 });
-      assert.ok(
-        loi.some((c: string) => c.includes("bộ nhớ lúc cao điểm")),
-        `đổi ${key} phải kích hoạt luật`,
-      );
+  it("RAM dùng được là trần container, không phải RAM cả VPS", () => {
+    // Prod đo: totalmem() 9707 MB, constrainedMemory() 768 MB
+    assert.equal(tuning.ramDuocDungMb(9707, 768), 768);
+    assert.equal(tuning.ramDuocDungMb(9707, 0), 9707, "Windows: 0 = không giới hạn");
+    assert.equal(tuning.ramDuocDungMb(9707, 2 ** 53), 9707, "cgroup không đặt trần trả số khổng lồ");
+  });
+
+  it("luật chéo nối vào validateTuning cho CẢ BA ô - sửa riêng một ô vẫn bị kiểm", () => {
+    // Đổi số lượt hay trần RSS mà không đụng dung lượng không được lách luật.
+    // RAM tiêm cố định 768: RAM máy chạy test khác nhau thì kết quả phải như nhau.
+    tuning.datNguonRamChoTest(() => RAM_PROD);
+    try {
+      for (const [key, giaTri] of [["VIDEO_MAX_SIZE_MB", 2000], ["VIDEO_MAX_CONCURRENT", 8], ["EXTRACT_MAX_RSS_MB", 400]] as const) {
+        const loi = tuning.validateTuning({ [key]: giaTri });
+        assert.ok(loi.some((c: string) => c.includes("bộ nhớ lúc cao điểm")), `đổi riêng ${key} phải kích hoạt luật`);
+      }
+    } finally {
+      tuning.datNguonRamChoTest(null);
     }
   });
+
 });

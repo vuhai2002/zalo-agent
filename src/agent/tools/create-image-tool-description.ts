@@ -45,17 +45,30 @@ const TRUNG_THANH_VOI_Y_NGUOI_DUNG =
   "biết thiết kế, để nó tự do thì mỗi lần ra một phương án khác nhau; áp sẵn phong cách là ảnh nào cũng như " +
   "ảnh nào. Mô tả ngắn gọn đúng thứ người dùng cần còn hơn tả dài theo gu của bạn.";
 
+/**
+ * Có lý do chức năng: model vẽ chỉ thấy ảnh gửi kèm theo THỨ TỰ, không thấy hội thoại. Không nói vai trò
+ * từng ảnh thì nó tự đoán ảnh nào là nền, ảnh nào là người cần ghép. Ảnh bot vẽ không nằm trong số thứ tự
+ * ảnh người dùng gửi nên phải có cờ riêng để gửi lại khi "chỉnh lại".
+ */
+const ANH_GUI_KEM =
+  "GỬI KÈM ẢNH (mode dung_anh_co_san): sửa, ghép nhiều ảnh, làm theo ảnh mẫu (bố cục, dáng, phong cách) thì " +
+  "chọn ĐỦ mọi ảnh liên quan trong anhGoc; trong prompt gọi chúng là ảnh 1, ảnh 2... đúng thứ tự đã chọn và " +
+  "nói rõ lấy gì từ ảnh nào (vd: lấy người ở ảnh 2 đặt vào khung ảnh 1). Người dùng muốn giữ nguyên khuôn " +
+  "mặt, nét người, chữ trên ảnh thì dặn rõ trong prompt là giữ nguyên. Nhờ chỉnh lại ảnh BẠN vừa vẽ thì bật " +
+  "kemAnhVuaVe (ảnh đó thành ảnh 1), kèm thêm ảnh mẫu họ đưa nếu có.";
+
 /** Người dùng chê xấu: phải hỏi/đoán đúng hướng họ muốn, không lặp lại prompt cũ */
 const KHI_BI_CHE_XAU =
   "Người dùng chê xấu hoặc nhờ chỉnh lại: viết prompt MỚI theo ĐÚNG hướng họ nêu (sang trọng hơn, tối giản hơn, " +
   "nhiều màu hơn...), giữ nguyên phần chữ. Đừng gửi lại prompt cũ, cũng đừng tự đổi sang hướng họ không nhắc tới.";
 
 export const CREATE_IMAGE_DESCRIPTION =
-  "Vẽ ảnh mới bằng AI hoặc SỬA ảnh người dùng vừa gửi, rồi gửi thẳng vào cuộc trò chuyện. " +
-  "Dùng khi người dùng nhờ vẽ/tạo/thiết kế ảnh (poster, banner, cover, e-magazine, minh họa), " +
-  "hoặc nhờ sửa ảnh họ gửi (đổi màu, xóa vật thể, đổi phong cách).\n" +
+  "Vẽ ảnh mới bằng AI, hoặc vẽ từ ảnh có sẵn trong hội thoại (sửa, ghép, theo mẫu, chỉnh lại ảnh vừa vẽ), " +
+  "rồi gửi thẳng vào cuộc trò chuyện. Dùng khi người dùng nhờ vẽ/tạo/thiết kế ảnh (poster, banner, cover, " +
+  "e-magazine, minh họa), sửa ảnh họ gửi (đổi màu, xóa vật thể, đổi phong cách) hoặc ghép ảnh.\n" +
   "Mất 1-3 phút mỗi ảnh nên chỉ gọi khi người dùng thật sự muốn có ảnh.\n" +
   `${CHU_PHAI_NGUYEN_VAN}\n` +
   `${TI_LE_NOI_TRONG_PROMPT}\n` +
   `${TRUNG_THANH_VOI_Y_NGUOI_DUNG}\n` +
+  `${ANH_GUI_KEM}\n` +
   `${KHI_BI_CHE_XAU}`;

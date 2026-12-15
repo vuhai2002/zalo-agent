@@ -180,9 +180,10 @@ async function xuLyLuot(
    * (`record-incoming-message.ts`), lý do đó không còn: gửi lúc nào ghi lúc
    * ấy là ra đúng thứ tự, và lượt chết giữa chừng cũng không đánh rơi.
    */
-  const ghiNhanDaGui = (noiDung: string): void => {
+  // `anh`: ảnh bot tự vẽ (đã lưu vào kho ảnh) - để lượt sau "chỉnh lại" gửi được đúng tấm đó cho model
+  const ghiNhanDaGui = (noiDung: string, anh?: string[]): void => {
     if (!noiDung.trim()) return;
-    appendMessage(config.id, latest.threadId, { role: "assistant", content: noiDung.trim() });
+    appendMessage(config.id, latest.threadId, { role: "assistant", content: noiDung.trim(), ...(anh?.length ? { images: anh } : {}) });
   };
 
   try {

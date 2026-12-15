@@ -24,7 +24,7 @@ const JPEG_BYTES = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
 type Event =
   | { kind: "text"; msg: string }
   | { kind: "file"; fileName: string; buffer: Buffer; caption: string }
-  | { kind: "generate"; prompt: string; hasRef: boolean; transparent: boolean };
+  | { kind: "generate"; prompt: string; hasRef: boolean; refs: string[]; transparent: boolean };
 let events: Event[] = [];
 let generateError: Error | null = null;
 /** Kịch bản nhiều lần gọi liên tiếp, dùng cho ca thử lại. Rỗng = dùng `generateError` */
@@ -60,7 +60,8 @@ const fakeGenerate: typeof import("../../images/image-generation-client.js").gen
   events.push({
     kind: "generate",
     prompt: params.prompt,
-    hasRef: Boolean(params.refImage),
+    hasRef: Boolean(params.refImages?.length),
+    refs: (params.refImages ?? []).map((r) => r.base64),
     transparent: Boolean(params.transparentBackground),
   });
   if (generateErrorQueue.length > 0) {
@@ -169,8 +170,8 @@ describe("create_image - sửa ảnh có sẵn", () => {
   const withImage = (name: string) =>
     makeCtx([batchMsg([{ url: "u", localPath: writeMediaFile(`media/acc-img/t-img/${name}.png`) }])]);
 
-  it("mode sua_anh_da_gui lấy ảnh mới nhất làm ảnh gốc", async () => {
-    await run(withImage("m1-0"), { mode: "sua_anh_da_gui", prompt: "đổi mũ thành beret đỏ" });
+  it("mode dung_anh_co_san bỏ trống anhGoc thì lấy ảnh mới nhất làm ảnh gốc", async () => {
+    await run(withImage("m1-0"), { mode: "dung_anh_co_san", prompt: "đổi mũ thành beret đỏ" });
 
     const gen = events.find((e) => e.kind === "generate");
     assert.ok(gen && gen.kind === "generate" && gen.hasRef, "thiếu ảnh gốc là thành VẼ MỚI chứ không phải sửa");
@@ -183,23 +184,23 @@ describe("create_image - sửa ảnh có sẵn", () => {
     assert.ok(gen && gen.kind === "generate" && !gen.hasRef);
   });
 
-  it("mode ve_moi kèm imageIndex thừa vẫn vẽ MỚI - đây là lá chắn chính", async () => {
+  it("mode ve_moi kèm anhGoc/kemAnhVuaVe thừa vẫn vẽ MỚI - đây là lá chắn chính", async () => {
     // Model có thói quen điền đủ mọi tham số (đã bắt được trên Zalo thật:
     // args {imageIndex: 1} cho một yêu cầu vẽ e-magazine mới). Nếu imageIndex
     // vẫn có quyền quyết định thì nó sẽ đi SỬA tấm ảnh cũ trong hội thoại và
     // người dùng nhận về ảnh lạ mà không có gì báo sai.
-    await run(withImage("m3-0"), { mode: "ve_moi", prompt: "vẽ con mèo", imageIndex: 1 });
+    await run(withImage("m3-0"), { mode: "ve_moi", prompt: "vẽ con mèo", anhGoc: [1], kemAnhVuaVe: true });
 
     const gen = events.find((e) => e.kind === "generate");
     assert.ok(gen && gen.kind === "generate", "phải vẽ");
-    assert.equal(gen.hasRef, false, "mode quyết định, imageIndex thừa bị bỏ qua");
+    assert.equal(gen.hasRef, false, "mode quyết định, tham số ảnh thừa bị bỏ qua");
   });
 
   it("xin sửa ảnh mà hội thoại CHƯA TỪNG có ảnh -> vẫn vẽ mới, không từ chối", async () => {
     // Không ai bảo "sửa ảnh" khi chưa gửi ảnh bao giờ. Từ chối thì model loay
     // hoay sửa prompt rồi bỏ cuộc (đã dính thật: 5 lần gọi, 68k token, người
     // dùng không nhận được ảnh nào).
-    const result = await run(makeCtx(), { mode: "sua_anh_da_gui", prompt: "vẽ trang e-magazine dọc" });
+    const result = await run(makeCtx(), { mode: "dung_anh_co_san", prompt: "vẽ trang e-magazine dọc" });
 
     const gen = events.find((e) => e.kind === "generate");
     assert.ok(gen && gen.kind === "generate", "phải vẽ chứ không được từ chối");
@@ -208,13 +209,13 @@ describe("create_image - sửa ảnh có sẵn", () => {
     assert.match(result, /KHÔNG gọi send_file/);
   });
 
-  it("hội thoại CÓ ảnh nhưng imageIndex vượt quá -> báo cho model, KHÔNG đốt tiền gọi API", async () => {
+  it("hội thoại CÓ ảnh nhưng số ảnh vượt quá -> báo cho model, KHÔNG đốt tiền gọi API", async () => {
     // Khác hẳn trường hợp trên: đã có ảnh nghĩa là người dùng thật sự nhắc tới
     // một tấm ảnh, vẽ mới là làm sai ý họ
     const result = await run(withImage("m9-0"), {
-      mode: "sua_anh_da_gui",
+      mode: "dung_anh_co_san",
       prompt: "sửa ảnh thứ 5",
-      imageIndex: 5,
+      anhGoc: [5],
     });
 
     assert.equal(events.filter((e) => e.kind === "generate").length, 0);
@@ -223,10 +224,70 @@ describe("create_image - sửa ảnh có sẵn", () => {
 
   it("ảnh đã bị dọn khỏi đĩa -> báo rõ, không gọi API", async () => {
     const ctx = makeCtx([batchMsg([{ url: "u", localPath: "media/acc-img/t-img/da-bi-xoa.png" }])]);
-    const result = await run(ctx, { mode: "sua_anh_da_gui", prompt: "sửa" });
+    const result = await run(ctx, { mode: "dung_anh_co_san", prompt: "sửa" });
 
     assert.equal(events.filter((e) => e.kind === "generate").length, 0);
     assert.match(loiCuaTool(result), /không đọc được|đã bị dọn/i);
+  });
+});
+
+describe("create_image - ghép nhiều ảnh, chỉnh lại ảnh vừa vẽ", () => {
+  /** Ảnh có NỘI DUNG riêng để khẳng định đúng tấm nào đi ở vị trí nào */
+  const anhRieng = (ten: string, noiDung: string) => {
+    const rel = `media/acc-img/t-img/${ten}.png`;
+    const abs = path.join(dataDir, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, Buffer.from(noiDung));
+    return rel;
+  };
+  const b64 = (noiDung: string) => Buffer.from(noiDung).toString("base64");
+  /** Hai tin, mỗi tin một ảnh: "mau" gửi trước, "nguoi" gửi sau (mới nhất = 1) */
+  const haiAnh = () => {
+    const cu = { ...batchMsg([{ url: "u", localPath: anhRieng("mau", "ANH-MAU") }]), msgId: "mA" };
+    const moi = { ...batchMsg([{ url: "u", localPath: anhRieng("nguoi", "ANH-NGUOI") }]), msgId: "mB" };
+    return makeCtx([cu, moi]);
+  };
+  const lanVe = () => events.filter((e): e is Extract<Event, { kind: "generate" }> => e.kind === "generate");
+
+  it("gửi kèm nhiều ảnh ĐÚNG thứ tự model chọn - thứ tự đó là ảnh 1, ảnh 2 trong prompt", async () => {
+    await run(haiAnh(), { mode: "dung_anh_co_san", prompt: "ghép người ở ảnh 2 vào khung ảnh 1", anhGoc: [2, 1] });
+    assert.deepEqual(lanVe()[0]!.refs, [b64("ANH-MAU"), b64("ANH-NGUOI")]);
+  });
+
+  it("số trùng chỉ gửi một lần", async () => {
+    await run(haiAnh(), { mode: "dung_anh_co_san", prompt: "x", anhGoc: [1, 1] });
+    assert.deepEqual(lanVe()[0]!.refs, [b64("ANH-NGUOI")]);
+  });
+
+  it("ảnh bot vừa vẽ được LƯU, lần sau kemAnhVuaVe gửi đúng tấm đó làm ảnh 1, rồi tới ảnh mẫu", async () => {
+    const lichSu = await import("../../conversation/history-store.js");
+    const ctx = {
+      ...haiAnh(),
+      ghiNhanDaGui: (note: string, anh?: string[]) =>
+        void lichSu.appendMessage("acc-img", "t-img", { role: "assistant", content: note, ...(anh ? { images: anh } : {}) }),
+    } as ToolContext;
+    await run(ctx, { mode: "ve_moi", prompt: "vẽ thiệp" });
+    await run(ctx, { mode: "dung_anh_co_san", prompt: "chỉnh ảnh 1 theo dáng ảnh 2", kemAnhVuaVe: true, anhGoc: [2] });
+
+    assert.deepEqual(lanVe()[1]!.refs, [JPEG_BYTES.toString("base64"), b64("ANH-MAU")]);
+  });
+
+  it("ảnh bot vẽ KHÔNG làm lệch số thứ tự ảnh người dùng (model không thấy nó trong lịch sử)", async () => {
+    // Đúng thứ tự thật: người dùng gửi ảnh, bot vẽ (dòng MỚI hơn), rồi lượt này chỉ có chữ
+    const lichSu = await import("../../conversation/history-store.js");
+    lichSu.appendMessage("acc-img", "t-lech", { role: "user", content: "ảnh nè", images: [anhRieng("goc-lech", "ANH-GOC")] });
+    lichSu.appendMessage("acc-img", "t-lech", { role: "assistant", content: "[đã gửi ảnh]", images: [anhRieng("bot-1", "ANH-BOT")] });
+    await run(makeCtx([{ ...batchMsg([]), threadId: "t-lech" }]), { mode: "dung_anh_co_san", prompt: "sửa", anhGoc: [1] });
+    assert.deepEqual(lanVe()[0]!.refs, [b64("ANH-GOC")]);
+  });
+
+  it("xin chỉnh lại ảnh vừa vẽ mà không còn tấm nào -> nói rõ, KHÔNG gọi API", async () => {
+    const lichSu = await import("../../conversation/history-store.js");
+    lichSu.appendMessage("acc-img", "t-khac", { role: "user", content: "hi" });
+    const ctx = makeCtx([{ ...batchMsg([]), threadId: "t-khac" }]);
+    const result = await run(ctx, { mode: "dung_anh_co_san", prompt: "chỉnh lại", kemAnhVuaVe: true });
+    assert.equal(lanVe().length, 0);
+    assert.match(loiCuaTool(result), /Không còn ảnh bạn vẽ/);
   });
 });
 
@@ -243,25 +304,24 @@ describe("create_image - schema đầu vào (đi qua inputSchema thật, không 
   it("mode lạ bị chặn, chỉ nhận đúng 2 giá trị", () => {
     assert.equal(parse({ mode: "edit", prompt: "x" }).success, false);
     assert.equal(parse({ mode: "ve_moi", prompt: "x" }).success, true);
-    assert.equal(parse({ mode: "sua_anh_da_gui", prompt: "x" }).success, true);
+    assert.equal(parse({ mode: "dung_anh_co_san", prompt: "x" }).success, true);
   });
 
-  it("bỏ trống imageIndex ra đúng undefined, KHÔNG phải NaN", () => {
-    // NaN thì mọi phép so với undefined đều sai và tool đi nhầm nhánh
+  it("bỏ trống anhGoc ra đúng undefined", () => {
     const parsed = parse({ mode: "ve_moi", prompt: "vẽ con mèo" });
     assert.equal(parsed.success, true);
-    assert.equal(parsed.data.imageIndex, undefined);
-    assert.equal(Number.isNaN(parsed.data.imageIndex), false);
+    assert.equal(parsed.data.anhGoc, undefined);
   });
 
   it("prompt rỗng bị chặn ngay ở schema", () => {
     assert.equal(parse({ mode: "ve_moi", prompt: "" }).success, false);
   });
 
-  it("imageIndex dạng chuỗi số vẫn nhận (model hay trả chuỗi)", () => {
-    const parsed = parse({ mode: "sua_anh_da_gui", prompt: "sửa", imageIndex: "2" });
+  it("anhGoc dạng chuỗi số vẫn nhận (model hay trả chuỗi), quá 5 ảnh bị chặn", () => {
+    const parsed = parse({ mode: "dung_anh_co_san", prompt: "sửa", anhGoc: ["2", "1"] });
     assert.equal(parsed.success, true);
-    assert.equal(parsed.data.imageIndex, 2);
+    assert.deepEqual(parsed.data.anhGoc, [2, 1]);
+    assert.equal(parse({ mode: "dung_anh_co_san", prompt: "x", anhGoc: [1, 2, 3, 4, 5, 6] }).success, false);
   });
 });
 

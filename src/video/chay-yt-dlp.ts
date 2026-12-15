@@ -27,6 +27,8 @@
 
 import { execFile } from "node:child_process";
 
+import { chayLayStdoutNhiPhan, type LenhDaDung } from "./chay-lay-stdout-nhi-phan.js";
+
 import { env } from "../config/env.js";
 
 /** Trần chữ đọc từ stdout - JSON của yt-dlp có thể vài trăm KB với video nhiều format */
@@ -130,7 +132,8 @@ export type TuyChonChay = {
    *
    * Dùng cho `-o -` (yt-dlp xuất thẳng video ra stdout). Ép về chuỗi là hỏng
    * dữ liệu nhị phân - mỗi byte không hợp lệ trong UTF-8 biến thành ký tự thay
-   * thế và file không mở được nữa.
+   * thế và file không mở được nữa. Đi `chayLayStdoutNhiPhan` (ghi thẳng vào vùng
+   * cấp sẵn bằng `tranStdout`) chứ không `execFile`: gom mảnh rồi nối là đỉnh RAM gấp đôi video.
    */
   nhiPhan?: boolean;
   /** Trần buffer stdout. Mặc định đủ cho JSON metadata, tải video cần rộng hơn nhiều. */
@@ -194,15 +197,28 @@ export function tuyChonExec(
   tranMs: number,
   env: NodeJS.ProcessEnv,
   tuyChon: TuyChonChay,
-): { timeout: number; maxBuffer: number; env: NodeJS.ProcessEnv; windowsHide: true; encoding?: "buffer" } {
-  return {
-    timeout: tranMs,
-    maxBuffer: tuyChon.tranStdout ?? TRAN_STDOUT,
-    env,
-    windowsHide: true,
-    // stderr vẫn phải đọc thành chữ để nhận diện lỗi - chuyển đổi ở chỗ nhận.
-    ...(tuyChon.nhiPhan ? { encoding: "buffer" as const } : {}),
-  };
+): { timeout: number; maxBuffer: number; env: NodeJS.ProcessEnv; windowsHide: true } {
+  return { timeout: tranMs, maxBuffer: tuyChon.tranStdout ?? TRAN_STDOUT, env, windowsHide: true };
+}
+
+/** Câu lỗi từ stderr: dòng `ERROR:` của yt-dlp, không có thì câu dự phòng */
+const doanLoi = (stderr: string, duPhong: string) =>
+  ((stderr || "").split("\n").find((d) => d.startsWith("ERROR:")) ?? duPhong).slice(0, 300);
+
+/** Đường tải video (`-o -`): stdout nhị phân ghi thẳng vào vùng cấp sẵn, không qua `execFile` */
+async function chayNhiPhan(lenh: LenhDaDung, tranMs: number, tranByte: number): Promise<KetQuaChayYtDlp> {
+  const kq = await chayLayStdoutNhiPhan(lenh, tranMs, tranByte);
+  if (kq.ok) return { ok: true, stdout: "", stdoutNhiPhan: kq.byte };
+  if (kq.lyDo === "het-gio" || kq.lyDo === "qua-tran") {
+    return { ok: false, loi: kq.lyDo === "het-gio" ? `yt-dlp quá ${tranMs}ms, đã dừng` : "yt-dlp in ra quá nhiều, đã dừng" };
+  }
+  if (kq.lyDo === "khong-chay-duoc") {
+    if (laLoiThieuCongCu(kq.loi, kq.stderr)) return { ok: false, loi: LOI_THIEU_YTDLP, loiCauHinh: true };
+    return { ok: false, loi: kq.loi.message.slice(0, 300) };
+  }
+  // Thoát mã khác 0: ca Docker thiếu module là mã 1 kèm `No module named yt_dlp`
+  if (laLoiThieuCongCu({ name: "Error", message: "" }, kq.stderr)) return { ok: false, loi: LOI_THIEU_YTDLP, loiCauHinh: true };
+  return { ok: false, loi: doanLoi(kq.stderr, `yt-dlp thoát mã ${kq.ma ?? kq.tinHieu}`) };
 }
 
 export function chayYtDlp(
@@ -211,13 +227,14 @@ export function chayYtDlp(
   tuyChon: TuyChonChay = {},
 ): Promise<KetQuaChayYtDlp> {
   const lenh = dungLoiGoi(doiSo);
+  if (tuyChon.nhiPhan) return chayNhiPhan(lenh, tranMs, tuyChon.tranStdout ?? TRAN_STDOUT);
   return new Promise((resolve) => {
     execFile(
       lenh.file,
       lenh.doiSo,
       tuyChonExec(tranMs, lenh.env, tuyChon),
       (err, stdoutTho, stderrTho) => {
-        const stdout = tuyChon.nhiPhan ? "" : String(stdoutTho);
+        const stdout = String(stdoutTho);
         const stderr = String(stderrTho);
         if (err) {
           if (laLoiThieuCongCu(err as NodeJS.ErrnoException, stderr || "")) {
@@ -239,15 +256,10 @@ export function chayYtDlp(
             });
             return;
           }
-          const doanLoi = (stderr || "").split("\n").find((d) => d.startsWith("ERROR:")) ?? err.message;
-          resolve({ ok: false, loi: doanLoi.slice(0, 300) });
+          resolve({ ok: false, loi: doanLoi(stderr, err.message) });
           return;
         }
-        resolve({
-          ok: true,
-          stdout,
-          stdoutNhiPhan: tuyChon.nhiPhan ? Buffer.from(stdoutTho as unknown as Buffer) : undefined,
-        });
+        resolve({ ok: true, stdout });
       },
     );
   });

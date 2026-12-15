@@ -38,7 +38,7 @@ export function forLog(value: unknown, max: number): string {
  * ký tự nên `imageIndex` đứng sau bị nuốt sạch - chẩn đoán phải suy luận ngược
  * từ câu lỗi thay vì đọc thẳng.
  */
-const SHORT_FIELDS = ["mode", "imageIndex", "transparentBackground", "fileName"];
+const SHORT_FIELDS = ["mode", "anhGoc", "kemAnhVuaVe", "transparentBackground", "fileName"];
 
 function shortArgsOf(input: unknown): Record<string, unknown> | undefined {
   if (!input || typeof input !== "object") return undefined;

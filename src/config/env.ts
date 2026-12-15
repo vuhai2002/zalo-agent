@@ -178,7 +178,9 @@ const envSchema = z.object({
   // Trần THỜI LƯỢNG chặn được TRƯỚC khi tải một byte nào: cả hai nguồn đều trả
   // `duration` ở bước metadata, tốn đúng một request. Đó là lý do chặn theo
   // thời lượng chứ không chỉ theo dung lượng.
-  VIDEO_MAX_DURATION_MINUTES: z.coerce.number().int().min(1).max(300).default(30),
+  // 45 = trần chép lời mỗi tệp (TRANSCRIBE_MAX_MINUTES_PER_FILE): video tải được thì
+  // cũng nghe được. RAM không đổi theo mức này - VIDEO_MAX_SIZE_MB vẫn chặn byte.
+  VIDEO_MAX_DURATION_MINUTES: z.coerce.number().int().min(1).max(300).default(45),
   // Lưới đỡ thứ hai: video ngắn mà bitrate cao vẫn nặng. Nguồn không phải lúc
   // nào cũng trả kích thước, nên trần này chỉ chặn được khi biết - không thay
   // thế được trần thời lượng.
@@ -190,7 +192,7 @@ const envSchema = z.object({
   // RAM bất kể cỡ video, CỘNG cỡ video vì byte nằm trong RAM chứ không ghi đĩa
   // (V3.22). Mặc định 1 -> ~175 MB đỉnh với trần dung lượng 100 MB. Nâng lên
   // thì nhân thẳng: `song song x (cỡ video + 75 MB)`, và `kiemRamVideo` chặn
-  // nếu vượt 25% RAM máy chủ.
+  // nếu vượt phần RAM container còn lại sau nền bot và trần RSS đọc tài liệu.
   VIDEO_MAX_CONCURRENT: z.coerce.number().int().min(1).max(8).default(1),
   // Số lần thử MỖI nguồn. Đo: 4 lần -> 5/6 phiên thành công với yt-dlp trên
   // TikTok (nguồn hay bị trang thử thách chống bot).
@@ -437,7 +439,10 @@ const envSchema = z.object({
   // tải mới mỗi người mỗi giờ
   ATTACHMENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(30).default(7),
   ATTACHMENT_CACHE_IDLE_HOURS: z.coerce.number().int().min(1).max(168).default(24),
-  ATTACHMENT_MAX_MB: z.coerce.number().int().min(1).max(25).default(20),
+  // 40 MB: đo trên image prod với PDF scan 300 dpi, tiến trình render OCR lên 301 MB
+  // ở tệp 43 MB (trần RSS mặc định 320). Mỗi MB tệp thêm ~2,4 MB RSS nên trần trên
+  // 60 kèm luật chéo với EXTRACT_MAX_RSS_MB (runtime-tuning-settings.ts).
+  ATTACHMENT_MAX_MB: z.coerce.number().int().min(1).max(60).default(40),
   ATTACHMENT_OFFICE_MAX_MB: z.coerce.number().int().min(1).max(25).default(10),
   ATTACHMENT_MAX_FILES_PER_HOUR: z.coerce.number().int().min(1).max(200).default(30),
   // Số ký tự nội dung tệp trả cho model mỗi lần gọi doc_file (đọc tiếp bằng tuKyTu)

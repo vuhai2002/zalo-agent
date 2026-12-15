@@ -9,7 +9,8 @@ type Lenh =
   | { lenh: "lap-vo-han" }
   | { lenh: "cap-phat-ngoai-heap"; mb: number }
   | { lenh: "nem-loi"; ma: string }
-  | { lenh: "thoat-im" };
+  | { lenh: "thoat-im" }
+  | { lenh: "co-gc" };
 
 class LoiCoMa extends Error {
   constructor(
@@ -44,5 +45,7 @@ phucVuTienTrinhCon<Lenh, unknown>(async (d) => {
       throw new LoiCoMa(d.ma, "lỗi do chính con báo");
     case "thoat-im":
       process.exit(0);
+    case "co-gc":
+      return typeof (globalThis as { gc?: unknown }).gc === "function";
   }
 });

@@ -200,17 +200,10 @@ describe("stdout NHỊ PHÂN cho đường yt-dlp tự tải", () => {
     assert.ok(lenh.doiSo.indexOf("--ignore-config") < lenh.doiSo.indexOf("-o"));
   });
 
-  it("BẬT `encoding: buffer` khi lấy stdout nhị phân", () => {
-    // Thiếu cờ này thì Node ép byte về chuỗi UTF-8 và file nhận được không mở
-    // được - hỏng CÂM, vì mọi thứ khác vẫn chạy bình thường.
-    const tc = mod.tuyChonExec(1000, {}, { nhiPhan: true, tranStdout: 50 });
-    assert.equal(tc.encoding, "buffer");
-    assert.equal(tc.maxBuffer, 50, "tải video cần trần buffer rộng hơn mặc định");
-  });
-
-  it("KHÔNG bật khi đọc metadata - JSON thì đọc thành chữ mới dùng được", () => {
+  it("đường metadata đọc stdout thành CHỮ, có trần buffer", () => {
+    // Đường tải video (nhị phân) không đi `execFile` nữa mà qua `chayLayStdoutNhiPhan`
     const tc = mod.tuyChonExec(1000, {}, {});
-    assert.equal(tc.encoding, undefined);
+    assert.equal((tc as { encoding?: string }).encoding, undefined);
     assert.ok(tc.maxBuffer > 0, "vẫn phải có trần buffer");
   });
 

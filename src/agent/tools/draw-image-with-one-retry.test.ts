@@ -66,7 +66,7 @@ describe("veVoiMotLanThuLai", () => {
   it("giữ NGUYÊN tham số ở lần vẽ lại - đổi prompt là vẽ một tấm khác", async () => {
     const thamSoDayDu: GenerateImageParams = {
       prompt: "poster tiếng Việt",
-      refImage: { base64: "AAAA", mediaType: "image/png" },
+      refImages: [{ base64: "AAAA", mediaType: "image/png" }],
       transparentBackground: true,
     };
     const { generate, lanGoi } = providerTheoKichBan([new LoiVeHutAnh("hụt")]);

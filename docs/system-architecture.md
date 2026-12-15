@@ -320,6 +320,20 @@ cache chữ là bắt buộc: không có nó thì mỗi câu hỏi tiếp lại 
   sách lệnh vẽ là giải mã mọi ảnh (300 trang: 49 giây). Trang trắng thật thì model
   trả "[trang trống]". Render trong tiến trình con riêng (canvas không chạy trong
   worker thread).
+- **Ảnh quá cỡ (> 16 MP, scan từ ~410 dpi) thu nhỏ TRƯỚC khi pdf.js vẽ**
+  (`attachments/thu-nho-anh-qua-co-trong-pdf.ts`): pdf.js giải mã ảnh bằng JS ở cỡ gốc
+  rồi chép thêm canvas RGBA cỡ gốc - đo trên image prod, một trang 600 dpi màu/xám/1 bit
+  lên 524/530/425 MB, vượt trần RSS 320 MB. Bước dò rẻ trên byte thô (`/Width x /Height`)
+  quyết định có mở `pdf-lib` không; có thì chép trang sang PDF một trang, thay ảnh quá
+  cỡ bằng JPEG cạnh dài 2048 rồi để pdf.js vẽ bản đó (pdf.js vẫn lo xoay/ma trận/chữ
+  vector). Giải mã: JPEG qua Skia hai bước (lấy mẫu 1/2 không làm mượt, gỡ `src` ngay -
+  Skia giữ bản giải mã tới lúc đó, GC không thu), Flate 8 bit giải nén THEO LUỒNG cộng
+  dồn từng hàng, ảnh 1 bit (CCITT/JBIG2/Flate) để pdf.js `getOperatorList` giải mã ra
+  1 bit đóng gói (4 MB/trang 600 dpi) rồi tự thu nhỏ. Sau sửa: 248/167/149 MB; tệp 40 MB
+  tám trang màu 600 dpi 285 MB; 300 dpi không đổi (305 MB / 43 MB). Tiến trình con chạy
+  `--expose-gc` để thu bản chép IPC trước khi cấp RAM cho ảnh. Ngoài phạm vi: ảnh
+  JPEG2000/bảng màu/CMYK thô/có `/Decode` quá cỡ, ảnh trong luồng nội dung (inline) -
+  vẫn đi pdf.js như cũ.
 - **`.doc` qua `word-extractor` CHỈ sau bộ kiểm CFB** (`attachments/kiem-cau-truc-cfb.ts`):
   thư viện tin mọi con số trong tệp.
 - **Đọc tệp xong thì tạm tắt tool ghi bền / tác động ngoài tới hết lượt**
@@ -387,7 +401,7 @@ Router: POST <base>/audio/transcriptions, model cx/transcribe, 2 suất cả má
   "Transcription capacity reached"); tệp 45 phút giữ trọn một suất là tin thoại của
   người khác chờ cả phút. 503/429 chờ rồi thử lại tối đa 6 lần; 5xx thử thêm 1 lần.
 - **Video nặng tải trong hàng đợi tải video, chỉ tới khi CẮT xong**: chung trần dung
-  lượng + song song với `tai_video` nên phép tính RAM `kiemRamVideo` vẫn đúng; đoạn ra là
+  lượng + song song với `tai_video` nên phép tính RAM `kiemRamVideo` (ngân sách theo trần container, xem `ramDuocDungMb`) vẫn đúng; đoạn ra là
   bản chép riêng phần tiếng nên buffer gốc thả được trước khi chép (vài phút).
 - **Link Facebook/Instagram lấy LUỒNG TIẾNG** (`CHON_FORMAT_AM_THANH`, m4a) - nhẹ hơn
   video 10-20 lần. **TikTok thì KHÔNG**: format `audio` của TikTok trong yt-dlp là

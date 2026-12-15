@@ -1025,9 +1025,9 @@ const TUNING_BY_KEY = {
     kind: "number",
     group: "attachments",
     label: "Dung lượng tệp tối đa",
-    hint: "Tệp lớn hơn bị từ chối, bot báo rõ con số.",
+    hint: "Tệp lớn hơn bị từ chối, bot báo rõ con số. Tệp PDF quét được giữ trong bộ nhớ khi đọc: mỗi MB tệp cần thêm khoảng 2,5 MB cho tiến trình đọc tài liệu, nên nâng quá 40 MB thì phải nâng cả trần bộ nhớ tiến trình đọc tài liệu.",
     min: 1,
-    max: 25,
+    max: 60,
     unit: "MB",
   },
   ATTACHMENT_OFFICE_MAX_MB: {

@@ -1,7 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { isImageGenConfigured } from "../../config/runtime-image-settings.js";
-import { loadStoredImage } from "../../conversation/media-store.js";
+import { luuAnhBotVe } from "../../conversation/luu-anh-bot-ve.js";
 import { generateImage } from "../../images/image-generation-client.js";
 import { checkImageRateLimit } from "../../images/image-rate-limit.js";
 import { enqueueSend } from "../../middleware/rate-limiter.js";
@@ -9,7 +9,7 @@ import { createLogger } from "../../shared/logger.js";
 import { withNamedTempFile } from "../../shared/temp-file-store.js";
 import { CREATE_IMAGE_DESCRIPTION } from "./create-image-tool-description.js";
 import { veVoiMotLanThuLai } from "./draw-image-with-one-retry.js";
-import { collectRecentImagePaths } from "./chon-anh-cua-luot.js";
+import { chonAnhGuiKem } from "./chon-anh-gui-kem-de-ve.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
 import { guiFileKemCaption } from "./send-attachment-with-caption.js";
 import { ghiChuDaGuiAnh, ghiChuDaGuiChu } from "./sent-by-tool-note.js";
@@ -53,30 +53,47 @@ const TIN_THU_LAI = "Lần vẽ đầu chưa ra ảnh, mình vẽ lại lần n�
  */
 const MAX_PROMPT_CHARS = 4000;
 
+/**
+ * Trần số ảnh gửi kèm một lần vẽ. Ca thật nhiều nhất: thư mời cũ làm mẫu + 3 ảnh cần ghép vào = 4.
+ * Ảnh trong kho đã chuẩn hóa về cạnh dài 1536 px nên mỗi tấm chỉ vài trăm KB.
+ */
+const MAX_ANH_GUI_KEM = 5;
+
 export function createImageTool(ctx: ToolContext, generate = generateImage) {
   const api = apiCaNhan(ctx);
   return tool({
     description: CREATE_IMAGE_DESCRIPTION,
     inputSchema: z.object({
       mode: z
-        .enum(["ve_moi", "sua_anh_da_gui"])
+        .enum(["ve_moi", "dung_anh_co_san"])
         .describe(
-          'BẮT BUỘC chọn. "ve_moi" = vẽ ảnh hoàn toàn mới từ mô tả (dùng cho hầu hết yêu cầu: poster, banner, ' +
-            'e-magazine, minh họa). "sua_anh_da_gui" = CHỈ khi người dùng đã gửi ảnh trong hội thoại và nhờ sửa ' +
-            "chính tấm đó (đổi màu, xóa vật thể, đổi phong cách)",
+          'BẮT BUỘC chọn. "ve_moi" = vẽ ảnh hoàn toàn mới chỉ từ mô tả (poster, banner, e-magazine, minh họa). ' +
+            '"dung_anh_co_san" = CHỈ khi phải gửi kèm ảnh có sẵn trong hội thoại cho model vẽ: sửa ảnh người dùng ' +
+            "gửi, ghép nhiều ảnh, làm theo ảnh mẫu, hoặc chỉnh lại ảnh bạn vừa vẽ",
         ),
       prompt: z
         .string()
         .min(1)
         .max(MAX_PROMPT_CHARS)
-        .describe("Mô tả chi tiết ảnh cần vẽ, hoặc thay đổi cần thực hiện nếu đang sửa ảnh"),
-      imageIndex: z.coerce
-        .number()
-        .int()
-        .min(1)
+        .describe(
+          "Mô tả ảnh cần vẽ hoặc thay đổi cần làm. Có gửi kèm ảnh thì gọi chúng là ảnh 1, ảnh 2... theo ĐÚNG thứ tự " +
+            "gửi kèm và nói rõ vai trò từng ảnh (ảnh nào là nền/mẫu, lấy gì từ ảnh nào)",
+        ),
+      anhGoc: z
+        .array(z.coerce.number().int().min(1))
+        .max(MAX_ANH_GUI_KEM)
         .optional()
         .describe(
-          'Chỉ có tác dụng khi mode = "sua_anh_da_gui": sửa ảnh thứ mấy tính từ mới nhất. Bỏ trống = ảnh mới nhất',
+          'Chỉ dùng khi mode = "dung_anh_co_san": các ảnh người dùng đã gửi cần kèm theo, đánh số từ ảnh MỚI NHẤT ' +
+            "(1 = mới nhất, 2 = ngay trước đó...). Thứ tự trong mảng là thứ tự ảnh 1, ảnh 2... trong prompt. " +
+            "Bỏ trống = chỉ ảnh mới nhất",
+        ),
+      kemAnhVuaVe: z
+        .boolean()
+        .optional()
+        .describe(
+          'Chỉ dùng khi mode = "dung_anh_co_san": true = kèm ảnh bạn vẽ gần nhất làm ảnh 1 (đứng trước các ảnh ' +
+            "trong anhGoc) - khi người dùng nhờ chỉnh lại ảnh bạn đã vẽ",
         ),
       transparentBackground: z
         .boolean()
@@ -84,7 +101,7 @@ export function createImageTool(ctx: ToolContext, generate = generateImage) {
         .describe("Cần nền trong suốt (logo, sticker, icon để ghép lên nền khác)"),
       caption: z.string().optional().describe("Lời nhắn gửi kèm ảnh"),
     }),
-    execute: async ({ mode, prompt, imageIndex, transparentBackground, caption }) => {
+    execute: async ({ mode, prompt, anhGoc, kemAnhVuaVe, transparentBackground, caption }) => {
       const threadKey = `${ctx.account.id}:${ctx.message.threadId}`;
 
       if (!isImageGenConfigured()) {
@@ -95,40 +112,16 @@ export function createImageTool(ctx: ToolContext, generate = generateImage) {
 
       // Nạp ảnh gốc TRƯỚC khi tính vào trần: xin sửa ảnh không tồn tại thì
       // không có gì được vẽ, không có lý do gì trừ suất của người dùng
-      let refImage: { base64: string; mediaType: string } | undefined;
-      // CHỈ `mode` được quyền quyết định, không phải sự có mặt của imageIndex.
-      // Model có thói quen điền đủ mọi tham số (bắt được trên Zalo thật:
-      // args {imageIndex: 1} cho một yêu cầu vẽ e-magazine MỚI). Để imageIndex
-      // tự quyết thì nó sẽ đi sửa tấm ảnh cũ trong hội thoại và người dùng nhận
-      // về ảnh lạ mà không có gì báo sai.
-      if (mode === "sua_anh_da_gui") {
-        const wantedIndex = imageIndex ?? 1;
-        const paths = collectRecentImagePaths(ctx);
-
-        // Hội thoại CHƯA TỪNG có ảnh -> "sửa ảnh" là ý định bất khả thi (không
-        // ai bảo sửa ảnh khi chưa gửi ảnh bao giờ), chắc chắn model chọn nhầm
-        // mode. Vẽ mới là việc duy nhất hợp lý. Từ chối thì model loay hoay
-        // viết lại prompt rồi bỏ cuộc - đã dính thật: 5 lần gọi, 68k token,
-        // người dùng không nhận được gì.
-        //
-        // Khác hẳn 2 nhánh dưới: ở đó hội thoại CÓ ảnh nên người dùng thật sự
-        // đang nhắc tới một tấm ảnh - vẽ mới là làm sai ý họ, phải nói thật.
-        if (paths.length > 0) {
-          const relPath = paths[wantedIndex - 1];
-          if (!relPath) {
-            return ketQuaLoi(
-              `Hội thoại chỉ còn ${paths.length} ảnh gần đây - imageIndex ${wantedIndex} vượt quá. Dùng imageIndex từ 1 đến ${paths.length}, hoặc đổi mode sang "ve_moi".`,
-            );
-          }
-          const loaded = loadStoredImage(relPath);
-          if (!loaded) {
-            return ketQuaLoi(
-              "Ảnh này đã bị dọn khỏi bộ nhớ (quá hạn lưu trữ) nên không đọc được để sửa. Nhờ người dùng gửi lại ảnh.",
-            );
-          }
-          refImage = loaded;
-        }
+      // CHỈ `mode` được quyền quyết định, không phải sự có mặt của anhGoc. Model có thói quen điền đủ
+      // mọi tham số (bắt được trên Zalo thật: args {imageIndex: 1} cho một yêu cầu vẽ e-magazine MỚI).
+      // Để anhGoc tự quyết thì nó sẽ gửi kèm tấm ảnh cũ trong hội thoại và người dùng nhận về ảnh lạ.
+      let refImages: { base64: string; mediaType: string }[] = [];
+      if (mode === "dung_anh_co_san") {
+        const chon = chonAnhGuiKem(ctx, { anhGoc, kemAnhVuaVe });
+        if (!chon.ok) return ketQuaLoi(chon.loi);
+        refImages = chon.anh;
       }
+      const coAnhKem = refImages.length > 0;
 
       const rate = checkImageRateLimit(threadKey);
       if (!rate.ok) return ketQuaLoi(rate.reason);
@@ -139,7 +132,7 @@ export function createImageTool(ctx: ToolContext, generate = generateImage) {
           {
             // "1-3 phút" chứ không phải "1 phút": đo thật 60 giây cho ảnh
             // thường, 135 giây cho trang nhiều chữ. Hứa 1 phút là hứa hụt.
-            msg: refImage
+            msg: coAnhKem
               ? "Đang sửa ảnh, đợi 1-3 phút nhé..."
               : "Đang vẽ ảnh, đợi 1-3 phút nhé...",
           },
@@ -150,7 +143,7 @@ export function createImageTool(ctx: ToolContext, generate = generateImage) {
         .then(() => {
           // Câu báo trước cũng là tin THẬT người ta đọc được - vào history như
           // mọi tin khác, không thì dashboard hiện ảnh mà thiếu câu dẫn.
-          ctx.ghiNhanDaGui?.(ghiChuDaGuiChu(refImage ? "Đang sửa ảnh, đợi 1-3 phút nhé..." : "Đang vẽ ảnh, đợi 1-3 phút nhé..."));
+          ctx.ghiNhanDaGui?.(ghiChuDaGuiChu(coAnhKem ? "Đang sửa ảnh, đợi 1-3 phút nhé..." : "Đang vẽ ảnh, đợi 1-3 phút nhé..."));
         })
         .catch(() => {
           // Báo trước hỏng không được làm chết cả lượt vẽ
@@ -159,7 +152,7 @@ export function createImageTool(ctx: ToolContext, generate = generateImage) {
       try {
         const image = await veVoiMotLanThuLai(
           (p) => generate(p),
-          { prompt, refImage, transparentBackground },
+          { prompt, refImages, transparentBackground },
           async () => {
             // KHÔNG trừ thêm suất: `checkImageRateLimit` đã chạy ở trên và lần
             // hụt vừa rồi đã tiêu mất một suất rồi. Bắt trả giá hai suất cho
@@ -181,9 +174,11 @@ export function createImageTool(ctx: ToolContext, generate = generateImage) {
             caption,
           ),
         );
-        ctx.ghiNhanDaGui?.(ghiChuDaGuiAnh(1, caption));
+        // Lưu tấm vừa vẽ vào kho ảnh của cuộc chat: lượt sau "chỉnh lại" gửi được đúng tấm này
+        const daLuu = luuAnhBotVe(ctx.account.id, ctx.message.threadId, image.data, image.ext);
+        ctx.ghiNhanDaGui?.(ghiChuDaGuiAnh(1, caption), daLuu ? [daLuu] : undefined);
         log.info(
-          { accountId: ctx.account.id, threadId: ctx.message.threadId, kb: Math.round(image.data.length / 1024), sua: Boolean(refImage) },
+          { accountId: ctx.account.id, threadId: ctx.message.threadId, kb: Math.round(image.data.length / 1024), anhKem: refImages.length },
           "Đã gửi ảnh tự vẽ",
         );
         return `${DELIVERED_NOTE} (${Math.round(image.data.length / 1024)} KB)`;

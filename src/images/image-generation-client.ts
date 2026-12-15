@@ -19,6 +19,7 @@ import { getTuning } from "../config/runtime-tuning-settings.js";
  *    1024x1536 rồi 1536x1024. Muốn dọc/ngang phải nói trong prompt.
  * 3. Ảnh gốc nằm ở trường `image` (không phải `ref_image`), dạng data URI. Sai
  *    tên trường thì provider bỏ qua âm thầm - vẫn ra ảnh nhưng là ảnh vẽ mới.
+ *    Nhiều ảnh (ghép, theo mẫu) đi mảng `images`.
  *
  * Vẫn đọc được JSON thường và bytes thô: chỉ provider codex mới stream, endpoint
  * khác nhận header Accept rồi trả JSON như cũ.
@@ -28,8 +29,11 @@ import { getTuning } from "../config/runtime-tuning-settings.js";
 
 export type GenerateImageParams = {
   prompt: string;
-  /** Ảnh gốc để sửa, lấy từ media-store (loadStoredImage) */
-  refImage?: { base64: string; mediaType: string };
+  /**
+   * Ảnh gửi kèm (sửa, ghép, theo mẫu), lấy từ media-store (loadStoredImage). THỨ TỰ có nghĩa: router
+   * gắn nhãn image1, image2... theo đúng thứ tự này và prompt nhắc "ảnh 1, ảnh 2" theo đó.
+   */
+  refImages?: { base64: string; mediaType: string }[];
   /** Cần nền trong suốt (logo, sticker) - ép sang PNG vì JPEG không có alpha */
   transparentBackground?: boolean;
 };
@@ -91,8 +95,12 @@ export async function generateImage(
     quality: getTuning("IMAGE_GEN_QUALITY"),
   };
   if (params.transparentBackground) body.background = "transparent";
-  if (params.refImage) {
-    body.image = `data:${params.refImage.mediaType};base64,${params.refImage.base64}`;
+  const refs = (params.refImages ?? []).map((r) => `data:${r.mediaType};base64,${r.base64}`);
+  if (refs.length > 0) {
+    // MỘT ảnh vẫn đi trường `image` (đường đã đo chạy thật); nhiều ảnh đi mảng `images` - router
+    // (9Router `collectImageRefs`) gộp cả hai, gắn nhãn image1, image2... theo thứ tự mảng
+    if (refs.length === 1) body.image = refs[0];
+    else body.images = refs;
     // Đọc kỹ ảnh gốc thì mới giữ đúng chi tiết khi sửa
     body.image_detail = "high";
   }

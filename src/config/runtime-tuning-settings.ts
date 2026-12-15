@@ -109,28 +109,57 @@ export function listTuning(): {
 const RAM_MOI_LUOT_YTDLP_MB = 75;
 
 /**
- * Phần RAM máy chủ được phép dành cho video lúc cao điểm. Chừa phần còn lại cho
- * chính tiến trình bot, SQLite, và hệ điều hành.
+ * RAM nền của tiến trình bot khi rảnh, ĐO trên prod 2026-12-15: 189 MB (container
+ * 768 MB). Phần còn lại mới là chỗ cho video và tiến trình đọc tài liệu.
  */
-const PHAN_RAM_CHO_VIDEO = 0.25;
+const RAM_NEN_BOT_MB = 200;
 
 /**
- * Cấu hình video này có nằm gọn trong RAM của máy chủ không.
- *
- * Nhận `ramMayMb` làm THAM SỐ chứ không tự gọi `totalmem()`: cửa nằm trong hàm
- * chạm hệ thống thì không có gì canh được nó - bài học đã trả giá ở
- * `envToiThieu`, được test rất kỹ như một hàm nhưng "nó có được DÙNG không" thì
- * không ai đo.
+ * Mảnh đọc mạng/stdout (64 KB mỗi mảnh) đã chép vào vùng cấp sẵn nhưng chờ GC
+ * thu. Khoản này CỐ ĐỊNH chứ không theo cỡ video (V8 thu khi bộ nhớ ngoài tăng
+ * ~64 MB): đo trên image prod, tải 100 MB qua stdout làm tiến trình tăng 143 MB.
  */
-export function kiemRamVideo(coMb: number, songSong: number, ramMayMb: number): string | null {
-  const dinhMb = songSong * (coMb + RAM_MOI_LUOT_YTDLP_MB);
-  const tranMb = Math.round(ramMayMb * PHAN_RAM_CHO_VIDEO);
+const RAM_CHO_GC_MB = 64;
+
+/**
+ * RAM thật sự dùng được: trần cgroup của container nếu có, không thì RAM máy.
+ *
+ * `totalmem()` trong container trả RAM CẢ VPS - prod đo được 9707 MB trong khi
+ * container chỉ được 768 MB, nên luật cũ cho đặt video tới ~2000 MB mà không
+ * báo gì. `process.constrainedMemory()` trả 0 khi không bị giới hạn (Windows)
+ * và một số khổng lồ khi cgroup không đặt trần - lấy số nhỏ hơn là đúng cả ba ca.
+ */
+export function ramDuocDungMb(tongMb: number, gioiHanMb: number): number {
+  return gioiHanMb > 0 ? Math.min(tongMb, gioiHanMb) : tongMb;
+}
+
+const ramHeThongMb = () => ramDuocDungMb(totalmem() / 1048576, (process.constrainedMemory?.() ?? 0) / 1048576);
+let docRamMb = ramHeThongMb;
+
+/** CHỈ cho test: máy chạy test có RAM khác nhau, luật RAM phải kiểm được tất định. `null` = trả về RAM thật */
+export function datNguonRamChoTest(f: (() => number) | null): void {
+  docRamMb = f ?? ramHeThongMb;
+}
+
+/**
+ * Cấu hình video này có nằm gọn trong RAM không.
+ *
+ * Byte video nằm trong RAM: đỉnh = số lượt x (cỡ video + tiến trình yt-dlp) +
+ * mảnh chờ GC. Ngân sách là phần RAM còn lại sau nền của bot và trần RSS của
+ * tiến trình đọc tài liệu (hai thứ có thể chạy CÙNG LÚC với một lượt tải video).
+ *
+ * Nhận RAM làm THAM SỐ chứ không tự gọi hệ thống: cửa nằm trong hàm chạm hệ
+ * thống thì không có gì canh được nó - bài học đã trả giá ở `envToiThieu`.
+ */
+export function kiemRamVideo(coMb: number, songSong: number, ramMayMb: number, tranRssDocTaiLieuMb: number): string | null {
+  const dinhMb = songSong * (coMb + RAM_MOI_LUOT_YTDLP_MB) + RAM_CHO_GC_MB;
+  const tranMb = Math.round(ramMayMb - RAM_NEN_BOT_MB - tranRssDocTaiLieuMb);
   if (dinhMb <= tranMb) return null;
   return (
     `Dung lượng tối đa ${coMb} MB x ${songSong} lượt cùng lúc cần tới ${dinhMb} MB bộ nhớ ` +
-    `lúc cao điểm, vượt mức an toàn ${tranMb} MB của máy chủ này ` +
-    `(${(ramMayMb / 1024).toFixed(1)} GB RAM). Video được giữ trong bộ nhớ chứ không ghi ra ` +
-    `đĩa, nên hạ một trong hai số.`
+    `lúc cao điểm, vượt phần còn trống ${Math.max(0, tranMb)} MB (máy chủ được ${Math.round(ramMayMb)} MB, ` +
+    `bot dùng sẵn ~${RAM_NEN_BOT_MB} MB, tiến trình đọc tài liệu được tới ${tranRssDocTaiLieuMb} MB). ` +
+    `Video được giữ trong bộ nhớ chứ không ghi ra đĩa, nên hạ dung lượng, số lượt, hoặc trần bộ nhớ đọc tài liệu.`
   );
 }
 
@@ -192,6 +221,19 @@ const LUAT_CHEO: { keys: TuningKey[]; check: (so: (k: TuningKey) => number) => s
       so("ATTACHMENT_CACHE_IDLE_HOURS") > so("ATTACHMENT_RETENTION_DAYS") * 24
         ? "Thời gian giữ chữ đã đọc không được dài hơn thời gian giữ tệp."
         : null,
+  },
+  {
+    // Render OCR PDF quét giữ cả tệp (bản nhận qua IPC + bản pdf.js) cộng một trang
+    // đã giải mã. Đo trên image prod, scan 300 dpi: 1 MB -> 191, 43 MB -> 301,
+    // 63 MB -> 342, 105 MB -> 428 MB RSS. Thiếu luật này thì nâng trần tệp xong,
+    // tệp to vẫn nhận nhưng chết lúc OCR vì "vượt RAM" - người dùng được bảo gửi lại vô ích.
+    keys: ["ATTACHMENT_MAX_MB", "EXTRACT_MAX_RSS_MB"],
+    check: (so) => {
+      const canRss = 200 + Math.ceil(so("ATTACHMENT_MAX_MB") * 2.5);
+      return so("EXTRACT_MAX_RSS_MB") < canRss
+        ? `Dung lượng tệp tối đa ${so("ATTACHMENT_MAX_MB")} MB cần trần bộ nhớ tiến trình đọc tài liệu ít nhất ${canRss} MB (đang ${so("EXTRACT_MAX_RSS_MB")} MB), nếu không PDF quét cỡ đó sẽ bị dừng giữa chừng khi chép chữ.`
+        : null;
+    },
   },
   {
     keys: ["ATTACHMENT_OFFICE_MAX_MB", "ATTACHMENT_MAX_MB"],
@@ -278,14 +320,16 @@ const LUAT_CHEO: { keys: TuningKey[]; check: (so: (k: TuningKey) => number) => s
     // lượt = 16 GB, và không ô nhập nào nhìn riêng rẽ thấy được điều đó - đúng
     // loại lỗi chỉ lộ ra khi NHIỀU tham số kết hợp.
     //
-    // Neo vào RAM THẬT của máy chứ không vào một con số bịa: cùng một cấu hình
-    // thì lành trên máy 16 GB và chết trên VPS 1 GB.
-    keys: ["VIDEO_MAX_SIZE_MB", "VIDEO_MAX_CONCURRENT"],
+    // Neo vào RAM THẬT chứ không vào một con số bịa: cùng một cấu hình thì lành
+    // trên máy 16 GB và chết trên VPS 1 GB. "Thật" là trần CONTAINER, không phải
+    // `totalmem()` (trả RAM cả VPS) - xem `ramDuocDungMb`.
+    keys: ["VIDEO_MAX_SIZE_MB", "VIDEO_MAX_CONCURRENT", "EXTRACT_MAX_RSS_MB"],
     check: (so) =>
       kiemRamVideo(
         so("VIDEO_MAX_SIZE_MB"),
         so("VIDEO_MAX_CONCURRENT"),
-        totalmem() / 1024 / 1024,
+        docRamMb(),
+        so("EXTRACT_MAX_RSS_MB"),
       ),
   },
 ];

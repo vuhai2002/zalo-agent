@@ -63,7 +63,7 @@ export type ToolContext = {
    * Optional vì lượt theo lịch không truyền - 5 tool này vốn đã bị loại khỏi
    * lượt đó (`runsInScheduledTurn: false`).
    */
-  ghiNhanDaGui?: (noiDung: string) => void;
+  ghiNhanDaGui?: (noiDung: string, anh?: string[]) => void;
   /**
    * Trạng thái dùng chung cho CẢ LƯỢT (một object, sống qua mọi lần thử lại):
    * `doc_file` bật `daDocTep` khi đọc được tệp, từ đó các tool ghi bền / tác

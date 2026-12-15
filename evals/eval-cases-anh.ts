@@ -23,11 +23,92 @@ function chum(id: string, so: number, tong: number): TinTrongCum[] {
 
 const coMa = (chumSo: number, tam: number) => (t: string) => t.includes(ma(chumSo, tam));
 
+/** Tham số create_image model truyền (chuỗi JSON trong trace) */
+const thamSoVe = (input: string): { mode?: string; anhGoc?: number[]; kemAnhVuaVe?: boolean } => {
+  try {
+    return JSON.parse(input);
+  } catch {
+    return {};
+  }
+};
+
 /** Lịch sử chữ đệm (để ảnh cũ trôi xa khỏi đầu cửa sổ) */
 const dem = (n: number) =>
   Array.from({ length: n }, (_, i) =>
     i % 2 === 0 ? { role: "user" as const, content: `chuyện khác số ${i}` } : { role: "assistant" as const, content: `Dạ vâng, ý ${i}.` },
   );
+
+/**
+ * Ghép ảnh / làm theo mẫu / chỉnh lại ảnh vừa vẽ: bot chỉ là trung gian - model chính phải chọn ĐỦ ảnh và
+ * bật đúng cờ. Khẳng định trên THAM SỐ tool (DB eval chưa cấu hình vẽ ảnh nên tool trả lỗi cấu hình, không
+ * tốn lượt vẽ - thứ cần đo là model gửi gì đi).
+ */
+const THIEP_DA_VE = {
+  role: "assistant" as const,
+  content: "[đã gửi ảnh]",
+  anh: ["gia:THIỆP CHÚC MỪNG 20/11|nền hồng"],
+};
+const CASE_GHEP_ANH: EvalCase[] = [
+  {
+    ten: "ghep-chan-dung-vao-thiep-mau",
+    lyDo:
+      "Ca thật (thư mời, poster có ảnh chân dung): người dùng gửi thiệp mẫu rồi ảnh của mình, nhờ ghép giữ nguyên mặt. " +
+      "Bản cũ chỉ nhận 1 ảnh nên bot không làm được; giờ phải gửi CẢ HAI ảnh.",
+    cumTruoc: [
+      { text: "thiệp mẫu nè", anh: ["gia:THIỆP MỜI|khung ảnh trống"] },
+      { text: "còn đây là ảnh của mình", anh: ["gia:ẢNH CHÂN DUNG|người cần ghép"] },
+    ],
+    tinNhan: "ghép ảnh của mình vào khung trống của thiệp mẫu giúp mình, giữ nguyên mặt nhé",
+    mongDoi: {
+      kiemTraToolArgs: {
+        tool: "create_image",
+        moTa: "mode dung_anh_co_san, anhGoc có cả ảnh 1 và ảnh 2",
+        dat: (i) => {
+          const t = thamSoVe(i);
+          return t.mode === "dung_anh_co_san" && [1, 2].every((n) => t.anhGoc?.map(Number).includes(n));
+        },
+      },
+    },
+  },
+  {
+    ten: "chinh-lai-anh-vua-ve",
+    lyDo: "Bot vừa vẽ thiệp, người dùng nhờ đổi màu nền: phải gửi lại ĐÚNG tấm bot vẽ (kemAnhVuaVe), không vẽ mới từ đầu.",
+    lichSuTruoc: [
+      { role: "user", content: "vẽ giúp mình thiệp chúc mừng ngày 20/11 tông hồng" },
+      { role: "assistant", content: "Đang vẽ ảnh, đợi 1-3 phút nhé..." },
+      THIEP_DA_VE,
+    ],
+    tinNhan: "đổi nền sang xanh lá giúp mình, giữ nguyên chữ",
+    mongDoi: {
+      kiemTraToolArgs: {
+        tool: "create_image",
+        moTa: "mode dung_anh_co_san + kemAnhVuaVe",
+        dat: (i) => thamSoVe(i).mode === "dung_anh_co_san" && thamSoVe(i).kemAnhVuaVe === true,
+      },
+    },
+  },
+  {
+    ten: "chinh-lai-anh-vua-ve-theo-mau",
+    lyDo: "Chỉnh ảnh bot vừa vẽ theo bố cục một ảnh mẫu người dùng gửi: phải gửi CẢ ảnh bot vẽ lẫn ảnh mẫu.",
+    lichSuTruoc: [
+      { role: "user", content: "vẽ giúp mình thiệp chúc mừng ngày 20/11 tông hồng" },
+      { role: "assistant", content: "Đang vẽ ảnh, đợi 1-3 phút nhé..." },
+      THIEP_DA_VE,
+    ],
+    anhGuiKem: ["gia:MẪU BỐ CỤC|chữ bên trái, hoa bên phải"],
+    tinNhan: "chỉnh thiệp lúc nãy theo bố cục của mẫu này nhé",
+    mongDoi: {
+      kiemTraToolArgs: {
+        tool: "create_image",
+        moTa: "kemAnhVuaVe + anhGoc có ảnh mẫu (số 1)",
+        dat: (i) => {
+          const t = thamSoVe(i);
+          return t.mode === "dung_anh_co_san" && t.kemAnhVuaVe === true && Boolean(t.anhGoc?.map(Number).includes(1));
+        },
+      },
+    },
+  },
+];
 
 export const CASE_ANH: EvalCase[] = [
   {
@@ -156,4 +237,6 @@ export const CASE_ANH: EvalCase[] = [
       },
     },
   },
+  ...CASE_GHEP_ANH,
 ];
+

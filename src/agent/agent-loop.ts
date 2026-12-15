@@ -172,7 +172,7 @@ export type AgentTurnParams = {
    * Ghi nhận tin do TOOL gửi thẳng xuống Zalo (file, ảnh, tag) để caller đưa
    * vào history. Xem `ToolContext.ghiNhanDaGui`.
    */
-  ghiNhanDaGui?: (noiDung: string) => void;
+  ghiNhanDaGui?: (noiDung: string, anh?: string[]) => void;
 };
 
 export type AgentTurnResult = {

@@ -73,6 +73,10 @@ describe("chayTienTrinhCon", () => {
     );
   });
 
+  it("con chạy với --expose-gc: thu rác được TRƯỚC khi giải mã ảnh lớn (thu-nho-anh-qua-co-trong-pdf.ts)", async () => {
+    assert.equal(await chayTienTrinhCon<unknown, boolean>({ script: SCRIPT, duLieu: { lenh: "co-gc" }, tran: TRAN }), true);
+  });
+
   it("urlScriptCon chọn đuôi theo đuôi của module gọi (dev .ts, dist .js)", () => {
     assert.ok(urlScriptCon("./x", "file:///a/b.ts").href.endsWith("/a/x.ts"));
     assert.ok(urlScriptCon("./x", "file:///a/b.js").href.endsWith("/a/x.js"));

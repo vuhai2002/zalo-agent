@@ -3,6 +3,7 @@ import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import net, { type LookupFunction } from "node:net";
 import zlib from "node:zlib";
+import { taoBoGomByte } from "./gom-byte-co-tran.js";
 import { hostnameToAddress, isPublicAddress } from "./private-address-guard.js";
 import { kiemHostDuocPhep, LoiTaiVe } from "./safe-download-host-allowlist.js";
 
@@ -122,18 +123,16 @@ export async function readCappedStream(
   signal?.addEventListener("abort", onAbort, { once: true });
 
   try {
-    const chunks: Buffer[] = [];
-    let total = 0;
+    // Ghi thẳng vào vùng cấp sẵn: gom mảnh rồi nối thì đỉnh RAM gấp đôi tệp (video, tệp 40 MB)
+    const gom = taoBoGomByte(maxBytes);
     for await (const chunk of stream) {
       const buffer = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
-      total += buffer.byteLength;
-      if (total > maxBytes) throw new LoiTaiVe("qua-lon", `Nội dung vượt giới hạn ${formatMb(maxBytes)}`);
-      chunks.push(buffer);
+      if (!gom.them(buffer)) throw new LoiTaiVe("qua-lon", `Nội dung vượt giới hạn ${formatMb(maxBytes)}`);
     }
     // Stream kết thúc bình thường NGAY khi abort (mock không destroy được) vẫn
     // phải báo huỷ, không trả về buffer cụt như thành công.
     if (signal?.aborted) throw new Error(LOI_DA_HUY);
-    return Buffer.concat(chunks);
+    return gom.ket();
   } finally {
     signal?.removeEventListener("abort", onAbort);
   }

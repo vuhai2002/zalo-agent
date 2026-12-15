@@ -19,6 +19,9 @@ export function coNodeChoCon(tranHeapMb: number): string[] {
     }
   }
   giu.push(`--max-old-space-size=${tranHeapMb}`);
+  // Cho con tự thu rác TRƯỚC khi cấp vài trăm MB cho một ảnh (`thu-nho-anh-qua-co-trong-pdf.ts`): bản
+  // chép IPC của cả tệp còn nằm đó tới lần GC kế. Đo trên image prod, tệp 40 MB scan 600 dpi: -10 MB đỉnh
+  giu.push("--expose-gc");
   return giu;
 }
 

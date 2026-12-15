@@ -10,6 +10,11 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 
 ### Thêm
 
+- **Ghép ảnh, vẽ theo ảnh mẫu, chỉnh lại ảnh vừa vẽ**: `create_image` gửi kèm tới 5 ảnh có sẵn trong hội thoại
+  (`anhGoc`, đúng thứ tự model chọn - là "ảnh 1, ảnh 2" trong prompt) thay vì 1, nên "ghép ảnh mình vào khung
+  thiệp mẫu", "nối hai mảnh thành một tấm" giờ gửi đủ ảnh cho model vẽ. Ảnh bot tự vẽ được lưu vào kho ảnh của
+  cuộc chat, nhờ vậy "chỉnh lại ảnh lúc nãy" (`kemAnhVuaVe`) gửi lại đúng tấm đó thay vì vẽ mới từ đầu. Ảnh bot
+  vẽ không làm lệch số thứ tự ảnh người dùng gửi. Mode `sua_anh_da_gui` đổi tên thành `dung_anh_co_san`.
 - **Đọc trọn chùm ảnh**: chọn nhiều ảnh gửi một lần (Zalo cho tới 50 ảnh, gửi thành từng tin rải vài
   giây tới vài chục giây, lệch thứ tự) thì bot đợi đủ cả chùm rồi mới đọc trong một lượt. Trước đây tấm
   thứ 33 trở đi bị bỏ khỏi lượt, và khoảng 10% chùm bị cắt làm hai lượt.
@@ -157,6 +162,15 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 
 ### Thay đổi
 
+- **Nâng giới hạn tệp và video**: tệp đính kèm 20 -> 40 MB (chỉnh được tới 60), video 30 -> 45 phút (bằng
+  trần chép lời mỗi tệp). Đo trên image prod với PDF quét 300 dpi: render OCR tệp 43 MB lên 301 MB RSS, vừa
+  trần 320 MB mặc định. Trang Cấu hình có luật chéo mới: nâng tệp quá 40 MB thì phải nâng trần bộ nhớ tiến
+  trình đọc tài liệu theo (cần ít nhất 200 + 2,5 x số MB), không thì PDF quét to bị dừng giữa lúc chép chữ.
+  Dung lượng video giữ 100 MB vì byte nằm trong RAM của container 768 MB.
+- **Luật RAM video trên trang Cấu hình tính theo trần CONTAINER, không theo RAM cả VPS**: `totalmem()` trong
+  container trả RAM máy (prod: 9707 MB trong khi container chỉ được 768 MB), nên luật cũ cho đặt video tới
+  ~2000 MB mà không báo gì. Giờ đọc `process.constrainedMemory()`, và ngân sách là phần còn lại sau nền bot
+  (~200 MB) và trần RSS tiến trình đọc tài liệu - nâng trần đó thì video còn ít chỗ hơn, trang Cấu hình báo.
 - **Bot đọc lại thông tin trong ảnh, tệp người dùng tự gửi**: bỏ luật persona "không chia sẻ thông tin cá
   nhân của người khác trong lịch sử chat". Luật đó làm bot từ chối chép lại số điện thoại, năm sinh trong
   bảng do chính người hỏi gửi lúc nãy (đo model thật: trước từ chối 2/2, sau chép đủ 3/3). Luật riêng tư
@@ -170,6 +184,14 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 
 ### Sửa
 
+- **Đọc được PDF scan độ phân giải cao (600 dpi màu, xám, đen trắng)**: trước đây pdf.js giải mã ảnh trang ở cỡ
+  gốc và đẩy tiến trình render lên 425-530 MB một trang, vượt trần 320 MB nên trang bị dừng giữa chừng và người
+  dùng được bảo gửi lại vô ích. Giờ ảnh trên 16 MP được thu nhỏ trước khi vẽ (thêm `pdf-lib` để thay ảnh trong
+  một bản PDF một trang): đo trên image prod còn 149-248 MB một trang, tệp 40 MB tám trang màu 600 dpi 285 MB;
+  scan 300 dpi đi đường cũ không đổi. Chữ 10 pt vẫn sắc, dấu tiếng Việt rõ.
+- **Tải video, tệp đính kèm không còn giữ hai-ba bản trong RAM**: byte tải về (yt-dlp stdout, tải thẳng URL,
+  tệp Zalo) ghi thẳng vào một vùng cấp sẵn bằng trần thay vì gom mảnh rồi nối. Đo trên image prod với 100 MB qua
+  stdout yt-dlp: cũ tăng 317 MB RSS (gom mảnh + nối + một lần chép nữa), mới 143 MB.
 - **Bản người dùng tự soạn bị viết lại**: người dùng gửi bản tin tự viết (có số điện thoại, tên hội) thì
   bot giữ lời lẽ, xưng hô và mọi thông tin của họ, không viết lại theo mẫu cũ, không chèn emoji vào thư gửi
   người trên (Quý Thầy, cấp trên).
